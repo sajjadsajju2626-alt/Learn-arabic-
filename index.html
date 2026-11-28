@@ -8370,10 +8370,14 @@
       } catch (e) {}
     }
 
-    // ================= DIRECT GEMINI 3.8 FLASH REST ENGINE (ZERO HARDCODED TEMPLATES) =================
+    // ================= DIRECT GEMINI REST ENGINE (3.8 -> 2.5 AUTO-FALLBACK, ZERO HARDCODED TEMPLATES) =================
     const GEMINI_VIDEO_CALL_MODEL = "gemini-3.8-flash";
+    const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash";
+    const GEMINI_CANDIDATE_MODELS = [GEMINI_VIDEO_CALL_MODEL, GEMINI_FALLBACK_MODEL];
     const GEMINI_API_KEY_STORAGE_KEY = "gemini_api_key";
+    const GEMINI_MODEL_STORAGE_KEY = "gemini_api_model";
     const GEMINI_REST_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
+    const GEMINI_REQUEST_TIMEOUT_MS = 20000;
     const VC_MISSING_API_KEY_ERROR_ML =
       "AI സംഭാഷണം തുടങ്ങാൻ പ്രൊഫൈൽ ടാബിൽ (Profile) നിങ്ങളുടെ Gemini API Key നൽകി \"പരിശോധിച്ച് സേവ് ചെയ്യുക\" അമർത്തുക.";
     const VC_GENERIC_LEARNER_NAMES = new Set([
@@ -8410,8 +8414,32 @@
       return cleanKey;
     }
 
-    function buildGeminiRestEndpoint(cleanApiKey) {
-      return `${GEMINI_REST_BASE_URL}/${GEMINI_VIDEO_CALL_MODEL}:generateContent?key=${encodeURIComponent(cleanApiKey)}`;
+    function getSavedGeminiModel() {
+      try {
+        const saved = String(localStorage.getItem(GEMINI_MODEL_STORAGE_KEY) || "").trim();
+        return GEMINI_CANDIDATE_MODELS.includes(saved) ? saved : GEMINI_VIDEO_CALL_MODEL;
+      } catch (e) {
+        return GEMINI_VIDEO_CALL_MODEL;
+      }
+    }
+
+    function saveGeminiModel(modelName) {
+      const cleanModel = String(modelName || "").trim();
+      try {
+        if (cleanModel) localStorage.setItem(GEMINI_MODEL_STORAGE_KEY, cleanModel);
+        else localStorage.removeItem(GEMINI_MODEL_STORAGE_KEY);
+      } catch (e) {}
+      return cleanModel;
+    }
+
+    function getOrderedGeminiModels(preferredModel) {
+      const first = GEMINI_CANDIDATE_MODELS.includes(preferredModel) ? preferredModel : GEMINI_VIDEO_CALL_MODEL;
+      return [first, ...GEMINI_CANDIDATE_MODELS.filter(m => m !== first)];
+    }
+
+    function buildGeminiRestEndpoint(cleanApiKey, modelName) {
+      const targetModel = String(modelName || GEMINI_VIDEO_CALL_MODEL).trim() || GEMINI_VIDEO_CALL_MODEL;
+      return `${GEMINI_REST_BASE_URL}/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(cleanApiKey)}`;
     }
 
     function extractGeminiRestText(json) {
@@ -8423,15 +8451,45 @@
       return parts.map(p => (p && typeof p.text === "string" ? p.text : "")).join("").trim();
     }
 
-    function extractGeminiRestError(json, status) {
+    function isGeminiModelNotFoundError(status, message) {
+      if (status === 404) return true;
+      return /\b404\b|not[_\s-]?found|is not found for api version|not supported for generatecontent|invalid model/i.test(String(message || ""));
+    }
+
+    function extractGeminiRestError(json, status, rawApiKey) {
+      let googleMessage = "";
       if (json && typeof json === "object") {
-        if (typeof json.error === "string" && json.error.trim()) return json.error.trim();
-        if (json.error && typeof json.error === "object" && typeof json.error.message === "string" && json.error.message.trim()) {
-          return json.error.message.trim();
+        if (typeof json.error === "string" && json.error.trim()) googleMessage = json.error.trim();
+        else if (json.error && typeof json.error === "object" && typeof json.error.message === "string" && json.error.message.trim()) {
+          googleMessage = json.error.message.trim();
         }
       }
-      if (typeof status === "number" && status > 0) return `Gemini API error (HTTP ${status})`;
-      return "Gemini API request failed.";
+      let formatted = "";
+      if (typeof status === "number" && status > 0 && googleMessage) {
+        formatted = `HTTP ${status}: ${googleMessage}`;
+      } else if (googleMessage) {
+        formatted = googleMessage;
+      } else if (typeof status === "number" && status > 0) {
+        formatted = `HTTP ${status}: Gemini API error`;
+      } else {
+        formatted = "Gemini API request failed.";
+      }
+      const cleanKey = String(rawApiKey || "").trim();
+      if (cleanKey.startsWith("AQ.") && (status === 400 || status === 401 || status === 403 || /api key/i.test(googleMessage))) {
+        formatted += " (Note: Keys starting with \"AQ.\" are Vertex AI keys. Please use a standard \"AIzaSy...\" Google AI Studio API key.)";
+      }
+      return formatted;
+    }
+
+    async function fetchWithGeminiTimeout(url, init, timeoutMs) {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const ms = typeof timeoutMs === "number" && timeoutMs > 0 ? timeoutMs : GEMINI_REQUEST_TIMEOUT_MS;
+      const timer = controller ? setTimeout(() => controller.abort(), ms) : null;
+      try {
+        return await fetch(url, { ...init, signal: controller ? controller.signal : undefined });
+      } finally {
+        if (timer !== null) clearTimeout(timer);
+      }
     }
 
     async function testAndSaveGeminiApiKey(rawKey) {
@@ -8442,33 +8500,42 @@
           error: "ദയവായി ഒരു സാധുവായ Gemini API Key നൽകുക (Please enter a valid Gemini API key)."
         };
       }
-      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
-      try {
-        const resp = await fetch(buildGeminiRestEndpoint(cleanKey), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller ? controller.signal : undefined,
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: "Hi" }] }],
-            generationConfig: { maxOutputTokens: 16, thinkingConfig: { thinkingBudget: 0 } }
-          })
-        });
-        let data = null;
-        try { data = await resp.json(); } catch (_) { data = null; }
-        if (!resp.ok) {
-          return { ok: false, error: extractGeminiRestError(data, resp.status) };
+      let lastError = "Failed to contact Gemini API.";
+      for (let i = 0; i < GEMINI_CANDIDATE_MODELS.length; i++) {
+        const candidateModel = GEMINI_CANDIDATE_MODELS[i];
+        try {
+          const resp = await fetchWithGeminiTimeout(
+            buildGeminiRestEndpoint(cleanKey, candidateModel),
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts: [{ text: "Hi" }] }]
+              })
+            },
+            GEMINI_REQUEST_TIMEOUT_MS
+          );
+          let data = null;
+          try { data = await resp.json(); } catch (_) { data = null; }
+          if (resp.ok) {
+            saveGeminiApiKey(cleanKey);
+            saveGeminiModel(candidateModel);
+            return { ok: true, key: cleanKey, model: candidateModel };
+          }
+          const errText = extractGeminiRestError(data, resp.status, cleanKey);
+          lastError = errText;
+          if (i + 1 < GEMINI_CANDIDATE_MODELS.length && isGeminiModelNotFoundError(resp.status, errText)) {
+            continue;
+          }
+          return { ok: false, error: errText };
+        } catch (err) {
+          const msg = err && err.name === "AbortError"
+            ? "Request timed out while contacting Gemini API. Please check your internet connection."
+            : ((err && err.message) || "Failed to contact Gemini API.");
+          return { ok: false, error: msg };
         }
-        saveGeminiApiKey(cleanKey);
-        return { ok: true, key: cleanKey };
-      } catch (err) {
-        const msg = err && err.name === "AbortError"
-          ? "Request timed out while contacting Gemini API. Please check your internet connection."
-          : ((err && err.message) || "Failed to contact Gemini API.");
-        return { ok: false, error: msg };
-      } finally {
-        if (timer !== null) clearTimeout(timer);
       }
+      return { ok: false, error: lastError };
     }
 
     function extractVcAskedQuestions(history) {
@@ -8597,11 +8664,8 @@
       const fullHistory = (history || []).slice(-30);
       const cleanApiKey = getSavedGeminiApiKey();
 
-      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), 20000) : null;
-
       try {
-        // 1. Direct REST fetch() to Gemini 2.5 Flash using trimmed saved key (GitHub Pages / Android APK / Browser)
+        // 1. Direct REST fetch() to Gemini using trimmed saved key (auto-fallback 3.8 -> 2.5 on 404, 20s timeout per attempt)
         if (cleanApiKey) {
           const systemInstruction = buildVcTariqSystemInstruction({
             characterNameEn: scenario.characterNameEn || "Tariq",
@@ -8612,79 +8676,102 @@
             history: fullHistory
           }, expectedTurnXp);
           const contents = buildVcGeminiContents(fullHistory, cleanedText);
-          const resp = await fetch(buildGeminiRestEndpoint(cleanApiKey), {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: controller ? controller.signal : undefined,
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemInstruction }] },
-              contents,
-              generationConfig: {
-                temperature: 0.75,
-                thinkingConfig: { thinkingBudget: 0 },
-                responseMimeType: "application/json",
-                responseSchema: {
-                  type: "OBJECT",
-                  properties: {
-                    replyArabic: { type: "STRING" },
-                    replyTransliteration: { type: "STRING" },
-                    replyMalayalam: { type: "STRING" },
-                    nextHints: {
-                      type: "ARRAY",
-                      items: {
-                        type: "OBJECT",
-                        properties: {
-                          ar: { type: "STRING" },
-                          tr: { type: "STRING" },
-                          ml: { type: "STRING" }
-                        },
-                        required: ["ar", "tr", "ml"]
-                      }
-                    },
-                    xpEarned: { type: "INTEGER" }
+          const modelsToTry = getOrderedGeminiModels(getSavedGeminiModel());
+          let lastModelError = "Failed to reach Gemini API.";
+
+          for (let i = 0; i < modelsToTry.length; i++) {
+            const candidateModel = modelsToTry[i];
+            const generationConfig = {
+              temperature: 0.75,
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "OBJECT",
+                properties: {
+                  replyArabic: { type: "STRING" },
+                  replyTransliteration: { type: "STRING" },
+                  replyMalayalam: { type: "STRING" },
+                  nextHints: {
+                    type: "ARRAY",
+                    items: {
+                      type: "OBJECT",
+                      properties: {
+                        ar: { type: "STRING" },
+                        tr: { type: "STRING" },
+                        ml: { type: "STRING" }
+                      },
+                      required: ["ar", "tr", "ml"]
+                    }
                   },
-                  required: ["replyArabic", "replyTransliteration", "replyMalayalam", "nextHints", "xpEarned"]
-                }
+                  xpEarned: { type: "INTEGER" }
+                },
+                required: ["replyArabic", "replyTransliteration", "replyMalayalam", "nextHints", "xpEarned"]
               }
-            })
-          });
+            };
+            if (candidateModel === GEMINI_FALLBACK_MODEL) {
+              generationConfig.thinkingConfig = { thinkingBudget: 0 };
+            }
 
-          let data = null;
-          try { data = await resp.json(); } catch (_) { data = null; }
-          if (!resp.ok) {
-            throw new Error(extractGeminiRestError(data, resp.status));
-          }
+            const resp = await fetchWithGeminiTimeout(
+              buildGeminiRestEndpoint(cleanApiKey, candidateModel),
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  systemInstruction: { parts: [{ text: systemInstruction }] },
+                  contents,
+                  generationConfig
+                })
+              },
+              GEMINI_REQUEST_TIMEOUT_MS
+            );
 
-          const rawText = extractGeminiRestText(data);
-          const payload = sanitizeVcGeminiPayload(rawText, expectedTurnXp, isFinalTurn);
-          if (!payload) {
-            throw new Error("Gemini 2.5 Flash returned an empty or unreadable Arabic response. Please try again.");
+            let data = null;
+            try { data = await resp.json(); } catch (_) { data = null; }
+            if (!resp.ok) {
+              const errText = extractGeminiRestError(data, resp.status, cleanApiKey);
+              lastModelError = errText;
+              if (i + 1 < modelsToTry.length && isGeminiModelNotFoundError(resp.status, errText)) {
+                continue;
+              }
+              throw new Error(errText);
+            }
+
+            const rawText = extractGeminiRestText(data);
+            const payload = sanitizeVcGeminiPayload(rawText, expectedTurnXp, isFinalTurn);
+            if (!payload) {
+              throw new Error(`Gemini (${candidateModel}) returned an empty or unreadable Arabic response. Please try again.`);
+            }
+            saveGeminiModel(candidateModel);
+            return { ...payload, source: "gemini_direct", model: candidateModel };
           }
-          return { ...payload, source: "gemini_direct" };
+          throw new Error(lastModelError);
         }
 
         // 2. AI Studio server-side Gemini endpoint (/api/video-call-reply using process.env.GEMINI_API_KEY)
         if (canUseServerGeminiEndpoint() && typeof fetch === "function") {
-          const resp = await fetch("/api/video-call-reply", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: controller ? controller.signal : undefined,
-            body: JSON.stringify({
-              userSpokenText: cleanedText,
-              characterKey: scenario.characterKey,
-              characterNameEn: scenario.characterNameEn,
-              characterNameMl: scenario.characterNameMl,
-              characterNameAr: scenario.characterNameAr,
-              sceneTitleMl: scenario.sceneTitleMl,
-              sceneSettingMl: scenario.sceneSettingMl,
-              learnerName,
-              unitNumber: scenario.unitNumber,
-              turnIndex,
-              totalTurns,
-              history: fullHistory,
-              conversationHistory: fullHistory
-            })
-          });
+          const resp = await fetchWithGeminiTimeout(
+            "/api/video-call-reply",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                userSpokenText: cleanedText,
+                characterKey: scenario.characterKey,
+                characterNameEn: scenario.characterNameEn,
+                characterNameMl: scenario.characterNameMl,
+                characterNameAr: scenario.characterNameAr,
+                sceneTitleMl: scenario.sceneTitleMl,
+                sceneSettingMl: scenario.sceneSettingMl,
+                learnerName,
+                unitNumber: scenario.unitNumber,
+                turnIndex,
+                totalTurns,
+                history: fullHistory,
+                conversationHistory: fullHistory
+              })
+            },
+            GEMINI_REQUEST_TIMEOUT_MS
+          );
           let data = null;
           try { data = await resp.json(); } catch (_) { data = null; }
           if (resp.ok && data && data.available === true) {
@@ -8703,7 +8790,8 @@
                 nextHints: isFinalTurn ? [] : validHints,
                 xpEarned: (typeof data.xpEarned === "number" && data.xpEarned > 0) ? Math.round(data.xpEarned) : expectedTurnXp,
                 isFinalTurn,
-                source: "gemini_server"
+                source: "gemini_server",
+                model: typeof data.model === "string" ? data.model : undefined
               };
             }
           }
@@ -8717,9 +8805,7 @@
         if (err && err.name === "AbortError") {
           throw new Error("Gemini API മറുപടി വരാൻ സമയമെടുത്തു (Request timed out). ദയവായി വീണ്ടും ശ്രമിക്കുക.");
         }
-        throw err instanceof Error ? err : new Error("Failed to reach Gemini 2.5 Flash.");
-      } finally {
-        if (timer !== null) clearTimeout(timer);
+        throw err instanceof Error ? err : new Error("Failed to reach Gemini API.");
       }
     }
 
@@ -10303,7 +10389,7 @@
       const existingKey = getSavedGeminiApiKey();
       if (existingKey) {
         geminiKeyInputEl.value = existingKey;
-        setGeminiKeyStatusUI("success", "✅ കണക്ഷൻ വിജയിച്ചു! (Connected)");
+        setGeminiKeyStatusUI("success", `✅ കണക്ഷൻ വിജയിച്ചു! (Connected · ${getSavedGeminiModel()})`);
       }
       geminiKeyInputEl.addEventListener("input", () => setGeminiKeyStatusUI(null, ""));
       geminiKeyInputEl.addEventListener("keydown", e => {
@@ -10333,8 +10419,8 @@
         testSaveGeminiKeyBtn.textContent = originalLabel;
         if (result.ok) {
           playTone("correct");
-          setGeminiKeyStatusUI("success", "✅ കണക്ഷൻ വിജയിച്ചു! (Connected)");
-          showToast("✅ Gemini API കീ സേവ് ചെയ്തു!");
+          setGeminiKeyStatusUI("success", `✅ കണക്ഷൻ വിജയിച്ചു! (Connected · ${result.model})`);
+          showToast(`✅ Gemini API കീ സേവ് ചെയ്തു (${result.model})!`);
         } else {
           playTone("wrong");
           setGeminiKeyStatusUI("error", result.error);

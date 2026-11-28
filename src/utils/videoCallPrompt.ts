@@ -1,6 +1,13 @@
 export const GEMINI_VIDEO_CALL_MODEL = 'gemini-3.8-flash';
+export const GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash';
+export const GEMINI_CANDIDATE_MODELS = [
+  GEMINI_VIDEO_CALL_MODEL,
+  GEMINI_FALLBACK_MODEL,
+] as const;
 export const GEMINI_API_KEY_STORAGE_KEY = 'gemini_api_key';
+export const GEMINI_MODEL_STORAGE_KEY = 'gemini_api_model';
 export const GEMINI_REST_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+export const GEMINI_REQUEST_TIMEOUT_MS = 20000;
 
 export interface IncomingTurnHistory {
   speaker: 'character' | 'user';
@@ -289,12 +296,16 @@ export function sanitizeGeminiVideoCallPayload(
   };
 }
 
-export function buildGeminiRestEndpoint(rawApiKey: string): string {
+export function buildGeminiRestEndpoint(
+  rawApiKey: string,
+  model: string = GEMINI_VIDEO_CALL_MODEL
+): string {
   const cleanKey = String(rawApiKey ?? '').trim();
   if (!cleanKey) {
     throw new Error('Gemini API key is empty.');
   }
-  return `${GEMINI_REST_BASE_URL}/${GEMINI_VIDEO_CALL_MODEL}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+  const cleanModel = String(model || GEMINI_VIDEO_CALL_MODEL).trim() || GEMINI_VIDEO_CALL_MODEL;
+  return `${GEMINI_REST_BASE_URL}/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
 }
 
 export function buildGeminiTestPingBody() {
@@ -305,19 +316,25 @@ export function buildGeminiTestPingBody() {
         parts: [{ text: 'Hi' }],
       },
     ],
-    generationConfig: {
-      maxOutputTokens: 16,
-      thinkingConfig: { thinkingBudget: 0 },
-    },
   };
+}
+
+export function isGeminiModelNotFoundError(status?: number, message?: string): boolean {
+  if (status === 404) return true;
+  const text = String(message || '');
+  return /not found|not supported for generateContent|models\/[^\s]+.*not found|invalid model|unknown model/i.test(
+    text
+  );
 }
 
 export function buildGeminiRestRequestBody(
   body: VideoCallReplyRequestBody,
-  expectedTurnXp: number
+  expectedTurnXp: number,
+  model: string = GEMINI_VIDEO_CALL_MODEL
 ) {
   const systemInstruction = buildTariqSystemInstruction(body, expectedTurnXp);
   const contents = buildGeminiConversationContents(body);
+  const useLegacyThinkingBudget = model === GEMINI_FALLBACK_MODEL;
   return {
     systemInstruction: {
       parts: [{ text: systemInstruction }],
@@ -325,7 +342,7 @@ export function buildGeminiRestRequestBody(
     contents,
     generationConfig: {
       temperature: 0.75,
-      thinkingConfig: { thinkingBudget: 0 },
+      ...(useLegacyThinkingBudget ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',
@@ -383,22 +400,44 @@ export function extractGeminiRestText(json: unknown): string {
     .trim();
 }
 
-export function extractGeminiRestError(json: unknown, status?: number): string {
+export function extractGeminiRestError(
+  json: unknown,
+  status?: number,
+  rawApiKey?: string
+): string {
+  let googleMessage = '';
   if (json && typeof json === 'object') {
     const errObj = (json as { error?: unknown }).error;
     if (typeof errObj === 'string' && errObj.trim()) {
-      return errObj.trim();
-    }
-    if (errObj && typeof errObj === 'object') {
+      googleMessage = errObj.trim();
+    } else if (errObj && typeof errObj === 'object') {
       const msg = (errObj as { message?: unknown }).message;
       if (typeof msg === 'string' && msg.trim()) {
-        return msg.trim();
+        googleMessage = msg.trim();
       }
     }
   }
-  if (typeof status === 'number' && status > 0) {
-    return `Gemini API error (HTTP ${status})`;
+
+  let formatted = '';
+  if (typeof status === 'number' && status > 0 && googleMessage) {
+    formatted = `HTTP ${status}: ${googleMessage}`;
+  } else if (googleMessage) {
+    formatted = googleMessage;
+  } else if (typeof status === 'number' && status > 0) {
+    formatted = `HTTP ${status}: Gemini API error`;
+  } else {
+    formatted = 'Gemini API request failed.';
   }
-  return 'Gemini API request failed.';
+
+  const cleanKey = String(rawApiKey ?? '').trim();
+  if (
+    cleanKey.startsWith('AQ.') &&
+    (status === 400 || status === 401 || status === 403 || /api key/i.test(googleMessage))
+  ) {
+    formatted +=
+      ' (Note: Keys starting with "AQ." are Vertex AI keys. Please use a standard "AIzaSy..." Google AI Studio API key.)';
+  }
+
+  return formatted;
 }
 

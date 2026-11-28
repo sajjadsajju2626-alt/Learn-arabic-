@@ -2,11 +2,17 @@ import type { VideoCallReplySuggestion, VideoCallScenario } from '../types/learn
 import { countSpokenArabicWords } from './learningEngine';
 import {
   GEMINI_API_KEY_STORAGE_KEY,
+  GEMINI_CANDIDATE_MODELS,
+  GEMINI_FALLBACK_MODEL,
+  GEMINI_MODEL_STORAGE_KEY,
+  GEMINI_REQUEST_TIMEOUT_MS,
+  GEMINI_VIDEO_CALL_MODEL,
   buildGeminiRestEndpoint,
   buildGeminiRestRequestBody,
   buildGeminiTestPingBody,
   extractGeminiRestError,
   extractGeminiRestText,
+  isGeminiModelNotFoundError,
   parseValidatedVideoCallBody,
   sanitizeGeminiVideoCallPayload,
   sanitizeReplyArabic,
@@ -25,6 +31,7 @@ export interface DynamicVideoCallResponse {
   xpEarned: number;
   isFinalTurn: boolean;
   source: 'gemini_direct' | 'gemini_server';
+  model?: string;
 }
 
 export interface DynamicVideoCallRequest {
@@ -39,16 +46,20 @@ export interface DynamicVideoCallOptions {
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
   apiKey?: string;
+  model?: string;
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
   location?: { protocol?: string; hostname?: string };
   online?: boolean;
 }
 
 export type GeminiKeyTestResult =
-  | { ok: true; key: string }
+  | { ok: true; key: string; model: string }
   | { ok: false; error: string };
 
 export const MISSING_API_KEY_ERROR_ML =
   'AI സംഭാഷണം തുടങ്ങാൻ പ്രൊഫൈൽ ടാബിൽ (Profile) നിങ്ങളുടെ Gemini API Key നൽകി "പരിശോധിച്ച് സേവ് ചെയ്യുക" അമർത്തുക.';
+
+const ALLOWED_MODELS = new Set<string>(GEMINI_CANDIDATE_MODELS);
 
 /**
  * Cleanly combines accumulated speech segments across pauses and recognition restarts
@@ -110,12 +121,100 @@ export function saveGeminiApiKey(
 }
 
 /**
- * Sends a 1-word test ping directly to Gemini 2.5 Flash REST API and saves the trimmed key on success.
+ * Reads the persisted working Gemini model from localStorage (`gemini_api_model`),
+ * defaulting to `gemini-3.8-flash`.
+ */
+export function getSavedGeminiModel(
+  storage?: Pick<Storage, 'getItem'> | null
+): string {
+  try {
+    const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (!store) return GEMINI_VIDEO_CALL_MODEL;
+    const saved = String(store.getItem(GEMINI_MODEL_STORAGE_KEY) || '').trim();
+    return ALLOWED_MODELS.has(saved) ? saved : GEMINI_VIDEO_CALL_MODEL;
+  } catch {
+    return GEMINI_VIDEO_CALL_MODEL;
+  }
+}
+
+/**
+ * Persists the working Gemini model (`gemini-3.8-flash` or `gemini-2.5-flash`) in localStorage.
+ */
+export function saveGeminiModel(
+  model: string,
+  storage?: Pick<Storage, 'setItem' | 'removeItem'> | null
+): string {
+  const cleanModel = String(model || '').trim();
+  const normalized = ALLOWED_MODELS.has(cleanModel) ? cleanModel : GEMINI_VIDEO_CALL_MODEL;
+  try {
+    const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (!store) return normalized;
+    store.setItem(GEMINI_MODEL_STORAGE_KEY, normalized);
+  } catch {
+    // Ignore restricted storage environments
+  }
+  return normalized;
+}
+
+/**
+ * Builds an ordered list of candidate models starting with the preferred model,
+ * followed by the automatic fallback model.
+ */
+export function getOrderedGeminiModels(preferredModel?: string): string[] {
+  const cleanPreferred = String(preferredModel || '').trim();
+  const primary = ALLOWED_MODELS.has(cleanPreferred)
+    ? cleanPreferred
+    : GEMINI_VIDEO_CALL_MODEL;
+  const fallback =
+    primary === GEMINI_VIDEO_CALL_MODEL ? GEMINI_FALLBACK_MODEL : GEMINI_VIDEO_CALL_MODEL;
+  return [primary, fallback];
+}
+
+async function fetchJsonWithTimeout(
+  doFetch: typeof fetch,
+  url: string,
+  body: unknown,
+  timeoutMs: number
+): Promise<{ ok: boolean; status: number; data: unknown }> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer =
+    controller && typeof setTimeout === 'function' && timeoutMs > 0
+      ? setTimeout(() => controller.abort(), timeoutMs)
+      : null;
+
+  try {
+    const response = await doFetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller?.signal,
+      body: JSON.stringify(body),
+    });
+
+    let data: unknown = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+
+    return { ok: response.ok, status: response.status, data };
+  } finally {
+    if (timer !== null && typeof clearTimeout === 'function') {
+      clearTimeout(timer);
+    }
+  }
+}
+
+/**
+ * Sends a 1-word test ping directly to Gemini REST API (`gemini-3.8-flash` first,
+ * auto-retrying `gemini-2.5-flash` on 404/model-not-found) with a 20-second per-attempt timeout,
+ * and persists both the trimmed key and working model in `localStorage` on success.
  */
 export async function testAndSaveGeminiApiKey(
   rawKey: string,
   fetchImpl?: typeof fetch,
-  storage?: Pick<Storage, 'setItem' | 'removeItem'> | null
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null,
+  timeoutMs: number = GEMINI_REQUEST_TIMEOUT_MS
 ): Promise<GeminiKeyTestResult> {
   const cleanKey = String(rawKey ?? '').trim();
   if (!cleanKey) {
@@ -130,49 +229,46 @@ export async function testAndSaveGeminiApiKey(
     return { ok: false, error: 'Fetch API is not available in this environment.' };
   }
 
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer =
-    controller && typeof setTimeout === 'function'
-      ? setTimeout(() => controller.abort(), 15000)
-      : null;
+  const modelsToTry: readonly string[] = [GEMINI_VIDEO_CALL_MODEL, GEMINI_FALLBACK_MODEL];
+  let lastError = 'Failed to contact Gemini API.';
 
-  try {
-    const response = await doFetch(buildGeminiRestEndpoint(cleanKey), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller?.signal,
-      body: JSON.stringify(buildGeminiTestPingBody()),
-    });
-
-    let data: unknown = null;
+  for (let idx = 0; idx < modelsToTry.length; idx += 1) {
+    const model = modelsToTry[idx];
     try {
-      data = await response.json();
-    } catch {
-      data = null;
-    }
+      const res = await fetchJsonWithTimeout(
+        doFetch,
+        buildGeminiRestEndpoint(cleanKey, model),
+        buildGeminiTestPingBody(),
+        timeoutMs
+      );
 
-    if (!response.ok) {
-      return {
-        ok: false,
-        error: extractGeminiRestError(data, response.status),
-      };
-    }
+      if (res.ok) {
+        saveGeminiApiKey(cleanKey, storage);
+        saveGeminiModel(model, storage);
+        return { ok: true, key: cleanKey, model };
+      }
 
-    saveGeminiApiKey(cleanKey, storage);
-    return { ok: true, key: cleanKey };
-  } catch (err) {
-    const message =
-      err instanceof Error
-        ? err.name === 'AbortError'
-          ? 'Request timed out while contacting Gemini API. Please check your internet connection.'
-          : err.message
-        : 'Failed to contact Gemini API.';
-    return { ok: false, error: message };
-  } finally {
-    if (timer !== null && typeof clearTimeout === 'function') {
-      clearTimeout(timer);
+      const formattedError = extractGeminiRestError(res.data, res.status, cleanKey);
+      lastError = formattedError;
+
+      // Only auto-fallback to gemini-2.5-flash if the model itself returned 404 / not found
+      if (idx + 1 < modelsToTry.length && isGeminiModelNotFoundError(res.status, formattedError)) {
+        continue;
+      }
+
+      return { ok: false, error: formattedError };
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.name === 'AbortError'
+            ? 'Request timed out (20s) while contacting Gemini API. Please check your internet connection and try again.'
+            : err.message
+          : 'Failed to contact Gemini API.';
+      return { ok: false, error: message };
     }
   }
+
+  return { ok: false, error: lastError };
 }
 
 /**
@@ -198,18 +294,18 @@ export function canUseServerGeminiEndpoint(
 }
 
 /**
- * Requests a natural, real-time vocalized Arabic reply from Gemini 3.8 Flash:
+ * Requests a natural, real-time vocalized Arabic reply from Gemini REST API:
  * 1. If a trimmed Gemini API key is saved in `localStorage.getItem('gemini_api_key')` (or passed via options),
- *    calls `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=...`
- *    directly using native `fetch()` (works on GitHub Pages, Android WebView APK, and any browser).
+ *    calls `gemini-3.8-flash` (or the previously saved working model) directly via `fetch()` with a 20s timeout
+ *    per attempt, automatically retrying with `gemini-2.5-flash` on 404/model-not-found and persisting the working model.
  * 2. Otherwise, when hosted with the AI Studio backend, calls `/api/video-call-reply` (server-side `process.env.GEMINI_API_KEY`).
- * 3. Never uses hardcoded template replies — surfaces the exact API or setup error if unavailable.
+ * 3. Never uses hardcoded template replies — surfaces the exact HTTP status & Google API error if unavailable.
  */
 export async function requestDynamicVideoCallReply(
   req: DynamicVideoCallRequest,
   options: DynamicVideoCallOptions = {}
 ): Promise<DynamicVideoCallResponse> {
-  const timeoutMs = options.timeoutMs ?? 20000;
+  const timeoutMs = options.timeoutMs ?? GEMINI_REQUEST_TIMEOUT_MS;
   const doFetch = options.fetchImpl ?? (typeof fetch === 'function' ? fetch : null);
   if (!doFetch) {
     throw new Error('Network fetch is not available in this browser.');
@@ -243,56 +339,58 @@ export async function requestDynamicVideoCallReply(
   const cleanApiKey =
     typeof options.apiKey === 'string'
       ? options.apiKey.trim()
-      : getSavedGeminiApiKey();
-
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer =
-    controller && typeof setTimeout === 'function'
-      ? setTimeout(() => controller.abort(), timeoutMs)
-      : null;
+      : getSavedGeminiApiKey(options.storage);
 
   try {
-    // 1. Direct REST fetch() to Gemini 2.5 Flash using saved user key
+    // 1. Direct REST fetch() to Gemini using saved user key (with 404 auto-fallback & 20s timeout per attempt)
     if (cleanApiKey) {
-      const restEndpoint = buildGeminiRestEndpoint(cleanApiKey);
-      const restBody = buildGeminiRestRequestBody(validated, expectedTurnXp);
-      const response = await doFetch(restEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller?.signal,
-        body: JSON.stringify(restBody),
-      });
+      const preferredModel = options.model || getSavedGeminiModel(options.storage);
+      const modelsToTry = getOrderedGeminiModels(preferredModel);
+      let lastError: Error | null = null;
 
-      let data: unknown = null;
-      try {
-        data = await response.json();
-      } catch {
-        data = null;
+      for (let idx = 0; idx < modelsToTry.length; idx += 1) {
+        const model = modelsToTry[idx];
+        const restEndpoint = buildGeminiRestEndpoint(cleanApiKey, model);
+        const restBody = buildGeminiRestRequestBody(validated, expectedTurnXp, model);
+        const res = await fetchJsonWithTimeout(doFetch, restEndpoint, restBody, timeoutMs);
+
+        if (!res.ok) {
+          const formattedError = extractGeminiRestError(res.data, res.status, cleanApiKey);
+          lastError = new Error(formattedError);
+          if (
+            idx + 1 < modelsToTry.length &&
+            isGeminiModelNotFoundError(res.status, formattedError)
+          ) {
+            continue;
+          }
+          throw lastError;
+        }
+
+        const rawText = extractGeminiRestText(res.data);
+        const payload = sanitizeGeminiVideoCallPayload(rawText, expectedTurnXp, isFinalTurn);
+        if (!payload) {
+          throw new Error(
+            `Gemini (${model}) returned an empty or unreadable Arabic response. Please try again.`
+          );
+        }
+
+        saveGeminiModel(model, options.storage);
+        return {
+          ...payload,
+          source: 'gemini_direct',
+          model,
+        };
       }
 
-      if (!response.ok) {
-        throw new Error(extractGeminiRestError(data, response.status));
-      }
-
-      const rawText = extractGeminiRestText(data);
-      const payload = sanitizeGeminiVideoCallPayload(rawText, expectedTurnXp, isFinalTurn);
-      if (!payload) {
-        throw new Error('Gemini 2.5 Flash returned an empty or unreadable Arabic response. Please try again.');
-      }
-
-      return {
-        ...payload,
-        source: 'gemini_direct',
-      };
+      throw lastError ?? new Error('Failed to reach Gemini API.');
     }
 
     // 2. Server-side Gemini endpoint in AI Studio (uses process.env.GEMINI_API_KEY securely on server)
     if (canUseServerGeminiEndpoint(options.location, options.online)) {
-      const response = await doFetch('/api/video-call-reply', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller?.signal,
-        body: JSON.stringify({
+      const res = await fetchJsonWithTimeout(
+        doFetch,
+        '/api/video-call-reply',
+        {
           userSpokenText: validated.userSpokenText,
           characterKey: validated.characterKey,
           characterNameEn: validated.characterNameEn,
@@ -306,18 +404,17 @@ export async function requestDynamicVideoCallReply(
           totalTurns: validated.totalTurns,
           history: validated.history,
           conversationHistory: validated.history,
-        }),
-      });
+        },
+        timeoutMs
+      );
 
-      let data: Record<string, unknown> | null = null;
-      try {
-        data = (await response.json()) as Record<string, unknown>;
-      } catch {
-        data = null;
-      }
+      const data =
+        res.data && typeof res.data === 'object' ? (res.data as Record<string, unknown>) : null;
 
-      if (response.ok && data && data.available === true) {
-        const cleanArabic = stripQuotedEcho(typeof data.replyArabic === 'string' ? data.replyArabic : '');
+      if (res.ok && data && data.available === true) {
+        const cleanArabic = stripQuotedEcho(
+          typeof data.replyArabic === 'string' ? data.replyArabic : ''
+        );
         if (cleanArabic && /[\u0621-\u064A]/.test(cleanArabic)) {
           const rawHints = Array.isArray(data.nextHints) ? data.nextHints : [];
           const validHints: VideoCallReplySuggestion[] = rawHints
@@ -345,6 +442,7 @@ export async function requestDynamicVideoCallReply(
                 : expectedTurnXp,
             isFinalTurn,
             source: 'gemini_server',
+            model: typeof data.model === 'string' ? data.model : undefined,
           };
         }
       }
@@ -361,12 +459,10 @@ export async function requestDynamicVideoCallReply(
     throw new Error(MISSING_API_KEY_ERROR_ML);
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
-      throw new Error('Gemini API മറുപടി വരാൻ സമയമെടുത്തു (Request timed out). ദയവായി വീണ്ടും ശ്രമിക്കുക.');
+      throw new Error(
+        'Gemini API മറുപടി വരാൻ സമയമെടുത്തു (Request timed out after 20s). ദയവായി വീണ്ടും ശ്രമിക്കുക.'
+      );
     }
-    throw err instanceof Error ? err : new Error('Failed to reach Gemini 2.5 Flash.');
-  } finally {
-    if (timer !== null && typeof clearTimeout === 'function') {
-      clearTimeout(timer);
-    }
+    throw err instanceof Error ? err : new Error('Failed to reach Gemini API.');
   }
 }

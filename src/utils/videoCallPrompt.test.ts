@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   GEMINI_API_KEY_STORAGE_KEY,
+  GEMINI_FALLBACK_MODEL,
+  GEMINI_MODEL_STORAGE_KEY,
+  GEMINI_REQUEST_TIMEOUT_MS,
   GEMINI_VIDEO_CALL_MODEL,
   buildGeminiConversationContents,
   buildGeminiRestEndpoint,
@@ -11,6 +14,7 @@ import {
   extractGeminiRestError,
   extractGeminiRestText,
   extractPreviouslyAskedQuestions,
+  isGeminiModelNotFoundError,
   isGenericLearnerName,
   parseValidatedVideoCallBody,
   resolveServerGeminiApiKey,
@@ -19,9 +23,12 @@ import {
 import {
   MISSING_API_KEY_ERROR_ML,
   canUseServerGeminiEndpoint,
+  getOrderedGeminiModels,
   getSavedGeminiApiKey,
+  getSavedGeminiModel,
   requestDynamicVideoCallReply,
   saveGeminiApiKey,
+  saveGeminiModel,
   testAndSaveGeminiApiKey,
 } from './videoCallConversation';
 import { UNIT_VIDEO_CALLS } from '../data/unitVideoCalls';
@@ -141,11 +148,20 @@ test('sanitizeGeminiVideoCallPayload strips guillemets and parses structured JSO
   assert.equal(payload.xpEarned, 6);
 });
 
-test('Direct REST helpers build trimmed gemini-3.8-flash URL, test ping, and extract responses/errors accurately', () => {
+test('Direct REST helpers build trimmed endpoints, use 20s timeout, detect 404 model errors, and format HTTP status + Vertex AQ. key guidance', () => {
+  assert.equal(GEMINI_REQUEST_TIMEOUT_MS, 20000);
+  assert.equal(GEMINI_FALLBACK_MODEL, 'gemini-2.5-flash');
+  assert.equal(GEMINI_MODEL_STORAGE_KEY, 'gemini_api_model');
+
   const endpoint = buildGeminiRestEndpoint('  AIzaSyTestKey123  ');
   assert.equal(
     endpoint,
     'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=AIzaSyTestKey123'
+  );
+  const fallbackEndpoint = buildGeminiRestEndpoint('  AIzaSyTestKey123  ', GEMINI_FALLBACK_MODEL);
+  assert.equal(
+    fallbackEndpoint,
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyTestKey123'
   );
 
   const ping = buildGeminiTestPingBody();
@@ -158,12 +174,24 @@ test('Direct REST helpers build trimmed gemini-3.8-flash URL, test ping, and ext
 
   assert.equal(
     extractGeminiRestError({ error: { message: 'API key not valid. Please pass a valid API key.' } }, 400),
-    'API key not valid. Please pass a valid API key.'
+    'HTTP 400: API key not valid. Please pass a valid API key.'
   );
-  assert.equal(extractGeminiRestError(null, 403), 'Gemini API error (HTTP 403)');
+  assert.equal(extractGeminiRestError(null, 403), 'HTTP 403: Gemini API error');
+
+  const vertexErr = extractGeminiRestError(
+    { error: { message: 'API keys are not supported by this API.' } },
+    400,
+    'AQ.Ab8RN6TestVertexKey'
+  );
+  assert.ok(vertexErr.includes('HTTP 400: API keys are not supported by this API.'));
+  assert.ok(vertexErr.includes('AIzaSy...'));
+  assert.ok(vertexErr.includes('AQ.'));
+
+  assert.equal(isGeminiModelNotFoundError(404, 'models/gemini-3.8-flash is not found'), true);
+  assert.equal(isGeminiModelNotFoundError(400, 'API key not valid'), false);
 });
 
-test('testAndSaveGeminiApiKey trims spaces, pings gemini-3.8-flash, saves on success, and surfaces exact API error on failure', async () => {
+test('testAndSaveGeminiApiKey trims spaces, tries gemini-3.8-flash then auto-falls back to gemini-2.5-flash on 404, persists working model, and surfaces exact HTTP error', async () => {
   const storage = createMemoryStorage();
   let capturedUrl = '';
   let capturedBody = '';
@@ -179,13 +207,53 @@ test('testAndSaveGeminiApiKey trims spaces, pings gemini-3.8-flash, saves on suc
 
   const okRes = await testAndSaveGeminiApiKey('   AIzaSyValidKey999   ', okFetch, storage);
   assert.equal(okRes.ok, true);
+  if (okRes.ok) {
+    assert.equal(okRes.model, 'gemini-3.8-flash');
+  }
   assert.equal(
     capturedUrl,
     'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=AIzaSyValidKey999'
   );
   assert.ok(capturedBody.includes('"Hi"'));
   assert.equal(getSavedGeminiApiKey(storage), 'AIzaSyValidKey999');
+  assert.equal(getSavedGeminiModel(storage), 'gemini-3.8-flash');
 
+  // 404 on gemini-3.8-flash -> automatically retries gemini-2.5-flash and saves it in localStorage
+  const fallbackStorage = createMemoryStorage();
+  const requestedUrls: string[] = [];
+  const fallbackFetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    requestedUrls.push(url);
+    if (url.includes('models/gemini-3.8-flash')) {
+      return new Response(
+        JSON.stringify({
+          error: {
+            code: 404,
+            message: 'models/gemini-3.8-flash is not found for API version v1beta',
+            status: 'NOT_FOUND',
+          },
+        }),
+        { status: 404, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response(
+      JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Hello!' }] } }] }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }) as typeof fetch;
+
+  const fallbackRes = await testAndSaveGeminiApiKey('AIzaSyFallbackKey', fallbackFetch, fallbackStorage);
+  assert.equal(fallbackRes.ok, true);
+  if (fallbackRes.ok) {
+    assert.equal(fallbackRes.model, 'gemini-2.5-flash');
+  }
+  assert.equal(requestedUrls.length, 2);
+  assert.ok(requestedUrls[0].includes('models/gemini-3.8-flash'));
+  assert.ok(requestedUrls[1].includes('models/gemini-2.5-flash'));
+  assert.equal(getSavedGeminiApiKey(fallbackStorage), 'AIzaSyFallbackKey');
+  assert.equal(getSavedGeminiModel(fallbackStorage), 'gemini-2.5-flash');
+
+  // Rejected key (e.g., Vertex AQ. key) surfaces exact HTTP status + Google error + guidance and does NOT save
   const badFetch = (async () =>
     new Response(
       JSON.stringify({ error: { message: 'API key not valid. Please pass a valid API key.' } }),
@@ -193,10 +261,11 @@ test('testAndSaveGeminiApiKey trims spaces, pings gemini-3.8-flash, saves on suc
     )) as typeof fetch;
 
   const storage2 = createMemoryStorage();
-  const badRes = await testAndSaveGeminiApiKey('bad-key', badFetch, storage2);
+  const badRes = await testAndSaveGeminiApiKey('AQ.BadVertexKey', badFetch, storage2);
   assert.equal(badRes.ok, false);
   if (!badRes.ok) {
-    assert.equal(badRes.error, 'API key not valid. Please pass a valid API key.');
+    assert.ok(badRes.error.startsWith('HTTP 400: API key not valid. Please pass a valid API key.'));
+    assert.ok(badRes.error.includes('AIzaSy...'));
   }
   assert.equal(getSavedGeminiApiKey(storage2), '');
 });
@@ -304,10 +373,13 @@ test('requestDynamicVideoCallReply calls direct REST gemini-3.8-flash with trimm
     (err: unknown) => err instanceof Error && err.message === MISSING_API_KEY_ERROR_ML
   );
 
-  // Storage trimming + endpoint detection sanity checks
+  // Storage trimming + model ordering + endpoint detection sanity checks
   const st = createMemoryStorage();
   saveGeminiApiKey('  AIzaTrimmed  ', st);
   assert.equal(getSavedGeminiApiKey(st), 'AIzaTrimmed');
+  assert.deepEqual(getOrderedGeminiModels(getSavedGeminiModel(st)), ['gemini-3.8-flash', 'gemini-2.5-flash']);
+  saveGeminiModel('gemini-2.5-flash', st);
+  assert.deepEqual(getOrderedGeminiModels(getSavedGeminiModel(st)), ['gemini-2.5-flash', 'gemini-3.8-flash']);
   assert.equal(canUseServerGeminiEndpoint({ protocol: 'https:', hostname: 'example.run.app' }, true), true);
   assert.equal(canUseServerGeminiEndpoint({ protocol: 'https:', hostname: 'user.github.io' }, true), false);
 
@@ -319,7 +391,91 @@ test('requestDynamicVideoCallReply calls direct REST gemini-3.8-flash with trimm
     history: [],
   });
   assert.ok(parsedForBody);
-  const restBody = buildGeminiRestRequestBody(parsedForBody, 4);
-  assert.equal(restBody.generationConfig.responseMimeType, 'application/json');
-  assert.equal(restBody.generationConfig.responseSchema.type, 'OBJECT');
+  const restBody38 = buildGeminiRestRequestBody(parsedForBody, 4, 'gemini-3.8-flash');
+  assert.equal(restBody38.generationConfig.responseMimeType, 'application/json');
+  assert.equal(restBody38.generationConfig.responseSchema.type, 'OBJECT');
+  assert.equal('thinkingConfig' in restBody38.generationConfig, false);
+  const restBody25 = buildGeminiRestRequestBody(parsedForBody, 4, 'gemini-2.5-flash');
+  assert.deepEqual(restBody25.generationConfig.thinkingConfig, { thinkingBudget: 0 });
 });
+
+test('requestDynamicVideoCallReply auto-falls back from gemini-3.8-flash to gemini-2.5-flash on 404, persists working model, and reuses it directly on the next turn', async () => {
+  const scenario = UNIT_VIDEO_CALLS.u15;
+  assert.ok(scenario);
+  const storage = createMemoryStorage();
+  const calledUrls: string[] = [];
+
+  const fallbackFetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calledUrls.push(url);
+    if (url.includes('models/gemini-3.8-flash')) {
+      return new Response(
+        JSON.stringify({
+          error: {
+            code: 404,
+            message: 'models/gemini-3.8-flash is not found',
+            status: 'NOT_FOUND',
+          },
+        }),
+        { status: 404, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    replyArabic: 'أَهْلًا بِكَ يَا صَدِيقِي! مَاذَا تُحِبُّ أَنْ تَشْرَبَ الْيَوْمَ؟',
+                    replyTransliteration: 'അഹ്ലൻ ബിക യാ സ്വദീഖീ!',
+                    replyMalayalam: 'സ്വാഗതം സുഹൃത്തേ! ഇന്ന് എന്താണ് കുടിക്കാൻ ആഗ്രഹിക്കുന്നത്?',
+                    nextHints: [
+                      { ar: 'أُرِيدُ قَهْوَةً سَاخِنَةً', tr: 'ഉരീദു ഖഹ്വതൻ സാഖിന', ml: 'എനിക്ക് ചൂടുള്ള കാപ്പി വേണം' },
+                    ],
+                    xpEarned: 6,
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }) as typeof fetch;
+
+  const firstReply = await requestDynamicVideoCallReply(
+    {
+      userSpokenText: 'أَهْلًا يَا طَارِقُ',
+      scenario,
+      turnIndex: 0,
+      history: [{ speaker: 'user', text: 'أَهْلًا يَا طَارِقُ' }],
+    },
+    { apiKey: 'AIzaSyAutoFallbackKey', fetchImpl: fallbackFetch, storage }
+  );
+
+  assert.equal(firstReply.model, 'gemini-2.5-flash');
+  assert.equal(calledUrls.length, 2);
+  assert.ok(calledUrls[0].includes('models/gemini-3.8-flash'));
+  assert.ok(calledUrls[1].includes('models/gemini-2.5-flash'));
+  assert.equal(getSavedGeminiModel(storage), 'gemini-2.5-flash');
+
+  // Second turn should hit the saved working model (`gemini-2.5-flash`) directly on the first request
+  calledUrls.length = 0;
+  const secondReply = await requestDynamicVideoCallReply(
+    {
+      userSpokenText: 'أُرِيدُ قَهْوَةً',
+      scenario,
+      turnIndex: 1,
+      history: [{ speaker: 'user', text: 'أُرِيدُ قَهْوَةً' }],
+    },
+    { apiKey: 'AIzaSyAutoFallbackKey', fetchImpl: fallbackFetch, storage }
+  );
+
+  assert.equal(secondReply.model, 'gemini-2.5-flash');
+  assert.equal(calledUrls.length, 1);
+  assert.ok(calledUrls[0].includes('models/gemini-2.5-flash'));
+});
+

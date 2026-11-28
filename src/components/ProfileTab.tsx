@@ -20,7 +20,7 @@ import { AVATAR_OPTIONS, UNITS } from '../data/curriculum';
 import type { UserState } from '../types/learning';
 import { getAllLessonIds, MAX_HEARTS } from '../utils/learningEngine';
 import { playTone } from '../utils/audio';
-import { getSavedGeminiApiKey, testAndSaveGeminiApiKey } from '../utils/videoCallConversation';
+import { getSavedGeminiApiKey, getSavedGeminiModel, testAndSaveGeminiApiKey } from '../utils/videoCallConversation';
 
 interface ProfileTabProps {
   user: UserState;
@@ -54,7 +54,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     message: string;
   } | null>(() =>
     getSavedGeminiApiKey()
-      ? { type: 'success', message: '✅ കണക്ഷൻ വിജയിച്ചു! (Connected)' }
+      ? { type: 'success', message: `✅ കണക്ഷൻ വിജയിച്ചു! (Connected · ${getSavedGeminiModel()})` }
       : null
   );
 
@@ -73,7 +73,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
       playTone('correct', user.soundEnabled);
       setApiKeyStatus({
         type: 'success',
-        message: '✅ കണക്ഷൻ വിജയിച്ചു! (Connected)',
+        message: `✅ കണക്ഷൻ വിജയിച്ചു! (Connected · ${result.model})`,
       });
     } else {
       playTone('wrong', user.soundEnabled);
