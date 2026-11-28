@@ -2021,14 +2021,16 @@ test('Video Call Roleplay (video_call) appears EXCLUSIVELY in Units 15 to 35 as 
   assert.ok(updated.completedLessons.includes('u15_vc'));
 });
 
-test('Open-topic Video Call direct REST gemini-3.8-flash engine strips quote echoing, merges continuous speech across pauses, and routes static/server hosts cleanly', async () => {
+test('Open-topic Video Call direct REST gemini-2.5-flash engine strips quote echoing, merges continuous speech across pauses, and routes static/server hosts cleanly', async () => {
   const tariqScenario = UNIT_VIDEO_CALLS.u15;
   assert.ok(tariqScenario);
 
-  // 1. Direct REST fetch to gemini-3.8-flash returns natural vocalized reply with zero «...» echoing
+  // 1. Direct REST fetch to gemini-2.5-flash returns plain vocalized Arabic text with zero «...» echoing
   let capturedUrl = '';
-  const mockFetch = (async (input: RequestInfo | URL) => {
+  let capturedBody: Record<string, unknown> | null = null;
+  const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     capturedUrl = String(input);
+    capturedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
     return new Response(
       JSON.stringify({
         candidates: [
@@ -2036,17 +2038,7 @@ test('Open-topic Video Call direct REST gemini-3.8-flash engine strips quote ech
             content: {
               parts: [
                 {
-                  text: JSON.stringify({
-                    replyArabic: 'يَا سَلَامُ! الْقَهْوَةُ الْعَرَبِيَّةُ «مُمْتَازَةٌ» جِدًّا! هَلْ تُحِبُّهَا مَعَ التَّمْرِ؟',
-                    replyTransliteration: 'യാ സലാം! അൽഖഹ്‌വത്തുൽ അറബിയ്യത്തു മുംതാസത്തുൻ ജിദ്ദൻ!',
-                    replyMalayalam: 'കൊള്ളാം! അറബി കാപ്പി വളരെ മികച്ചതാണ്! ഈന്തപ്പഴത്തോടൊപ്പം ഇഷ്ടമാണോ?',
-                    nextHints: [
-                      { ar: 'نَعَمْ مَعَ التَّمْرِ', tr: 'നഅം മഅത്തംർ', ml: 'അതെ ഈന്തപ്പഴത്തോടൊപ്പം' },
-                      { ar: 'أُحِبُّهَا بِالْهَيْلِ وَالتَّمْرِ', tr: 'ഉഹിബ്ബുഹാ ബിൽഹയ്‌ലി വത്തംർ', ml: 'ഏലക്കായയും ഈന്തപ്പഴവും ചേർത്ത് ഇഷ്ടമാണ്' },
-                      { ar: 'نَعَمْ أُفَضِّلُ الْقَهْوَةَ الْعَرَبِيَّةَ مَعَ التَّمْرِ فِي الْمَسَاءِ', tr: 'നഅം ഉഫള്‌ളിലുൽ ഖഹ്‌വത്തൽ അറബിയ്യ', ml: 'അതെ വൈകുന്നേരം ഈന്തപ്പഴത്തോടൊപ്പം അറബി കാപ്പിയാണ് എനിക്കിഷ്ടം' },
-                    ],
-                    xpEarned: 10,
-                  }),
+                  text: 'يَا سَلَامُ! الْقَهْوَةُ الْعَرَبِيَّةُ «مُمْتَازَةٌ» جِدًّا! هَلْ تُحِبُّهَا مَعَ التَّمْرِ؟',
                 },
               ],
             },
@@ -2069,15 +2061,21 @@ test('Open-topic Video Call direct REST gemini-3.8-flash engine strips quote ech
 
   assert.equal(
     capturedUrl,
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=AIzaSyTestRestKey'
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyTestRestKey'
   );
+  assert.ok(capturedBody);
+  const genCfg = (capturedBody as { generationConfig?: Record<string, unknown> }).generationConfig;
+  assert.equal(genCfg?.maxOutputTokens, 120);
+  assert.equal(genCfg?.temperature, 0.7);
+  assert.equal('responseMimeType' in (genCfg || {}), false, 'Must NOT request heavy JSON output');
+  assert.equal('responseSchema' in (genCfg || {}), false, 'Must NOT request heavy JSON schema');
   assert.equal(foodReply.source, 'gemini_direct');
   assert.equal(foodReply.isFinalTurn, false);
   assert.equal(foodReply.replyArabic.includes('«'), false, 'Tariq must NEVER parrot/quote user words with «...»');
   assert.equal(foodReply.replyArabic.includes('»'), false, 'Tariq must NEVER parrot/quote user words with «...»');
   assert.ok(/[\u064B-\u0652]/.test(foodReply.replyArabic), 'Tariq reply must contain Harakat diacritics');
   assert.ok(foodReply.replyArabic.includes('؟'), 'Non-final reply must include a directly related follow-up question');
-  assert.equal(foodReply.nextHints.length, 3, 'Must refresh 3 tailored Arabic follow-up hints');
+  assert.equal(foodReply.nextHints.length, 3, 'Must supply 3 instant local Arabic follow-up hints');
   assert.equal(foodReply.xpEarned, 10);
 
   // 2. Final turn returns empty nextHints and isFinalTurn: true

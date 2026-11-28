@@ -3,15 +3,15 @@ import express from 'express';
 import type { Request, Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 import {
-  GEMINI_BUSY_RETRY_DELAY_MS,
   GEMINI_CANDIDATE_MODELS,
-  GEMINI_FALLBACK_MODEL,
-  VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML,
+  GEMINI_MAX_OUTPUT_TOKENS,
+  GEMINI_TEMPERATURE,
   buildGeminiConversationContents,
   buildTariqSystemInstruction,
   countArabicWordsServer,
+  generateSmartArabicFallbackReply,
   isGeminiModelNotFoundError,
   isGeminiRetryableOrBusyError,
   parseValidatedVideoCallBody,
@@ -71,10 +71,6 @@ function getGeminiClient(): GoogleGenAI | null {
   return cachedAiClient;
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 async function handleVideoCallReply(req: Request, res: Response): Promise<void> {
   const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
   if (isRateLimited(clientIp)) {
@@ -107,46 +103,9 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
       contents,
       config: {
         systemInstruction,
-        temperature: 0.75,
-        ...(model === GEMINI_FALLBACK_MODEL ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            replyArabic: {
-              type: Type.STRING,
-              description:
-                'Natural Arabic response from Tariq with FULL Harakat diacritics on every word. Directly answers the user without repeating prior questions or parroting.',
-            },
-            replyTransliteration: {
-              type: Type.STRING,
-              description: 'Natural Malayalam script phonetic transliteration of replyArabic.',
-            },
-            replyMalayalam: {
-              type: Type.STRING,
-              description: 'Natural Malayalam translation of replyArabic.',
-            },
-            nextHints: {
-              type: Type.ARRAY,
-              description:
-                'Up to 3 suggested vocalized Arabic replies tailored to the new follow-up question.',
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  ar: { type: Type.STRING, description: 'Vocalized Arabic reply with Harakat.' },
-                  tr: { type: Type.STRING, description: 'Malayalam script transliteration.' },
-                  ml: { type: Type.STRING, description: 'Malayalam meaning.' },
-                },
-                required: ['ar', 'tr', 'ml'],
-              },
-            },
-            xpEarned: {
-              type: Type.INTEGER,
-              description: 'XP earned for this turn based on Arabic words spoken.',
-            },
-          },
-          required: ['replyArabic', 'replyTransliteration', 'replyMalayalam', 'nextHints', 'xpEarned'],
-        },
+        maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+        temperature: GEMINI_TEMPERATURE,
+        ...(model === 'gemini-2.5-flash' ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     });
 
@@ -156,70 +115,49 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
 
   for (let mIdx = 0; mIdx < modelsToTry.length; mIdx += 1) {
     const activeModel = modelsToTry[mIdx];
-    const maxAttempts = mIdx === 0 ? 2 : 1;
-    let shouldFallbackModel = false;
-
-    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      try {
-        const response = await generateOnce(activeModel);
-        const rawText = (response.text ?? '').trim();
-        const payload = sanitizeGeminiVideoCallPayload(rawText, expectedTurnXp, isFinalTurn);
-        if (!payload) {
-          if (mIdx + 1 < modelsToTry.length) {
-            shouldFallbackModel = true;
-            break;
-          }
-          res.status(200).json({
-            available: false,
-            error: 'Gemini returned an unreadable response. Please try speaking again.',
-          });
-          return;
-        }
-
+    try {
+      const response = await generateOnce(activeModel);
+      const rawText = (response.text ?? '').trim();
+      const payload = sanitizeGeminiVideoCallPayload(rawText, expectedTurnXp, isFinalTurn);
+      if (payload) {
         res.json({
           available: true,
           model: activeModel,
           ...payload,
         });
         return;
-      } catch (err) {
-        lastError = err;
-        const status = (err as { status?: number })?.status;
-        const msg = err instanceof Error ? err.message : '';
-        if (isGeminiModelNotFoundError(status, msg)) {
-          if (mIdx + 1 < modelsToTry.length) {
-            shouldFallbackModel = true;
-          }
-          break;
-        }
-        if (status === undefined || isGeminiRetryableOrBusyError(status, msg)) {
-          sawOnlyTransientBusy = true;
-          if (attempt + 1 < maxAttempts) {
-            await sleep(GEMINI_BUSY_RETRY_DELAY_MS);
-            continue;
-          }
-          if (mIdx + 1 < modelsToTry.length) {
-            shouldFallbackModel = true;
-          }
-          break;
-        }
-        break;
       }
-    }
-
-    if (!shouldFallbackModel) {
+    } catch (err) {
+      lastError = err;
+      const status = (err as { status?: number })?.status;
+      const msg = err instanceof Error ? err.message : '';
+      if (isGeminiModelNotFoundError(status, msg)) {
+        continue;
+      }
+      if (status === undefined || isGeminiRetryableOrBusyError(status, msg)) {
+        sawOnlyTransientBusy = true;
+        continue;
+      }
       break;
     }
+  }
+
+  if (sawOnlyTransientBusy) {
+    const fallback = generateSmartArabicFallbackReply(body, expectedTurnXp);
+    res.json({
+      available: true,
+      model: 'smart-arabic-responder',
+      ...fallback,
+    });
+    return;
   }
 
   const status = (lastError as { status?: number })?.status;
   const rawMessage = lastError instanceof Error ? lastError.message : 'Gemini request failed';
   const message =
-    sawOnlyTransientBusy
-      ? VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML
-      : typeof status === 'number' && status > 0 && !rawMessage.includes(`HTTP ${status}`)
-        ? `HTTP ${status}: ${rawMessage}`
-        : rawMessage;
+    typeof status === 'number' && status > 0 && !rawMessage.includes(`HTTP ${status}`)
+      ? `HTTP ${status}: ${rawMessage}`
+      : rawMessage;
   console.warn('[video-call-reply] Gemini API error:', rawMessage);
   res.status(200).json({ available: false, error: message });
 }

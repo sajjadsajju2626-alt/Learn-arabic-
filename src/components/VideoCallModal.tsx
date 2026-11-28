@@ -369,7 +369,6 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
             ml: dynamicReply.replyMalayalam,
           },
         ]);
-        setIsThinking(false);
         speakCharacterLine(dynamicReply.replyArabic);
 
         if (!dynamicReply.isFinalTurn) {
@@ -388,7 +387,6 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
         historyRef.current = prevHistory;
         setChatMessages((prev) => prev.filter((m) => m.id !== userBubbleId));
         setTurnRecords((prev) => prev.slice(0, -1));
-        setIsThinking(false);
         setIsAdvancing(false);
         playTone('wrong', soundEnabled);
         setApiError(
@@ -396,6 +394,10 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
             ? err.message
             : 'Gemini API കണക്ഷൻ പരാജയപ്പെട്ടു. പ്രൊഫൈലിൽ API Key പരിശോധിക്കുക.'
         );
+      } finally {
+        if (mountedRef.current) {
+          setIsThinking(false);
+        }
       }
     },
     [

@@ -504,7 +504,7 @@
                 <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 flex items-center justify-center text-lg shrink-0" aria-hidden="true">🔑</div>
                 <div class="min-w-0">
                   <label for="gemini-api-key-input" class="text-sm font-extrabold text-slate-900 dark:text-slate-100 block">🔑 AI സംഭാഷണ കീ (Gemini API Key)</label>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">താരിഖുമായി തത്സമയ അറബി വീഡിയോ കോൾ (gemini-3.8-flash) നടത്താൻ നിങ്ങളുടെ Gemini API Key ഇവിടെ നൽകി പരിശോധിക്കാം. GitHub Pages, Android APK എന്നിവയിലും നേരിട്ട് പ്രവർത്തിക്കും.</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">താരിഖുമായി തത്സമയ അറബി വീഡിയോ കോൾ (gemini-2.5-flash) നടത്താൻ നിങ്ങളുടെ Gemini API Key ഇവിടെ നൽകി പരിശോധിക്കാം. GitHub Pages, Android APK എന്നിവയിലും നേരിട്ട് പ്രവർത്തിക്കും.</p>
                 </div>
               </div>
               <div class="flex flex-col sm:flex-row gap-2.5">
@@ -8370,20 +8370,24 @@
       } catch (e) {}
     }
 
-    // ================= DIRECT GEMINI REST ENGINE (3.8 -> 2.5 AUTO-FALLBACK, ZERO HARDCODED TEMPLATES) =================
-    const GEMINI_VIDEO_CALL_MODEL = "gemini-3.8-flash";
-    const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash";
+    // ================= ULTRA-FAST DIRECT GEMINI REST ENGINE (gemini-2.5-flash, 4s TIMEOUT + SMART ARABIC RESPONDER) =================
+    const GEMINI_VIDEO_CALL_MODEL = "gemini-2.5-flash";
+    const GEMINI_FALLBACK_MODEL = "gemini-2.0-flash";
     const GEMINI_CANDIDATE_MODELS = [
       GEMINI_VIDEO_CALL_MODEL,
       GEMINI_FALLBACK_MODEL,
-      "gemini-2.0-flash",
       "gemini-flash-latest"
     ];
     const GEMINI_API_KEY_STORAGE_KEY = "gemini_api_key";
     const GEMINI_MODEL_STORAGE_KEY = "gemini_api_model";
     const GEMINI_REST_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
     const GEMINI_REQUEST_TIMEOUT_MS = 20000;
+    const GEMINI_VIDEO_CALL_TIMEOUT_MS = 4000;
     const GEMINI_BUSY_RETRY_DELAY_MS = 1000;
+    const GEMINI_MAX_OUTPUT_TOKENS = 120;
+    const GEMINI_TEMPERATURE = 0.7;
+    const VC_MINIMAL_SYSTEM_PROMPT =
+      "You are Tariq, an Arab friend on a video call. Reply directly to what the user said in ONE short, natural sentence in vocalized Arabic (with Harakat) and ask one short follow-up question. Output ONLY the Arabic text.";
     const VC_BUSY_FRIENDLY_ERROR_ML =
       "താരിഖ് ഇപ്പോൾ അല്പം തിരക്കിലാണ് — ഒരു നിമിഷം കഴിഞ്ഞ് വീണ്ടും സംസാരിക്കൂ (Server busy right now, please try speaking again).";
     const VC_MISSING_API_KEY_ERROR_ML =
@@ -8589,41 +8593,30 @@
       return questions;
     }
 
-    function buildVcTariqSystemInstruction(params, expectedTurnXp) {
+    function buildVcTariqSystemInstruction(params) {
       const isFinalTurn = params.turnIndex + 1 >= params.totalTurns;
       const prevQuestions = extractVcAskedQuestions(params.history);
       const cleanName = String(params.learnerName || "").trim();
       const hasRealLearnerName = Boolean(cleanName && !VC_GENERIC_LEARNER_NAMES.has(cleanName.toLowerCase()));
       const lines = [
-        `You are ${params.characterNameEn} (${params.characterNameAr}), a warm, genuine, natural native Arabic friend on a real-time open-topic Video Call with a Malayalam-speaking Arabic learner.`,
-        `There is NO fixed script — converse freely and naturally about whatever the learner says (greetings, personal questions like "هل تعرف اسمي؟", daily life, feelings, food, travel, family, work, studies, weather, hobbies, plans, or custom thoughts).`,
-        hasRealLearnerName
-          ? `LEARNER PROFILE CONTEXT: The learner's profile name is "${cleanName}". If they ask whether you know their name (e.g. "هل تعرف اسمي؟"), warmly confirm and address them by name in Arabic script (or if they introduce a different name in the conversation, use that name).`
-          : `LEARNER PROFILE CONTEXT: You do NOT know the learner's real name yet unless they tell you during this call. If they ask whether you know their name (e.g. "هل تعرف اسمي؟") before telling you, answer honestly and warmly that you don't know it yet and ask for their name in vocalized Arabic.`,
-        `STRICT RULES:`,
-        `1. DIRECTLY & NATURALLY ANSWER WHAT THE USER JUST SAID: First understand the exact meaning and intent of their latest utterance (even if short, colloquial, or slightly imperfect) and give a direct, truthful, engaging answer to it.`,
-        `2. NEVER PARROT OR QUOTE RAW USER WORDS: Never echo the user's message verbatim and never use guillemets («...») or quotation marks to repeat what they spoke.`,
-        `3. FULL HARAKAT / TASHKEEL ON EVERY ARABIC WORD: Write replyArabic in clear, natural Modern Standard Arabic (Fusha) with complete vowel marks (Fatha, Kasra, Damma, Sukoon, Shadda, Tanween) on EVERY word so Hamed TTS pronounces it clearly. Keep replyArabic warm and concise (1-2 natural sentences).`,
-        isFinalTurn
-          ? `4. FINAL TURN (${params.turnIndex + 1}/${params.totalTurns}): Directly answer or react warmly to what the learner just said, then give a heartfelt, natural Arabic farewell without asking any new question.`
-          : `4. TURN ${params.turnIndex + 1} OF ${params.totalTurns}: After directly answering/reacting to what the learner just said, end with ONE fresh, contextually connected follow-up question in vocalized Arabic that naturally continues THEIR topic.`,
-        `5. NEVER REPEAT A PREVIOUSLY ASKED QUESTION: Do not repeat or rephrase any question already asked earlier in this conversation.`,
-        `6. Write replyTransliteration in natural Malayalam script phonetic transliteration (e.g. أَهْلًا وَسَهْلًا -> അഹ്‌ലൻ വ സഹ്‌ലൻ).`,
-        `7. Write replyMalayalam in natural, idiomatic Malayalam translating exactly what ${params.characterNameEn} just said.`,
-        isFinalTurn
-          ? `8. Return an empty array [] for nextHints since this is the final turn.`
-          : `8. Provide exactly 3 nextHints tailored directly to answer YOUR new follow-up question: hint 1 short (2-3 Arabic words), hint 2 medium (4-6 Arabic words), hint 3 full natural sentence (6-9 Arabic words). Every hint must have full Harakat in "ar", Malayalam script phonetics in "tr", and natural Malayalam meaning in "ml".`,
-        `9. Set xpEarned to ${expectedTurnXp}.`
+        params.characterKey === "layla"
+          ? VC_MINIMAL_SYSTEM_PROMPT.replace("You are Tariq", "You are Layla")
+          : VC_MINIMAL_SYSTEM_PROMPT
       ];
-      if (prevQuestions.length) {
-        lines.push(`PREVIOUSLY ASKED QUESTIONS (DO NOT REPEAT OR PARAPHRASE ANY OF THESE):\n${prevQuestions.map((q, idx) => `${idx + 1}. ${q}`).join("\n")}`);
+      if (hasRealLearnerName) {
+        lines.push(`The caller's name is ${cleanName}.`);
       }
-      return lines.join("\n");
+      if (isFinalTurn) {
+        lines.push("Final turn: reply warmly and say goodbye without asking a question.");
+      } else if (prevQuestions.length) {
+        lines.push(`Do not repeat: ${prevQuestions.slice(-3).join(" | ")}`);
+      }
+      return lines.join(" ");
     }
 
     function buildVcGeminiContents(history, userSpokenText) {
       const turns = [];
-      (history || []).forEach(entry => {
+      (history || []).slice(-10).forEach(entry => {
         if (!entry || typeof entry.text !== "string") return;
         const text = entry.text.trim();
         if (!text) return;
@@ -8645,30 +8638,149 @@
       return turns;
     }
 
+    function getVcQuickLocalArabicHints(replyArabic, isFinalTurn) {
+      if (isFinalTurn) return [];
+      const norm = String(replyArabic || "").replace(/[\u064B-\u065F\u0670]/g, "");
+      if (/اسمك|اسمي/.test(norm)) {
+        return [
+          { ar: "اِسْمِي أَحْمَدُ، تَشَرَّفْنَا!", tr: "ഇസ്മീ അഹ്മദ്, തശർറഫ്നാ!", ml: "എന്റെ പേര് അഹ്മദ്, പരിചയപ്പെട്ടതിൽ സന്തോഷം!" },
+          { ar: "أَنَا مِنْ كِيرَالَا فِي الْهِنْدِ.", tr: "അന മിൻ കേരള ഫിൽ ഹിന്ദ്.", ml: "ഞാൻ ഇന്ത്യയിലെ കേരളത്തിൽ നിന്നാണ്." },
+          { ar: "أَنَا سَعِيدٌ بِالتَّحَدُّثِ مَعَكَ الْيَوْمَ.", tr: "അന സഈദുൻ ബിത്തഹദ്ദുസി മഅകൽ യൗം.", ml: "ഇന്ന് നിങ്ങളോട് സംസാരിക്കാൻ കഴിഞ്ഞതിൽ സന്തോഷം." }
+        ];
+      }
+      if (/تشرب|قهوة|شاي|طعام|أكل|تأكل/.test(norm)) {
+        return [
+          { ar: "أُحِبُّ الْقَهْوَةَ الْعَرَبِيَّةَ.", tr: "ഉഹിബ്ബുൽ ഖഹ്വതൽ അറബിയ്യ.", ml: "എനിക്ക് അറബി കാപ്പി ഇഷ്ടമാണ്." },
+          { ar: "أُرِيدُ شَايًا سَاخِنًا مِنْ فَضْلِكَ.", tr: "ഉരീദു ശായൻ സാഖിനൻ മിൻ ഫദ്‌ലിക.", ml: "എനിക്ക് ഒരു ചൂടുള്ള ചായ വേണം." },
+          { ar: "أُحِبُّ الطَّعَامَ الْهِنْدِيَّ وَالْعَرَبِيَّ كَثِيرًا.", tr: "ഉഹിബ്ബുത്ത്വആമൽ ഹിന്ദിയ്യ വൽ അറബിയ്യ കസീറൻ.", ml: "എനിക്ക് ഇന്ത്യൻ, അറബി ഭക്ഷണം വളരെ ഇഷ്ടമാണ്." }
+        ];
+      }
+      if (/عمل|تعمل|تدرس|يومك|تفعل|فعلت/.test(norm)) {
+        return [
+          { ar: "يَوْمِي جَمِيلٌ جِدًّا وَالْحَمْدُ لِلَّهِ.", tr: "യൗമീ ജമീലുൻ ജിദ്ദൻ വൽഹംദുലില്ലാഹ്.", ml: "എന്റെ ദിവസം വളരെ നല്ലതാണ്, അൽഹംദുലില്ലാഹ്." },
+          { ar: "أَتَعَلَّمُ اللُّغَةَ الْعَرَبِيَّةَ كُلَّ يَوْمٍ.", tr: "അതഅല്ലമുല്ലുഗതൽ അറബിയ്യ കുല്ല യൗമിൻ.", ml: "ഞാൻ എല്ലാ ദിവസവും അറബി ഭാഷ പഠിക്കുന്നു." },
+          { ar: "ذَهَبْتُ إِلَى الْعَمَلِ صَبَاحًا وَأَنَا مُرْتَاحٌ الْآنَ.", tr: "ദഹബ്തു ഇലൽ അമലി സ്വബാഹൻ വ അന മുർതാഹുൽ ആൻ.", ml: "രാവിലെ ജോലിക്ക് പോയി, ഇപ്പോൾ വിശ്രമിക്കുന്നു." }
+        ];
+      }
+      if (/سفر|تسافر|بلد|مدينة|مكان/.test(norm)) {
+        return [
+          { ar: "أُحِبُّ السَّفَرَ إِلَى دُبَيَّ.", tr: "ഉഹിബ്ബുസ്സഫറ ഇലാ ദുബൈ.", ml: "എനിക്ക് ദുബായിലേക്ക് യാത്ര ചെയ്യാൻ ഇഷ്ടമാണ്." },
+          { ar: "أَتَمَنَّى زِيَارَةَ مَكَّةَ وَالْمَدِينَةِ قَرِيبًا.", tr: "അതമന്നാ സിയാറത മക്കത വൽ മദീനതി ഖരീബൻ.", ml: "വേഗം മക്കയും മദീനയും സന്ദർശിക്കാൻ ആഗ്രഹിക്കുന്നു." },
+          { ar: "أَعِيشُ فِي مَدِينَةٍ هَادِئَةٍ وَجَمِيلَةٍ.", tr: "അഈശു ഫീ മദീനതിൻ ഹാദിഅതിൻ വ ജമീല.", ml: "ഞാൻ ശാന്തവും മനോഹരവുമായ ഒരു നഗരത്തിലാണ് താമസിക്കുന്നത്." }
+        ];
+      }
+      return [
+        { ar: "أَنَا بِخَيْرٍ وَالْحَمْدُ لِلَّهِ!", tr: "അന ബിഖൈരിൻ വൽഹംദുലില്ലാഹ്!", ml: "എനിക്ക് സുഖമാണ്, അൽഹംദുലില്ലാഹ്!" },
+        { ar: "أُحِبُّ تَعَلُّمَ اللُّغَةِ الْعَرَبِيَّةِ مَعَكَ.", tr: "ഉഹിബ്ബു തഅല്ലുമല്ലുഗതിൽ അറബിയ്യ മഅക.", ml: "നിങ്ങളോടൊപ്പം അറബി പഠിക്കാൻ എനിക്ക് ഇഷ്ടമാണ്." },
+        { ar: "الْيَوْمُ رَائِعٌ وَأَنَا سَعِيدٌ جِدًّا بِهَذِهِ الْمُكَالَمَةِ.", tr: "അൽയൗമു റാഇഉൻ വ അന സഈദുൻ ജിദ്ദൻ ബിഹാദിഹിൽ മുകാലമ.", ml: "ഇന്ന് മനോഹരമായ ദിവസമാണ്, ഈ കോളിൽ എനിക്ക് വലിയ സന്തോഷമുണ്ട്." }
+      ];
+    }
+
+    function generateSmartArabicFallbackReply({ userSpokenText, history, learnerName, turnIndex, totalTurns, expectedTurnXp }) {
+      const isFinalTurn = turnIndex + 1 >= totalTurns;
+      const norm = String(userSpokenText || "")
+        .replace(/[\u0640\u064B-\u065F\u0670]/g, "")
+        .replace(/[أإآ]/g, "ا")
+        .replace(/ة/g, "ه")
+        .replace(/ى/g, "ي")
+        .toLowerCase();
+      const asked = extractVcAskedQuestions(history).join(" ").replace(/[\u064B-\u065F\u0670]/g, "");
+      const followUps = [
+        { q: "مَاذَا فَعَلْتَ الْيَوْمَ؟", key: /فعلت|يومك/ },
+        { q: "هَلْ تُحِبُّ الْقَهْوَةَ أَمِ الشَّايَ؟", key: /قهوة|شاي/ },
+        { q: "إِلَى أَيِّ بَلَدٍ تُحِبُّ أَنْ تُسَافِرَ؟", key: /سفر|تسافر|بلد/ },
+        { q: "كَيْفَ تَتَعَلَّمُ اللُّغَةَ الْعَرَبِيَّةَ كُلَّ يَوْمٍ؟", key: /تتعلم|العربية/ },
+        { q: "مَا هُوَ طَعَامُكَ الْمُفَضَّلُ؟", key: /طعامك|المفضل/ }
+      ];
+      const freshFollowUp = (followUps.find(item => !item.key.test(asked)) || followUps[turnIndex % followUps.length]).q;
+      const rawName = String(learnerName || "").trim();
+      const cleanName = (rawName && !VC_GENERIC_LEARNER_NAMES.has(rawName.toLowerCase())) ? rawName : "";
+
+      let replyArabic = "";
+      if (isFinalTurn) {
+        replyArabic = cleanName
+          ? `كَانَتْ مُكَالَمَةً رَائِعَةً جِدًّا يَا ${cleanName}، إِلَى اللِّقَاءِ قَرِيبًا!`
+          : "كَانَتْ مُكَالَمَةً رَائِعَةً جِدًّا يَا صَدِيقِي، إِلَى اللِّقَاءِ قَرِيبًا!";
+      } else if (/تعرف اسمي|ما اسمي|هل تعرفني/.test(norm)) {
+        replyArabic = cleanName
+          ? `نَعَمْ بِالطَّبْعِ، اسْمُكَ ${cleanName}! ${freshFollowUp}`
+          : "لَا أَعْرِفُ اسْمَكَ بَعْدُ يَا صَدِيقِي، مَا اسْمُكَ؟";
+      } else if (/اسمي /.test(norm)) {
+        replyArabic = `تَشَرَّفْنَا بِمَعْرِفَتِكَ يَا صَدِيقِي! ${freshFollowUp}`;
+      } else if (/السلام|مرحبا|اهلا|صباح|مساء/.test(norm)) {
+        replyArabic = `وَعَلَيْكُمُ السَّلَامُ وَأَهْلًا بِكَ يَا صَدِيقِي! ${freshFollowUp}`;
+      } else if (/كيف حالك|اخبارك/.test(norm)) {
+        replyArabic = `أَنَا بِخَيْرٍ وَالْحَمْدُ لِلَّهِ يَا صَدِيقِي! ${freshFollowUp}`;
+      } else if (/قهوه|شاي|طعام|اكل|مطعم|جائع|ماء/.test(norm)) {
+        replyArabic = `شَهِيَّةً طَيِّبَةً، هَذَا خِيَارٌ لَذِيذٌ جِدًّا! ${freshFollowUp}`;
+      } else if (/عمل|شغل|ادرس|جامعه|مدرسه|عربي|لغه/.test(norm)) {
+        replyArabic = `مُمْتَازٌ جِدًّا، أَنْتَ تَتَقَدَّمُ بِسُرْعَةٍ رَائِعَةٍ! ${freshFollowUp}`;
+      } else if (/سفر|دبي|مكه|الهند|كيرالا|مدينه|بيت/.test(norm)) {
+        replyArabic = `مَكَانٌ جَمِيلٌ جِدًّا وَأَتَمَنَّى زِيَارَتَهُ يَوْمًا مَا! ${freshFollowUp}`;
+      } else if (/شكرا|جزاك|ممتاز|جميل|رائع|بخير|الحمد/.test(norm)) {
+        replyArabic = `الْعَفْوُ يَا صَدِيقِي، أَنَا سَعِيدٌ جِدًّا بِسَمَاعِ ذَلِكَ! ${freshFollowUp}`;
+      } else {
+        replyArabic = `جَمِيلٌ جِدًّا يَا صَدِيقِي، أُحِبُّ الْحَدِيثَ مَعَكَ! ${freshFollowUp}`;
+      }
+
+      return {
+        replyArabic,
+        replyTransliteration: "",
+        replyMalayalam: "",
+        nextHints: getVcQuickLocalArabicHints(replyArabic, isFinalTurn),
+        xpEarned: expectedTurnXp,
+        isFinalTurn,
+        source: "smart_fallback",
+        model: "smart-arabic-responder"
+      };
+    }
+
     function sanitizeVcGeminiPayload(rawText, expectedTurnXp, isFinalTurn) {
       const trimmed = String(rawText || "").trim();
       if (!trimmed) return null;
-      const unwrapped = trimmed.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
-      let parsed = null;
-      try { parsed = JSON.parse(unwrapped); } catch (_) { return null; }
-      if (!parsed || typeof parsed !== "object") return null;
-      const replyArabic = stripVcQuotedEcho(typeof parsed.replyArabic === "string" ? parsed.replyArabic.slice(0, 440) : "");
-      if (!replyArabic || !/[\u0621-\u064A]/.test(replyArabic)) return null;
-      const cleanHints = Array.isArray(parsed.nextHints)
-        ? parsed.nextHints
-            .slice(0, 3)
-            .filter(h => h && typeof h.ar === "string" && h.ar.trim() && typeof h.ml === "string" && h.ml.trim())
-            .map(h => ({
-              ar: stripVcQuotedEcho(h.ar.slice(0, 220)),
-              tr: typeof h.tr === "string" ? h.tr.trim().slice(0, 240) : "",
-              ml: h.ml.trim().slice(0, 240)
-            }))
-        : [];
+      const unwrapped = trimmed.replace(/^```(?:json|text|arabic)?\s*/i, "").replace(/\s*```$/i, "").trim();
+
+      if (unwrapped.startsWith("{") && unwrapped.endsWith("}")) {
+        try {
+          const parsed = JSON.parse(unwrapped);
+          if (parsed && typeof parsed === "object" && typeof parsed.replyArabic === "string") {
+            const jsonArabic = stripVcQuotedEcho(parsed.replyArabic.slice(0, 440));
+            if (jsonArabic && /[\u0621-\u064A]/.test(jsonArabic)) {
+              const cleanHints = Array.isArray(parsed.nextHints)
+                ? parsed.nextHints
+                    .slice(0, 3)
+                    .filter(h => h && typeof h.ar === "string" && h.ar.trim() && typeof h.ml === "string" && h.ml.trim())
+                    .map(h => ({
+                      ar: stripVcQuotedEcho(h.ar.slice(0, 220)),
+                      tr: typeof h.tr === "string" ? h.tr.trim().slice(0, 240) : "",
+                      ml: h.ml.trim().slice(0, 240)
+                    }))
+                : getVcQuickLocalArabicHints(jsonArabic, isFinalTurn);
+              return {
+                replyArabic: jsonArabic,
+                replyTransliteration: typeof parsed.replyTransliteration === "string" ? parsed.replyTransliteration.trim().slice(0, 480) : "",
+                replyMalayalam: typeof parsed.replyMalayalam === "string" ? parsed.replyMalayalam.trim().slice(0, 480) : "",
+                nextHints: isFinalTurn ? [] : cleanHints,
+                xpEarned: expectedTurnXp,
+                isFinalTurn
+              };
+            }
+          }
+        } catch (_) {}
+      }
+
+      const cleanedLine = stripVcQuotedEcho(
+        unwrapped
+          .replace(/^(?:Tariq|طَارِق|طارق|Layla|لَيْلَى|ليلى)\s*[:：\-–]\s*/i, "")
+          .replace(/^["'“”]+|["'“”]+$/g, "")
+          .slice(0, 440)
+      );
+      if (!cleanedLine || !/[\u0621-\u064A]/.test(cleanedLine)) return null;
       return {
-        replyArabic,
-        replyTransliteration: typeof parsed.replyTransliteration === "string" ? parsed.replyTransliteration.trim().slice(0, 480) : "",
-        replyMalayalam: typeof parsed.replyMalayalam === "string" ? parsed.replyMalayalam.trim().slice(0, 480) : "",
-        nextHints: isFinalTurn ? [] : cleanHints,
+        replyArabic: cleanedLine,
+        replyTransliteration: "",
+        replyMalayalam: "",
+        nextHints: getVcQuickLocalArabicHints(cleanedLine, isFinalTurn),
         xpEarned: expectedTurnXp,
         isFinalTurn
       };
@@ -8693,128 +8805,95 @@
       const isFinalTurn = turnIndex + 1 >= totalTurns;
       const spokenWords = Math.max(1, countSpokenArabicWords(cleanedText));
       const expectedTurnXp = Math.min(16, Math.max(2, spokenWords * 2));
-      const fullHistory = (history || []).slice(-30);
+      const fullHistory = (history || []).slice(-12);
       const cleanApiKey = getSavedGeminiApiKey();
 
-      try {
-        // 1. Direct REST fetch() to Gemini using trimmed saved key:
-        //    Tries primary model first, auto-retries once after 1s on 503/429, and seamlessly falls back
-        //    through gemini-2.5-flash -> gemini-2.0-flash -> gemini-flash-latest on 503/429/404.
-        if (cleanApiKey) {
-          const systemInstruction = buildVcTariqSystemInstruction({
-            characterNameEn: scenario.characterNameEn || "Tariq",
-            characterNameAr: scenario.characterNameAr || "طَارِق",
-            learnerName,
-            turnIndex,
-            totalTurns,
-            history: fullHistory
-          }, expectedTurnXp);
-          const contents = buildVcGeminiContents(fullHistory, cleanedText);
-          const modelsToTry = getOrderedGeminiModels(getSavedGeminiModel());
-          let lastModelError = "Failed to reach Gemini API.";
-          let sawOnlyTransientBusy = false;
-          let sawPrimaryNotFound = false;
+      const buildSmartFallback = () => generateSmartArabicFallbackReply({
+        userSpokenText: cleanedText,
+        history: fullHistory,
+        learnerName,
+        turnIndex,
+        totalTurns,
+        expectedTurnXp
+      });
 
-          for (let i = 0; i < modelsToTry.length; i++) {
-            const candidateModel = modelsToTry[i];
-            const generationConfig = {
-              temperature: 0.75,
-              responseMimeType: "application/json",
-              responseSchema: {
-                type: "OBJECT",
-                properties: {
-                  replyArabic: { type: "STRING" },
-                  replyTransliteration: { type: "STRING" },
-                  replyMalayalam: { type: "STRING" },
-                  nextHints: {
-                    type: "ARRAY",
-                    items: {
-                      type: "OBJECT",
-                      properties: {
-                        ar: { type: "STRING" },
-                        tr: { type: "STRING" },
-                        ml: { type: "STRING" }
-                      },
-                      required: ["ar", "tr", "ml"]
-                    }
-                  },
-                  xpEarned: { type: "INTEGER" }
-                },
-                required: ["replyArabic", "replyTransliteration", "replyMalayalam", "nextHints", "xpEarned"]
-              }
-            };
-            if (candidateModel === GEMINI_FALLBACK_MODEL) {
-              generationConfig.thinkingConfig = { thinkingBudget: 0 };
-            }
+      if ((typeof navigator !== "undefined" && navigator.onLine === false) || typeof fetch !== "function") {
+        return buildSmartFallback();
+      }
 
-            const maxAttempts = i === 0 ? 2 : 1;
-            for (let attempt = 0; attempt < maxAttempts; attempt++) {
-              let resp;
-              try {
-                resp = await fetchWithGeminiTimeout(
-                  buildGeminiRestEndpoint(cleanApiKey, candidateModel),
-                  {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      systemInstruction: { parts: [{ text: systemInstruction }] },
-                      contents,
-                      generationConfig
-                    })
-                  },
-                  GEMINI_REQUEST_TIMEOUT_MS
-                );
-              } catch (fetchErr) {
-                lastModelError = (fetchErr && fetchErr.message) || "Failed to reach Gemini API.";
-                sawOnlyTransientBusy = true;
-                if (attempt + 1 < maxAttempts) {
-                  await sleepVcMs(GEMINI_BUSY_RETRY_DELAY_MS);
-                  continue;
-                }
-                if (i + 1 < modelsToTry.length) break;
-                throw fetchErr;
-              }
+      // 1. Ultra-fast direct REST fetch() to gemini-2.5-flash (plain Arabic, maxOutputTokens: 120, temp: 0.7, strict 4s timeout)
+      if (cleanApiKey) {
+        const systemInstruction = buildVcTariqSystemInstruction({
+          characterKey: scenario.characterKey || "tariq",
+          characterNameEn: scenario.characterNameEn || "Tariq",
+          characterNameAr: scenario.characterNameAr || "طَارِق",
+          learnerName,
+          turnIndex,
+          totalTurns,
+          history: fullHistory
+        });
+        const contents = buildVcGeminiContents(fullHistory, cleanedText);
+        const modelsToTry = getOrderedGeminiModels(GEMINI_VIDEO_CALL_MODEL);
+        const deadlineMs = Date.now() + GEMINI_VIDEO_CALL_TIMEOUT_MS;
 
-              let data = null;
-              try { data = await resp.json(); } catch (_) { data = null; }
-              if (!resp.ok) {
-                const errText = extractGeminiRestError(data, resp.status, cleanApiKey);
-                lastModelError = errText;
-                if (isGeminiModelNotFoundError(resp.status, errText)) {
-                  if (i === 0) sawPrimaryNotFound = true;
-                  if (i + 1 < modelsToTry.length) break;
-                  throw new Error(errText);
-                }
-                if (isGeminiRetryableOrBusyError(resp.status, errText)) {
-                  sawOnlyTransientBusy = true;
-                  if (attempt + 1 < maxAttempts) {
-                    await sleepVcMs(GEMINI_BUSY_RETRY_DELAY_MS);
-                    continue;
-                  }
-                  if (i + 1 < modelsToTry.length) break;
-                  throw new Error(VC_BUSY_FRIENDLY_ERROR_ML);
-                }
-                throw new Error(errText);
-              }
-
-              const rawText = extractGeminiRestText(data);
-              const payload = sanitizeVcGeminiPayload(rawText, expectedTurnXp, isFinalTurn);
-              if (!payload) {
-                lastModelError = `Gemini (${candidateModel}) returned an empty or unreadable Arabic response. Please try again.`;
-                if (i + 1 < modelsToTry.length) break;
-                throw new Error(lastModelError);
-              }
-              if (i === 0 || sawPrimaryNotFound) {
-                saveGeminiModel(candidateModel);
-              }
-              return { ...payload, source: "gemini_direct", model: candidateModel };
-            }
+        for (let i = 0; i < modelsToTry.length; i++) {
+          const remainingMs = deadlineMs - Date.now();
+          if (remainingMs <= 150) return buildSmartFallback();
+          const candidateModel = modelsToTry[i];
+          const generationConfig = {
+            maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+            temperature: GEMINI_TEMPERATURE
+          };
+          if (candidateModel === "gemini-2.5-flash") {
+            generationConfig.thinkingConfig = { thinkingBudget: 0 };
           }
-          throw new Error(sawOnlyTransientBusy ? VC_BUSY_FRIENDLY_ERROR_ML : lastModelError);
-        }
 
-        // 2. AI Studio server-side Gemini endpoint (/api/video-call-reply using process.env.GEMINI_API_KEY)
-        if (canUseServerGeminiEndpoint() && typeof fetch === "function") {
+          let resp;
+          try {
+            resp = await fetchWithGeminiTimeout(
+              buildGeminiRestEndpoint(cleanApiKey, candidateModel),
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  systemInstruction: { parts: [{ text: systemInstruction }] },
+                  contents,
+                  generationConfig
+                })
+              },
+              remainingMs
+            );
+          } catch (_) {
+            // Strict 4-second timeout or slow network -> seamless local Smart Arabic Responder
+            return buildSmartFallback();
+          }
+
+          let data = null;
+          try { data = await resp.json(); } catch (_) { data = null; }
+          if (!resp.ok) {
+            const errText = extractGeminiRestError(data, resp.status, cleanApiKey);
+            if (isGeminiModelNotFoundError(resp.status, errText) || isGeminiRetryableOrBusyError(resp.status, errText)) {
+              if (i + 1 < modelsToTry.length && (deadlineMs - Date.now()) > 300) {
+                continue;
+              }
+              return buildSmartFallback();
+            }
+            throw new Error(errText);
+          }
+
+          const rawText = extractGeminiRestText(data);
+          const payload = sanitizeVcGeminiPayload(rawText, expectedTurnXp, isFinalTurn);
+          if (!payload) return buildSmartFallback();
+
+          saveGeminiModel(candidateModel);
+          return { ...payload, source: "gemini_direct", model: candidateModel };
+        }
+        return buildSmartFallback();
+      }
+
+      // 2. AI Studio server-side Gemini endpoint (/api/video-call-reply using process.env.GEMINI_API_KEY)
+      if (canUseServerGeminiEndpoint()) {
+        try {
           const resp = await fetchWithGeminiTimeout(
             "/api/video-call-reply",
             {
@@ -8836,7 +8915,7 @@
                 conversationHistory: fullHistory
               })
             },
-            GEMINI_REQUEST_TIMEOUT_MS
+            GEMINI_VIDEO_CALL_TIMEOUT_MS
           );
           let data = null;
           try { data = await resp.json(); } catch (_) { data = null; }
@@ -8853,7 +8932,7 @@
                 replyArabic: cleanArabic,
                 replyTransliteration: typeof data.replyTransliteration === "string" ? data.replyTransliteration.trim() : "",
                 replyMalayalam: typeof data.replyMalayalam === "string" ? data.replyMalayalam.trim() : "",
-                nextHints: isFinalTurn ? [] : validHints,
+                nextHints: isFinalTurn ? [] : (validHints.length ? validHints : getVcQuickLocalArabicHints(cleanArabic, isFinalTurn)),
                 xpEarned: (typeof data.xpEarned === "number" && data.xpEarned > 0) ? Math.round(data.xpEarned) : expectedTurnXp,
                 isFinalTurn,
                 source: "gemini_server",
@@ -8861,18 +8940,22 @@
               };
             }
           }
-          if (data && typeof data.error === "string" && data.error.trim() && data.error !== "NO_SERVER_KEY") {
-            throw new Error(data.error.trim());
+          const serverErr = data && typeof data.error === "string" && data.error.trim() && data.error !== "NO_SERVER_KEY" ? data.error.trim() : "";
+          if (serverErr) {
+            if (isGeminiRetryableOrBusyError(resp.status, serverErr)) {
+              return buildSmartFallback();
+            }
+            throw new Error(serverErr);
           }
+        } catch (err) {
+          if (err && (err.name === "AbortError" || /failed to fetch|network/i.test(String(err.message || "")))) {
+            return buildSmartFallback();
+          }
+          throw err;
         }
-
-        throw new Error(VC_MISSING_API_KEY_ERROR_ML);
-      } catch (err) {
-        if (err && err.name === "AbortError") {
-          throw new Error("Gemini API മറുപടി വരാൻ സമയമെടുത്തു (Request timed out). ദയവായി വീണ്ടും ശ്രമിക്കുക.");
-        }
-        throw err instanceof Error ? err : new Error("Failed to reach Gemini API.");
       }
+
+      throw new Error(VC_MISSING_API_KEY_ERROR_ML);
     }
 
 
@@ -9086,11 +9169,14 @@
         st.history.length = prevHistoryLen;
         st.turnRecords.length = prevRecordsLen;
         st.chatMessages = st.chatMessages.filter(m => m.id !== userBubbleId);
-        st.isThinking = false;
         st.isAdvancing = false;
         st.apiError = (err && err.message) ? err.message : "Gemini API കണക്ഷൻ പരാജയപ്പെട്ടു. പ്രൊഫൈലിൽ API Key പരിശോധിക്കുക.";
         playTone("wrong");
-        renderVideoCallModal();
+      } finally {
+        if (activeVideoCallSession && activeVideoCallSession.sessionToken === token) {
+          activeVideoCallSession.isThinking = false;
+          renderVideoCallModal();
+        }
       }
     }
 

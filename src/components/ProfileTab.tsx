@@ -254,7 +254,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               🔑 AI സംഭാഷണ കീ (Gemini API Key)
             </label>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-              താരിഖുമായി തത്സമയ അറബി വീഡിയോ കോൾ (gemini-3.8-flash) നടത്താൻ നിങ്ങളുടെ Gemini API Key ഇവിടെ നൽകി പരിശോധിക്കാം. GitHub Pages, Android APK എന്നിവയിലും നേരിട്ട് പ്രവർത്തിക്കും.
+              താരിഖുമായി തത്സമയ അറബി വീഡിയോ കോൾ (gemini-2.5-flash) നടത്താൻ നിങ്ങളുടെ Gemini API Key ഇവിടെ നൽകി പരിശോധിക്കാം. GitHub Pages, Android APK എന്നിവയിലും നേരിട്ട് പ്രവർത്തിക്കും.
             </p>
           </div>
         </div>

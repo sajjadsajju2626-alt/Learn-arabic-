@@ -1,16 +1,20 @@
-export const GEMINI_VIDEO_CALL_MODEL = 'gemini-3.8-flash';
-export const GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash';
+export const GEMINI_VIDEO_CALL_MODEL = 'gemini-2.5-flash';
+export const GEMINI_FALLBACK_MODEL = 'gemini-2.0-flash';
 export const GEMINI_CANDIDATE_MODELS = [
   GEMINI_VIDEO_CALL_MODEL,
   GEMINI_FALLBACK_MODEL,
-  'gemini-2.0-flash',
   'gemini-flash-latest',
 ] as const;
 export const GEMINI_API_KEY_STORAGE_KEY = 'gemini_api_key';
 export const GEMINI_MODEL_STORAGE_KEY = 'gemini_api_model';
 export const GEMINI_REST_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 export const GEMINI_REQUEST_TIMEOUT_MS = 20000;
+export const GEMINI_VIDEO_CALL_TIMEOUT_MS = 4000;
 export const GEMINI_BUSY_RETRY_DELAY_MS = 1000;
+export const GEMINI_MAX_OUTPUT_TOKENS = 120;
+export const GEMINI_TEMPERATURE = 0.7;
+export const VIDEO_CALL_MINIMAL_SYSTEM_PROMPT =
+  'You are Tariq, an Arab friend on a video call. Reply directly to what the user said in ONE short, natural sentence in vocalized Arabic (with Harakat) and ask one short follow-up question. Output ONLY the Arabic text.';
 export const VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML =
   'താരിഖ് ഇപ്പോൾ അല്പം തിരക്കിലാണ് — ഒരു നിമിഷം കഴിഞ്ഞ് വീണ്ടും സംസാരിക്കൂ (Server busy right now, please try speaking again).';
 
@@ -173,43 +177,28 @@ export function extractPreviouslyAskedQuestions(history: readonly IncomingTurnHi
 
 export function buildTariqSystemInstruction(
   body: VideoCallReplyRequestBody,
-  expectedTurnXp: number
+  _expectedTurnXp?: number
 ): string {
   const isFinalTurn = body.turnIndex + 1 >= body.totalTurns;
   const previousQuestions = extractPreviouslyAskedQuestions(body.history);
   const hasRealLearnerName = !isGenericLearnerName(body.learnerName);
 
   const lines: string[] = [
-    `You are ${body.characterNameEn} (${body.characterNameAr}), a warm, genuine, natural native Arabic friend on a real-time open-topic Video Call with a Malayalam-speaking Arabic learner.`,
-    `There is NO fixed script — converse freely and naturally about whatever the learner says (greetings, personal questions like "هل تعرف اسمي؟", daily life, feelings, food, travel, family, work, studies, weather, hobbies, plans, or custom thoughts).`,
-    hasRealLearnerName
-      ? `LEARNER PROFILE CONTEXT: The learner's profile name is "${body.learnerName}". If they ask whether you know their name (e.g. "هل تعرف اسمي؟"), warmly confirm and address them by name in Arabic script (or if they introduce a different name in the conversation, use that name).`
-      : `LEARNER PROFILE CONTEXT: You do NOT know the learner's real name yet unless they tell you during this call. If they ask whether you know their name (e.g. "هل تعرف اسمي؟") before telling you, answer honestly and warmly that you don't know it yet and ask for their name in vocalized Arabic.`,
-    `STRICT RULES:`,
-    `1. DIRECTLY & NATURALLY ANSWER WHAT THE USER JUST SAID: First understand the exact meaning and intent of their latest utterance (even if short, colloquial, or slightly imperfect) and give a direct, truthful, engaging answer to it.`,
-    `2. NEVER PARROT OR QUOTE RAW USER WORDS: Never echo the user's message verbatim and never use guillemets («...») or quotation marks to repeat what they spoke.`,
-    `3. FULL HARAKAT / TASHKEEL ON EVERY ARABIC WORD: Write replyArabic in clear, natural Modern Standard Arabic (Fusha) with complete vowel marks (Fatha, Kasra, Damma, Sukoon, Shadda, Tanween) on EVERY word so Hamed TTS pronounces it clearly. Keep replyArabic warm and concise (1-2 natural sentences).`,
-    isFinalTurn
-      ? `4. FINAL TURN (${body.turnIndex + 1}/${body.totalTurns}): Directly answer or react warmly to what the learner just said, then give a heartfelt, natural Arabic farewell without asking any new question.`
-      : `4. TURN ${body.turnIndex + 1} OF ${body.totalTurns}: After directly answering/reacting to what the learner just said, end with ONE fresh, contextually connected follow-up question in vocalized Arabic that naturally continues THEIR topic.`,
-    `5. NEVER REPEAT A PREVIOUSLY ASKED QUESTION: Do not repeat or rephrase any question already asked earlier in this conversation.`,
-    `6. Write replyTransliteration in natural Malayalam script phonetic transliteration (e.g. أَهْلًا وَسَهْلًا -> അഹ്‌ലൻ വ സഹ്‌ലൻ).`,
-    `7. Write replyMalayalam in natural, idiomatic Malayalam translating exactly what ${body.characterNameEn} just said.`,
-    isFinalTurn
-      ? `8. Return an empty array [] for nextHints since this is the final turn.`
-      : `8. Provide exactly 3 nextHints tailored directly to answer YOUR new follow-up question: hint 1 short (2-3 Arabic words), hint 2 medium (4-6 Arabic words), hint 3 full natural sentence (6-9 Arabic words). Every hint must have full Harakat in "ar", Malayalam script phonetics in "tr", and natural Malayalam meaning in "ml".`,
-    `9. Set xpEarned to ${expectedTurnXp}.`,
+    body.characterKey === 'layla'
+      ? VIDEO_CALL_MINIMAL_SYSTEM_PROMPT.replace('You are Tariq', 'You are Layla')
+      : VIDEO_CALL_MINIMAL_SYSTEM_PROMPT,
   ];
 
-  if (previousQuestions.length > 0) {
-    lines.push(
-      `PREVIOUSLY ASKED QUESTIONS (DO NOT REPEAT OR PARAPHRASE ANY OF THESE):\n${previousQuestions
-        .map((q, idx) => `${idx + 1}. ${q}`)
-        .join('\n')}`
-    );
+  if (hasRealLearnerName) {
+    lines.push(`The caller's name is ${body.learnerName}.`);
+  }
+  if (isFinalTurn) {
+    lines.push('Final turn: reply warmly and say goodbye without asking a question.');
+  } else if (previousQuestions.length > 0) {
+    lines.push(`Do not repeat: ${previousQuestions.slice(-3).join(' | ')}`);
   }
 
-  return lines.join('\n');
+  return lines.join(' ');
 }
 
 export function buildGeminiConversationContents(
@@ -217,7 +206,7 @@ export function buildGeminiConversationContents(
 ): GeminiContentTurn[] {
   const turns: GeminiContentTurn[] = [];
 
-  for (const entry of body.history) {
+  for (const entry of body.history.slice(-10)) {
     const role: 'user' | 'model' = entry.speaker === 'user' ? 'user' : 'model';
     const text = entry.text.trim();
     if (!text) continue;
@@ -255,6 +244,114 @@ export function buildGeminiConversationContents(
   return turns;
 }
 
+export function getQuickLocalArabicHints(
+  replyArabic: string,
+  isFinalTurn: boolean
+): DynamicHintItem[] {
+  if (isFinalTurn) return [];
+  const norm = replyArabic.replace(/[\u064B-\u065F\u0670]/g, '');
+
+  if (/اسمك|اسمي/.test(norm)) {
+    return [
+      { ar: 'اِسْمِي أَحْمَدُ، تَشَرَّفْنَا!', tr: 'ഇസ്മീ അഹ്മദ്, തശർറഫ്നാ!', ml: 'എന്റെ പേര് അഹ്മദ്, പരിചയപ്പെട്ടതിൽ സന്തോഷം!' },
+      { ar: 'أَنَا مِنْ كِيرَالَا فِي الْهِنْدِ.', tr: 'അന മിൻ കേരള ഫിൽ ഹിന്ദ്.', ml: 'ഞാൻ ഇന്ത്യയിലെ കേരളത്തിൽ നിന്നാണ്.' },
+      { ar: 'أَنَا سَعِيدٌ بِالتَّحَدُّثِ مَعَكَ الْيَوْمَ.', tr: 'അന സഈദുൻ ബിത്തഹദ്ദുസി മഅകൽ യൗം.', ml: 'ഇന്ന് നിങ്ങളോട് സംസാരിക്കാൻ കഴിഞ്ഞതിൽ സന്തോഷം.' },
+    ];
+  }
+  if (/تشرب|قهوة|شاي|طعام|أكل|تأكل/.test(norm)) {
+    return [
+      { ar: 'أُحِبُّ الْقَهْوَةَ الْعَرَبِيَّةَ.', tr: 'ഉഹിബ്ബുൽ ഖഹ്വതൽ അറബിയ്യ.', ml: 'എനിക്ക് അറബി കാപ്പി ഇഷ്ടമാണ്.' },
+      { ar: 'أُرِيدُ شَايًا سَاخِنًا مِنْ فَضْلِكَ.', tr: 'ഉരീദു ശായൻ സാഖിനൻ മിൻ ഫദ്‌ലിക.', ml: 'എനിക്ക് ഒരു ചൂടുള്ള ചായ വേണം.' },
+      { ar: 'أُحِبُّ الطَّعَامَ الْهِنْدِيَّ وَالْعَرَبِيَّ كَثِيرًا.', tr: 'ഉഹിബ്ബുത്ത്വആമൽ ഹിന്ദിയ്യ വൽ അറബിയ്യ കസീറൻ.', ml: 'എനിക്ക് ഇന്ത്യൻ, അറബി ഭക്ഷണം വളരെ ഇഷ്ടമാണ്.' },
+    ];
+  }
+  if (/عمل|تعمل|تدرس|يومك|تفعل|فعلت/.test(norm)) {
+    return [
+      { ar: 'يَوْمِي جَمِيلٌ جِدًّا وَالْحَمْدُ لِلَّهِ.', tr: 'യൗമീ ജമീലുൻ ജിദ്ദൻ വൽഹംദുലില്ലാഹ്.', ml: 'എന്റെ ദിവസം വളരെ നല്ലതാണ്, അൽഹംദുലില്ലാഹ്.' },
+      { ar: 'أَتَعَلَّمُ اللُّغَةَ الْعَرَبِيَّةَ كُلَّ يَوْمٍ.', tr: 'അതഅല്ലമുല്ലുഗതൽ അറബിയ്യ കുല്ല യൗമിൻ.', ml: 'ഞാൻ എല്ലാ ദിവസവും അറബി ഭാഷ പഠിക്കുന്നു.' },
+      { ar: 'ذَهَبْتُ إِلَى الْعَمَلِ صَبَاحًا وَأَنَا مُرْتَاحٌ الْآنَ.', tr: 'ദഹബ്തു ഇലൽ അമലി സ്വബാഹൻ വ അന മുർതാഹുൽ ആൻ.', ml: 'രാവിലെ ജോലിക്ക് പോയി, ഇപ്പോൾ വിശ്രമിക്കുന്നു.' },
+    ];
+  }
+  if (/سفر|تسافر|بلد|مدينة|مكان/.test(norm)) {
+    return [
+      { ar: 'أُحِبُّ السَّفَرَ إِلَى دُبَيَّ.', tr: 'ഉഹിബ്ബുസ്സഫറ ഇലാ ദുബൈ.', ml: 'എനിക്ക് ദുബായിലേക്ക് യാത്ര ചെയ്യാൻ ഇഷ്ടമാണ്.' },
+      { ar: 'أَتَمَنَّى زِيَارَةَ مَكَّةَ وَالْمَدِينَةِ قَرِيبًا.', tr: 'അതമന്നാ സിയാറത മക്കത വൽ മദീനതി ഖരീബൻ.', ml: 'വേഗം മക്കയും മദീനയും സന്ദർശിക്കാൻ ആഗ്രഹിക്കുന്നു.' },
+      { ar: 'أَعِيشُ فِي مَدِينَةٍ هَادِئَةٍ وَجَمِيلَةٍ.', tr: 'അഈശു ഫീ മദീനതിൻ ഹാദിഅതിൻ വ ജമീല.', ml: 'ഞാൻ ശാന്തവും മനോഹരവുമായ ഒരു നഗരത്തിലാണ് താമസിക്കുന്നത്.' },
+    ];
+  }
+  return [
+    { ar: 'أَنَا بِخَيْرٍ وَالْحَمْدُ لِلَّهِ!', tr: 'അന ബിഖൈരിൻ വൽഹംദുലില്ലാഹ്!', ml: 'എനിക്ക് സുഖമാണ്, അൽഹംദുലില്ലാഹ്!' },
+    { ar: 'أُحِبُّ تَعَلُّمَ اللُّغَةِ الْعَرَبِيَّةِ مَعَكَ.', tr: 'ഉഹിബ്ബു തഅല്ലുമല്ലുഗതിൽ അറബിയ്യ മഅക.', ml: 'നിങ്ങളോടൊപ്പം അറബി പഠിക്കാൻ എനിക്ക് ഇഷ്ടമാണ്.' },
+    { ar: 'الْيَوْمُ رَائِعٌ وَأَنَا سَعِيدٌ جِدًّا بِهَذِهِ الْمُكَالَمَةِ.', tr: 'അൽയൗമു റാഇഉൻ വ അന സഈദുൻ ജിദ്ദൻ ബിഹാദിഹിൽ മുകാലമ.', ml: 'ഇന്ന് മനോഹരമായ ദിവസമാണ്, ഈ കോളിൽ എനിക്ക് വലിയ സന്തോഷമുണ്ട്.' },
+  ];
+}
+
+export function generateSmartArabicFallbackReply(
+  body: VideoCallReplyRequestBody,
+  expectedTurnXp: number
+): DynamicVideoCallReplyPayload {
+  const isFinalTurn = body.turnIndex + 1 >= body.totalTurns;
+  const norm = body.userSpokenText
+    .replace(/[\u0640\u064B-\u065F\u0670]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .toLowerCase();
+  const asked = extractPreviouslyAskedQuestions(body.history)
+    .join(' ')
+    .replace(/[\u064B-\u065F\u0670]/g, '');
+
+  const followUps: Array<{ q: string; key: RegExp }> = [
+    { q: 'مَاذَا فَعَلْتَ الْيَوْمَ؟', key: /فعلت|يومك/ },
+    { q: 'هَلْ تُحِبُّ الْقَهْوَةَ أَمِ الشَّايَ؟', key: /قهوة|شاي/ },
+    { q: 'إِلَى أَيِّ بَلَدٍ تُحِبُّ أَنْ تُسَافِرَ؟', key: /سفر|تسافر|بلد/ },
+    { q: 'كَيْفَ تَتَعَلَّمُ اللُّغَةَ الْعَرَبِيَّةَ كُلَّ يَوْمٍ؟', key: /تتعلم|العربية/ },
+    { q: 'مَا هُوَ طَعَامُكَ الْمُفَضَّلُ؟', key: /طعامك|المفضل/ },
+  ];
+  const freshFollowUp =
+    followUps.find((item) => !item.key.test(asked))?.q ??
+    followUps[body.turnIndex % followUps.length].q;
+
+  const hasName = !isGenericLearnerName(body.learnerName);
+  const cleanName = hasName ? String(body.learnerName).trim() : '';
+
+  let replyArabic = '';
+  if (isFinalTurn) {
+    replyArabic = cleanName
+      ? `كَانَتْ مُكَالَمَةً رَائِعَةً جِدًّا يَا ${cleanName}، إِلَى اللِّقَاءِ قَرِيبًا!`
+      : 'كَانَتْ مُكَالَمَةً رَائِعَةً جِدًّا يَا صَدِيقِي، إِلَى اللِّقَاءِ قَرِيبًا!';
+  } else if (/تعرف اسمي|ما اسمي|هل تعرفني/.test(norm)) {
+    replyArabic = cleanName
+      ? `نَعَمْ بِالطَّبْعِ، اسْمُكَ ${cleanName}! ${freshFollowUp}`
+      : 'لَا أَعْرِفُ اسْمَكَ بَعْدُ يَا صَدِيقِي، مَا اسْمُكَ؟';
+  } else if (/اسمي /.test(norm)) {
+    replyArabic = `تَشَرَّفْنَا بِمَعْرِفَتِكَ يَا صَدِيقِي! ${freshFollowUp}`;
+  } else if (/السلام|مرحبا|اهلا|صباح|مساء/.test(norm)) {
+    replyArabic = `وَعَلَيْكُمُ السَّلَامُ وَأَهْلًا بِكَ يَا صَدِيقِي! ${freshFollowUp}`;
+  } else if (/كيف حالك|اخبارك/.test(norm)) {
+    replyArabic = `أَنَا بِخَيْرٍ وَالْحَمْدُ لِلَّهِ يَا صَدِيقِي! ${freshFollowUp}`;
+  } else if (/قهوه|شاي|طعام|اكل|مطعم|جائع|ماء/.test(norm)) {
+    replyArabic = `شَهِيَّةً طَيِّبَةً، هَذَا خِيَارٌ لَذِيذٌ جِدًّا! ${freshFollowUp}`;
+  } else if (/عمل|شغل|ادرس|جامعه|مدرسه|عربي|لغه/.test(norm)) {
+    replyArabic = `مُمْتَازٌ جِدًّا، أَنْتَ تَتَقَدَّمُ بِسُرْعَةٍ رَائِعَةٍ! ${freshFollowUp}`;
+  } else if (/سفر|دبي|مكه|الهند|كيرالا|مدينه|بيت/.test(norm)) {
+    replyArabic = `مَكَانٌ جَمِيلٌ جِدًّا وَأَتَمَنَّى زِيَارَتَهُ يَوْمًا مَا! ${freshFollowUp}`;
+  } else if (/شكرا|جزاك|ممتاز|جميل|رائع|بخير|الحمد/.test(norm)) {
+    replyArabic = `الْعَفْوُ يَا صَدِيقِي، أَنَا سَعِيدٌ جِدًّا بِسَمَاعِ ذَلِكَ! ${freshFollowUp}`;
+  } else {
+    replyArabic = `جَمِيلٌ جِدًّا يَا صَدِيقِي، أُحِبُّ الْحَدِيثَ مَعَكَ! ${freshFollowUp}`;
+  }
+
+  return {
+    replyArabic,
+    replyTransliteration: '',
+    replyMalayalam: '',
+    nextHints: getQuickLocalArabicHints(replyArabic, isFinalTurn),
+    xpEarned: expectedTurnXp,
+    isFinalTurn,
+  };
+}
+
 export function sanitizeGeminiVideoCallPayload(
   rawText: string,
   expectedTurnXp: number,
@@ -264,38 +361,59 @@ export function sanitizeGeminiVideoCallPayload(
   if (!trimmed) return null;
 
   const unwrapped = trimmed
-    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/^```(?:json|text|arabic)?\s*/i, '')
     .replace(/\s*```$/i, '')
     .trim();
 
-  let parsed: Partial<DynamicVideoCallReplyPayload>;
-  try {
-    parsed = JSON.parse(unwrapped) as Partial<DynamicVideoCallReplyPayload>;
-  } catch {
-    return null;
+  // Support legacy JSON mock responses gracefully if returned
+  if (unwrapped.startsWith('{') && unwrapped.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(unwrapped) as Partial<DynamicVideoCallReplyPayload>;
+      const jsonArabic = sanitizeReplyArabic(clampString(parsed.replyArabic, 440));
+      if (jsonArabic && /[\u0621-\u064A]/.test(jsonArabic)) {
+        const cleanHints: DynamicHintItem[] = Array.isArray(parsed.nextHints)
+          ? parsed.nextHints
+              .slice(0, 3)
+              .map((h) => ({
+                ar: sanitizeReplyArabic(clampString((h as DynamicHintItem)?.ar, 220)),
+                tr: clampString((h as DynamicHintItem)?.tr, 240),
+                ml: clampString((h as DynamicHintItem)?.ml, 240),
+              }))
+              .filter((h) => h.ar.length > 0 && h.ml.length > 0)
+          : getQuickLocalArabicHints(jsonArabic, isFinalTurn);
+
+        return {
+          replyArabic: jsonArabic,
+          replyTransliteration: clampString(parsed.replyTransliteration, 480) || '',
+          replyMalayalam: clampString(parsed.replyMalayalam, 480) || '',
+          nextHints: isFinalTurn ? [] : cleanHints,
+          xpEarned: expectedTurnXp,
+          isFinalTurn,
+        };
+      }
+    } catch {
+      // Fall through to plain Arabic text parsing
+    }
   }
 
-  const replyArabic = sanitizeReplyArabic(clampString(parsed.replyArabic, 440));
-  if (!replyArabic || !/[\u0621-\u064A]/.test(replyArabic)) {
+  // Primary ultra-fast plain Arabic text path
+  const cleanedLine = sanitizeReplyArabic(
+    clampString(
+      unwrapped
+        .replace(/^(?:Tariq|طَارِق|طارق|Layla|لَيْلَى|ليلى)\s*[:：\-–]\s*/i, '')
+        .replace(/^["'“”]+|["'“”]+$/g, ''),
+      440
+    )
+  );
+  if (!cleanedLine || !/[\u0621-\u064A]/.test(cleanedLine)) {
     return null;
   }
-
-  const cleanHints: DynamicHintItem[] = Array.isArray(parsed.nextHints)
-    ? parsed.nextHints
-        .slice(0, 3)
-        .map((h) => ({
-          ar: sanitizeReplyArabic(clampString((h as DynamicHintItem)?.ar, 220)),
-          tr: clampString((h as DynamicHintItem)?.tr, 240),
-          ml: clampString((h as DynamicHintItem)?.ml, 240),
-        }))
-        .filter((h) => h.ar.length > 0 && h.ml.length > 0)
-    : [];
 
   return {
-    replyArabic,
-    replyTransliteration: clampString(parsed.replyTransliteration, 480) || '',
-    replyMalayalam: clampString(parsed.replyMalayalam, 480) || '',
-    nextHints: isFinalTurn ? [] : cleanHints,
+    replyArabic: cleanedLine,
+    replyTransliteration: '',
+    replyMalayalam: '',
+    nextHints: getQuickLocalArabicHints(cleanedLine, isFinalTurn),
     xpEarned: expectedTurnXp,
     isFinalTurn,
   };
@@ -355,53 +473,16 @@ export function buildGeminiRestRequestBody(
 ) {
   const systemInstruction = buildTariqSystemInstruction(body, expectedTurnXp);
   const contents = buildGeminiConversationContents(body);
-  const useLegacyThinkingBudget = model === GEMINI_FALLBACK_MODEL;
+  const disableThinking = model === 'gemini-2.5-flash';
   return {
     systemInstruction: {
       parts: [{ text: systemInstruction }],
     },
     contents,
     generationConfig: {
-      temperature: 0.75,
-      ...(useLegacyThinkingBudget ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: 'OBJECT',
-        properties: {
-          replyArabic: {
-            type: 'STRING',
-            description:
-              'Natural Arabic response from Tariq with FULL Harakat diacritics on every word. Directly answers the user without repeating prior questions or parroting.',
-          },
-          replyTransliteration: {
-            type: 'STRING',
-            description: 'Natural Malayalam script phonetic transliteration of replyArabic.',
-          },
-          replyMalayalam: {
-            type: 'STRING',
-            description: 'Natural Malayalam translation of replyArabic.',
-          },
-          nextHints: {
-            type: 'ARRAY',
-            description:
-              'Up to 3 suggested vocalized Arabic replies tailored to the new follow-up question.',
-            items: {
-              type: 'OBJECT',
-              properties: {
-                ar: { type: 'STRING', description: 'Vocalized Arabic reply with Harakat.' },
-                tr: { type: 'STRING', description: 'Malayalam script transliteration.' },
-                ml: { type: 'STRING', description: 'Malayalam meaning.' },
-              },
-              required: ['ar', 'tr', 'ml'],
-            },
-          },
-          xpEarned: {
-            type: 'INTEGER',
-            description: 'XP earned for this turn based on Arabic words spoken.',
-          },
-        },
-        required: ['replyArabic', 'replyTransliteration', 'replyMalayalam', 'nextHints', 'xpEarned'],
-      },
+      maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+      temperature: GEMINI_TEMPERATURE,
+      ...(disableThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
     },
   };
 }
