@@ -799,7 +799,11 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
                   {isThinking ? (
                     <>
                       <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" aria-hidden="true" />
-                      <span>{scenario.characterNameMl} മറുപടി പറയുന്നു...</span>
+                      <span>
+                        {scenario.characterKey === 'tariq'
+                          ? 'താരിഖ് ചിന്തിക്കുന്നു... (Tariq is thinking...)'
+                          : `${scenario.characterNameMl} ചിന്തിക്കുന്നു... (${scenario.characterNameEn} is thinking...)`}
+                      </span>
                     </>
                   ) : isCharacterSpeaking ? (
                     <>
@@ -888,9 +892,14 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
                   )}
 
                   {isThinking && (
-                    <div className="flex justify-start animate-pulse">
-                      <div className="rounded-2xl rounded-bl-md bg-slate-950/75 border border-white/20 px-4 py-2.5 text-xs font-bold text-amber-200">
-                        {scenario.characterAvatar} {scenario.characterNameMl} ചിന്തിക്കുന്നു...
+                    <div className="flex justify-start animate-pulse" data-testid="video-call-thinking">
+                      <div className="rounded-2xl rounded-bl-md bg-slate-950/75 border border-amber-300/30 px-4 py-2.5 text-xs font-bold text-amber-200 flex items-center gap-2">
+                        <span>{scenario.characterAvatar}</span>
+                        <span>
+                          {scenario.characterKey === 'tariq'
+                            ? 'താരിഖ് ചിന്തിക്കുന്നു... (Tariq is thinking...)'
+                            : `${scenario.characterNameMl} ചിന്തിക്കുന്നു... (${scenario.characterNameEn} is thinking...)`}
+                        </span>
                       </div>
                     </div>
                   )}

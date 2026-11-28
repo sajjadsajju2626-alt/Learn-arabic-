@@ -3,11 +3,16 @@ export const GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash';
 export const GEMINI_CANDIDATE_MODELS = [
   GEMINI_VIDEO_CALL_MODEL,
   GEMINI_FALLBACK_MODEL,
+  'gemini-2.0-flash',
+  'gemini-flash-latest',
 ] as const;
 export const GEMINI_API_KEY_STORAGE_KEY = 'gemini_api_key';
 export const GEMINI_MODEL_STORAGE_KEY = 'gemini_api_model';
 export const GEMINI_REST_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 export const GEMINI_REQUEST_TIMEOUT_MS = 20000;
+export const GEMINI_BUSY_RETRY_DELAY_MS = 1000;
+export const VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML =
+  'താരിഖ് ഇപ്പോൾ അല്പം തിരക്കിലാണ് — ഒരു നിമിഷം കഴിഞ്ഞ് വീണ്ടും സംസാരിക്കൂ (Server busy right now, please try speaking again).';
 
 export interface IncomingTurnHistory {
   speaker: 'character' | 'user';
@@ -323,6 +328,22 @@ export function isGeminiModelNotFoundError(status?: number, message?: string): b
   if (status === 404) return true;
   const text = String(message || '');
   return /not found|not supported for generateContent|models\/[^\s]+.*not found|invalid model|unknown model/i.test(
+    text
+  );
+}
+
+export function isGeminiRetryableOrBusyError(status?: number, message?: string): boolean {
+  if (
+    status === 503 ||
+    status === 429 ||
+    status === 500 ||
+    status === 502 ||
+    status === 504
+  ) {
+    return true;
+  }
+  const text = String(message || '');
+  return /\b(503|429)\b|high demand|overloaded|service unavailable|unavailable|resource_exhausted|rate limit|too many requests|temporarily busy|try again later/i.test(
     text
   );
 }

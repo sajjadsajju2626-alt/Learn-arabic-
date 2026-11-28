@@ -5,12 +5,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
+  GEMINI_BUSY_RETRY_DELAY_MS,
+  GEMINI_CANDIDATE_MODELS,
   GEMINI_FALLBACK_MODEL,
-  GEMINI_VIDEO_CALL_MODEL,
+  VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML,
   buildGeminiConversationContents,
   buildTariqSystemInstruction,
   countArabicWordsServer,
   isGeminiModelNotFoundError,
+  isGeminiRetryableOrBusyError,
   parseValidatedVideoCallBody,
   resolveServerGeminiApiKey,
   sanitizeGeminiVideoCallPayload,
@@ -147,19 +150,25 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
       },
     });
 
-  const modelsToTry = [GEMINI_VIDEO_CALL_MODEL, GEMINI_FALLBACK_MODEL];
+  const modelsToTry = GEMINI_CANDIDATE_MODELS;
   let lastError: unknown = null;
+  let sawOnlyTransientBusy = false;
 
   for (let mIdx = 0; mIdx < modelsToTry.length; mIdx += 1) {
     const activeModel = modelsToTry[mIdx];
+    const maxAttempts = mIdx === 0 ? 2 : 1;
     let shouldFallbackModel = false;
 
-    for (let attempt = 0; attempt < 2; attempt += 1) {
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       try {
         const response = await generateOnce(activeModel);
         const rawText = (response.text ?? '').trim();
         const payload = sanitizeGeminiVideoCallPayload(rawText, expectedTurnXp, isFinalTurn);
         if (!payload) {
+          if (mIdx + 1 < modelsToTry.length) {
+            shouldFallbackModel = true;
+            break;
+          }
           res.status(200).json({
             available: false,
             error: 'Gemini returned an unreadable response. Please try speaking again.',
@@ -177,13 +186,22 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
         lastError = err;
         const status = (err as { status?: number })?.status;
         const msg = err instanceof Error ? err.message : '';
-        if (mIdx + 1 < modelsToTry.length && isGeminiModelNotFoundError(status, msg)) {
-          shouldFallbackModel = true;
+        if (isGeminiModelNotFoundError(status, msg)) {
+          if (mIdx + 1 < modelsToTry.length) {
+            shouldFallbackModel = true;
+          }
           break;
         }
-        if (attempt === 0 && (status === undefined || status >= 500 || status === 429)) {
-          await sleep(350);
-          continue;
+        if (status === undefined || isGeminiRetryableOrBusyError(status, msg)) {
+          sawOnlyTransientBusy = true;
+          if (attempt + 1 < maxAttempts) {
+            await sleep(GEMINI_BUSY_RETRY_DELAY_MS);
+            continue;
+          }
+          if (mIdx + 1 < modelsToTry.length) {
+            shouldFallbackModel = true;
+          }
+          break;
         }
         break;
       }
@@ -197,10 +215,12 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
   const status = (lastError as { status?: number })?.status;
   const rawMessage = lastError instanceof Error ? lastError.message : 'Gemini request failed';
   const message =
-    typeof status === 'number' && status > 0 && !rawMessage.includes(`HTTP ${status}`)
-      ? `HTTP ${status}: ${rawMessage}`
-      : rawMessage;
-  console.warn('[video-call-reply] Gemini API error:', message);
+    sawOnlyTransientBusy
+      ? VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML
+      : typeof status === 'number' && status > 0 && !rawMessage.includes(`HTTP ${status}`)
+        ? `HTTP ${status}: ${rawMessage}`
+        : rawMessage;
+  console.warn('[video-call-reply] Gemini API error:', rawMessage);
   res.status(200).json({ available: false, error: message });
 }
 

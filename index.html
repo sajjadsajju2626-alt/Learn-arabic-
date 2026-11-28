@@ -8373,11 +8373,19 @@
     // ================= DIRECT GEMINI REST ENGINE (3.8 -> 2.5 AUTO-FALLBACK, ZERO HARDCODED TEMPLATES) =================
     const GEMINI_VIDEO_CALL_MODEL = "gemini-3.8-flash";
     const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash";
-    const GEMINI_CANDIDATE_MODELS = [GEMINI_VIDEO_CALL_MODEL, GEMINI_FALLBACK_MODEL];
+    const GEMINI_CANDIDATE_MODELS = [
+      GEMINI_VIDEO_CALL_MODEL,
+      GEMINI_FALLBACK_MODEL,
+      "gemini-2.0-flash",
+      "gemini-flash-latest"
+    ];
     const GEMINI_API_KEY_STORAGE_KEY = "gemini_api_key";
     const GEMINI_MODEL_STORAGE_KEY = "gemini_api_model";
     const GEMINI_REST_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
     const GEMINI_REQUEST_TIMEOUT_MS = 20000;
+    const GEMINI_BUSY_RETRY_DELAY_MS = 1000;
+    const VC_BUSY_FRIENDLY_ERROR_ML =
+      "താരിഖ് ഇപ്പോൾ അല്പം തിരക്കിലാണ് — ഒരു നിമിഷം കഴിഞ്ഞ് വീണ്ടും സംസാരിക്കൂ (Server busy right now, please try speaking again).";
     const VC_MISSING_API_KEY_ERROR_ML =
       "AI സംഭാഷണം തുടങ്ങാൻ പ്രൊഫൈൽ ടാബിൽ (Profile) നിങ്ങളുടെ Gemini API Key നൽകി \"പരിശോധിച്ച് സേവ് ചെയ്യുക\" അമർത്തുക.";
     const VC_GENERIC_LEARNER_NAMES = new Set([
@@ -8456,6 +8464,16 @@
       return /\b404\b|not[_\s-]?found|is not found for api version|not supported for generatecontent|invalid model/i.test(String(message || ""));
     }
 
+    function isGeminiRetryableOrBusyError(status, message) {
+      if (status === 503 || status === 429 || status === 500 || status === 502 || status === 504) return true;
+      return /\b(503|429)\b|high demand|overloaded|service unavailable|unavailable|resource_exhausted|rate limit|too many requests|temporarily busy|try again later/i.test(String(message || ""));
+    }
+
+    function sleepVcMs(ms) {
+      if (!ms || ms <= 0) return Promise.resolve();
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
     function extractGeminiRestError(json, status, rawApiKey) {
       let googleMessage = "";
       if (json && typeof json === "object") {
@@ -8503,36 +8521,50 @@
       let lastError = "Failed to contact Gemini API.";
       for (let i = 0; i < GEMINI_CANDIDATE_MODELS.length; i++) {
         const candidateModel = GEMINI_CANDIDATE_MODELS[i];
-        try {
-          const resp = await fetchWithGeminiTimeout(
-            buildGeminiRestEndpoint(cleanKey, candidateModel),
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                contents: [{ role: "user", parts: [{ text: "Hi" }] }]
-              })
-            },
-            GEMINI_REQUEST_TIMEOUT_MS
-          );
-          let data = null;
-          try { data = await resp.json(); } catch (_) { data = null; }
-          if (resp.ok) {
-            saveGeminiApiKey(cleanKey);
-            saveGeminiModel(candidateModel);
-            return { ok: true, key: cleanKey, model: candidateModel };
+        const maxAttempts = i === 0 ? 2 : 1;
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          try {
+            const resp = await fetchWithGeminiTimeout(
+              buildGeminiRestEndpoint(cleanKey, candidateModel),
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  contents: [{ role: "user", parts: [{ text: "Hi" }] }]
+                })
+              },
+              GEMINI_REQUEST_TIMEOUT_MS
+            );
+            let data = null;
+            try { data = await resp.json(); } catch (_) { data = null; }
+            if (resp.ok) {
+              saveGeminiApiKey(cleanKey);
+              saveGeminiModel(candidateModel);
+              return { ok: true, key: cleanKey, model: candidateModel };
+            }
+            const errText = extractGeminiRestError(data, resp.status, cleanKey);
+            lastError = errText;
+            if (isGeminiModelNotFoundError(resp.status, errText)) {
+              if (i + 1 < GEMINI_CANDIDATE_MODELS.length) break;
+              return { ok: false, error: errText };
+            }
+            if (isGeminiRetryableOrBusyError(resp.status, errText)) {
+              if (attempt + 1 < maxAttempts) {
+                await sleepVcMs(GEMINI_BUSY_RETRY_DELAY_MS);
+                continue;
+              }
+              if (i + 1 < GEMINI_CANDIDATE_MODELS.length) break;
+              return { ok: false, error: errText };
+            }
+            return { ok: false, error: errText };
+          } catch (err) {
+            const msg = err && err.name === "AbortError"
+              ? "Request timed out while contacting Gemini API. Please check your internet connection."
+              : ((err && err.message) || "Failed to contact Gemini API.");
+            lastError = msg;
+            if (i + 1 < GEMINI_CANDIDATE_MODELS.length) break;
+            return { ok: false, error: msg };
           }
-          const errText = extractGeminiRestError(data, resp.status, cleanKey);
-          lastError = errText;
-          if (i + 1 < GEMINI_CANDIDATE_MODELS.length && isGeminiModelNotFoundError(resp.status, errText)) {
-            continue;
-          }
-          return { ok: false, error: errText };
-        } catch (err) {
-          const msg = err && err.name === "AbortError"
-            ? "Request timed out while contacting Gemini API. Please check your internet connection."
-            : ((err && err.message) || "Failed to contact Gemini API.");
-          return { ok: false, error: msg };
         }
       }
       return { ok: false, error: lastError };
@@ -8665,7 +8697,9 @@
       const cleanApiKey = getSavedGeminiApiKey();
 
       try {
-        // 1. Direct REST fetch() to Gemini using trimmed saved key (auto-fallback 3.8 -> 2.5 on 404, 20s timeout per attempt)
+        // 1. Direct REST fetch() to Gemini using trimmed saved key:
+        //    Tries primary model first, auto-retries once after 1s on 503/429, and seamlessly falls back
+        //    through gemini-2.5-flash -> gemini-2.0-flash -> gemini-flash-latest on 503/429/404.
         if (cleanApiKey) {
           const systemInstruction = buildVcTariqSystemInstruction({
             characterNameEn: scenario.characterNameEn || "Tariq",
@@ -8678,6 +8712,8 @@
           const contents = buildVcGeminiContents(fullHistory, cleanedText);
           const modelsToTry = getOrderedGeminiModels(getSavedGeminiModel());
           let lastModelError = "Failed to reach Gemini API.";
+          let sawOnlyTransientBusy = false;
+          let sawPrimaryNotFound = false;
 
           for (let i = 0; i < modelsToTry.length; i++) {
             const candidateModel = modelsToTry[i];
@@ -8711,40 +8747,70 @@
               generationConfig.thinkingConfig = { thinkingBudget: 0 };
             }
 
-            const resp = await fetchWithGeminiTimeout(
-              buildGeminiRestEndpoint(cleanApiKey, candidateModel),
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  systemInstruction: { parts: [{ text: systemInstruction }] },
-                  contents,
-                  generationConfig
-                })
-              },
-              GEMINI_REQUEST_TIMEOUT_MS
-            );
-
-            let data = null;
-            try { data = await resp.json(); } catch (_) { data = null; }
-            if (!resp.ok) {
-              const errText = extractGeminiRestError(data, resp.status, cleanApiKey);
-              lastModelError = errText;
-              if (i + 1 < modelsToTry.length && isGeminiModelNotFoundError(resp.status, errText)) {
-                continue;
+            const maxAttempts = i === 0 ? 2 : 1;
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
+              let resp;
+              try {
+                resp = await fetchWithGeminiTimeout(
+                  buildGeminiRestEndpoint(cleanApiKey, candidateModel),
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      systemInstruction: { parts: [{ text: systemInstruction }] },
+                      contents,
+                      generationConfig
+                    })
+                  },
+                  GEMINI_REQUEST_TIMEOUT_MS
+                );
+              } catch (fetchErr) {
+                lastModelError = (fetchErr && fetchErr.message) || "Failed to reach Gemini API.";
+                sawOnlyTransientBusy = true;
+                if (attempt + 1 < maxAttempts) {
+                  await sleepVcMs(GEMINI_BUSY_RETRY_DELAY_MS);
+                  continue;
+                }
+                if (i + 1 < modelsToTry.length) break;
+                throw fetchErr;
               }
-              throw new Error(errText);
-            }
 
-            const rawText = extractGeminiRestText(data);
-            const payload = sanitizeVcGeminiPayload(rawText, expectedTurnXp, isFinalTurn);
-            if (!payload) {
-              throw new Error(`Gemini (${candidateModel}) returned an empty or unreadable Arabic response. Please try again.`);
+              let data = null;
+              try { data = await resp.json(); } catch (_) { data = null; }
+              if (!resp.ok) {
+                const errText = extractGeminiRestError(data, resp.status, cleanApiKey);
+                lastModelError = errText;
+                if (isGeminiModelNotFoundError(resp.status, errText)) {
+                  if (i === 0) sawPrimaryNotFound = true;
+                  if (i + 1 < modelsToTry.length) break;
+                  throw new Error(errText);
+                }
+                if (isGeminiRetryableOrBusyError(resp.status, errText)) {
+                  sawOnlyTransientBusy = true;
+                  if (attempt + 1 < maxAttempts) {
+                    await sleepVcMs(GEMINI_BUSY_RETRY_DELAY_MS);
+                    continue;
+                  }
+                  if (i + 1 < modelsToTry.length) break;
+                  throw new Error(VC_BUSY_FRIENDLY_ERROR_ML);
+                }
+                throw new Error(errText);
+              }
+
+              const rawText = extractGeminiRestText(data);
+              const payload = sanitizeVcGeminiPayload(rawText, expectedTurnXp, isFinalTurn);
+              if (!payload) {
+                lastModelError = `Gemini (${candidateModel}) returned an empty or unreadable Arabic response. Please try again.`;
+                if (i + 1 < modelsToTry.length) break;
+                throw new Error(lastModelError);
+              }
+              if (i === 0 || sawPrimaryNotFound) {
+                saveGeminiModel(candidateModel);
+              }
+              return { ...payload, source: "gemini_direct", model: candidateModel };
             }
-            saveGeminiModel(candidateModel);
-            return { ...payload, source: "gemini_direct", model: candidateModel };
           }
-          throw new Error(lastModelError);
+          throw new Error(sawOnlyTransientBusy ? VC_BUSY_FRIENDLY_ERROR_ML : lastModelError);
         }
 
         // 2. AI Studio server-side Gemini endpoint (/api/video-call-reply using process.env.GEMINI_API_KEY)
@@ -9234,7 +9300,10 @@
         document.getElementById("vc-listen-ring").classList.toggle("hidden", !st.isListening);
 
         const statusPill = document.getElementById("vc-status-pill");
-        if (st.isThinking) statusPill.textContent = `✨ ${sc.characterNameMl} മറുപടി പറയുന്നു...`;
+        const thinkingLabel = sc.characterKey === "tariq"
+          ? "താരിഖ് ചിന്തിക്കുന്നു... (Tariq is thinking...)"
+          : `${sc.characterNameMl} ചിന്തിക്കുന്നു... (${sc.characterNameEn} is thinking...)`;
+        if (st.isThinking) statusPill.textContent = `✨ ${thinkingLabel}`;
         else if (st.isCharacterSpeaking) statusPill.textContent = `🔊 ${sc.characterNameMl} സംസാരിക്കുന്നു...`;
         else if (st.isListening) statusPill.textContent = "🔴 റെക്കോർഡിംഗ്... പൂർത്തിയായാൽ ⏹ നിർത്തുക & അയക്കുക അമർത്തുക";
         else statusPill.textContent = "മറുപടി പറയാൻ 🎤 അമർത്തുക";
@@ -9322,9 +9391,10 @@
         if (st.isThinking) {
           const thinkRow = document.createElement("div");
           thinkRow.className = "flex justify-start animate-pulse";
+          thinkRow.dataset.testid = "video-call-thinking";
           const thinkBubble = document.createElement("div");
-          thinkBubble.className = "rounded-2xl rounded-bl-md bg-slate-950/75 border border-white/20 px-4 py-2.5 text-xs font-bold text-amber-200";
-          thinkBubble.textContent = `${sc.characterAvatar} ${sc.characterNameMl} ചിന്തിക്കുന്നു...`;
+          thinkBubble.className = "rounded-2xl rounded-bl-md bg-slate-950/75 border border-amber-300/30 px-4 py-2.5 text-xs font-bold text-amber-200";
+          thinkBubble.textContent = `${sc.characterAvatar} ${thinkingLabel}`;
           thinkRow.appendChild(thinkBubble);
           chatThread.appendChild(thinkRow);
         }

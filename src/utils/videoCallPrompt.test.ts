@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   GEMINI_API_KEY_STORAGE_KEY,
+  GEMINI_BUSY_RETRY_DELAY_MS,
+  GEMINI_CANDIDATE_MODELS,
   GEMINI_FALLBACK_MODEL,
   GEMINI_MODEL_STORAGE_KEY,
   GEMINI_REQUEST_TIMEOUT_MS,
   GEMINI_VIDEO_CALL_MODEL,
+  VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML,
   buildGeminiConversationContents,
   buildGeminiRestEndpoint,
   buildGeminiRestRequestBody,
@@ -15,6 +18,7 @@ import {
   extractGeminiRestText,
   extractPreviouslyAskedQuestions,
   isGeminiModelNotFoundError,
+  isGeminiRetryableOrBusyError,
   isGenericLearnerName,
   parseValidatedVideoCallBody,
   resolveServerGeminiApiKey,
@@ -332,11 +336,11 @@ test('requestDynamicVideoCallReply calls direct REST gemini-3.8-flash with trimm
   assert.ok(reply.replyArabic.includes('سَجَّادُ'));
   assert.equal(reply.nextHints.length, 2);
 
-  // Verify exact API error is thrown (no hardcoded template reply!)
+  // Verify non-retryable auth error (HTTP 403) is thrown immediately without hardcoded template replies
   const errorFetch = (async () =>
     new Response(
-      JSON.stringify({ error: { message: 'Quota exceeded for gemini-3.8-flash.' } }),
-      { status: 429, headers: { 'Content-Type': 'application/json' } }
+      JSON.stringify({ error: { message: 'API key forbidden for this project.' } }),
+      { status: 403, headers: { 'Content-Type': 'application/json' } }
     )) as typeof fetch;
 
   await assert.rejects(
@@ -348,9 +352,9 @@ test('requestDynamicVideoCallReply calls direct REST gemini-3.8-flash with trimm
           turnIndex: 0,
           history: [],
         },
-        { apiKey: 'AIzaSyDirectRestKey', fetchImpl: errorFetch }
+        { apiKey: 'AIzaSyDirectRestKey', fetchImpl: errorFetch, retryDelayMs: 0 }
       ),
-    /Quota exceeded for gemini-3\.8-flash\./
+    /HTTP 403: API key forbidden for this project\./
   );
 
   // Verify missing key on GitHub Pages throws actionable Profile setup error
@@ -368,18 +372,29 @@ test('requestDynamicVideoCallReply calls direct REST gemini-3.8-flash with trimm
           location: { protocol: 'https:', hostname: 'user.github.io' },
           online: true,
           fetchImpl: errorFetch,
+          retryDelayMs: 0,
         }
       ),
     (err: unknown) => err instanceof Error && err.message === MISSING_API_KEY_ERROR_ML
   );
 
-  // Storage trimming + model ordering + endpoint detection sanity checks
+  // Storage trimming + 4-model fallback ordering + endpoint detection sanity checks
   const st = createMemoryStorage();
   saveGeminiApiKey('  AIzaTrimmed  ', st);
   assert.equal(getSavedGeminiApiKey(st), 'AIzaTrimmed');
-  assert.deepEqual(getOrderedGeminiModels(getSavedGeminiModel(st)), ['gemini-3.8-flash', 'gemini-2.5-flash']);
+  assert.deepEqual(getOrderedGeminiModels(getSavedGeminiModel(st)), [
+    'gemini-3.8-flash',
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+    'gemini-flash-latest',
+  ]);
   saveGeminiModel('gemini-2.5-flash', st);
-  assert.deepEqual(getOrderedGeminiModels(getSavedGeminiModel(st)), ['gemini-2.5-flash', 'gemini-3.8-flash']);
+  assert.deepEqual(getOrderedGeminiModels(getSavedGeminiModel(st)), [
+    'gemini-2.5-flash',
+    'gemini-3.8-flash',
+    'gemini-2.0-flash',
+    'gemini-flash-latest',
+  ]);
   assert.equal(canUseServerGeminiEndpoint({ protocol: 'https:', hostname: 'example.run.app' }, true), true);
   assert.equal(canUseServerGeminiEndpoint({ protocol: 'https:', hostname: 'user.github.io' }, true), false);
 
@@ -478,4 +493,127 @@ test('requestDynamicVideoCallReply auto-falls back from gemini-3.8-flash to gemi
   assert.equal(calledUrls.length, 1);
   assert.ok(calledUrls[0].includes('models/gemini-2.5-flash'));
 });
+
+test('requestDynamicVideoCallReply handles HTTP 503/429 busy spikes by retrying once and seamlessly falling back through gemini-2.5-flash, gemini-2.0-flash, and gemini-flash-latest without raw 503 errors', async () => {
+  assert.equal(GEMINI_BUSY_RETRY_DELAY_MS, 1000);
+  assert.deepEqual([...GEMINI_CANDIDATE_MODELS], [
+    'gemini-3.8-flash',
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+    'gemini-flash-latest',
+  ]);
+  assert.equal(isGeminiRetryableOrBusyError(503, 'High demand'), true);
+  assert.equal(isGeminiRetryableOrBusyError(429, 'RESOURCE_EXHAUSTED'), true);
+  assert.equal(isGeminiRetryableOrBusyError(400, 'API key not valid'), false);
+
+  const scenario = UNIT_VIDEO_CALLS.u15;
+  assert.ok(scenario);
+
+  // Case 1: 3.8-flash returns 503 twice (initial + 1 retry), 2.5-flash returns 429, 2.0-flash returns 404 -> gemini-flash-latest succeeds!
+  const storage = createMemoryStorage();
+  const attemptedModels: string[] = [];
+  const busyCascadeFetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    const match = url.match(/models\/([^:]+):generateContent/);
+    const modelName = match ? match[1] : 'unknown';
+    attemptedModels.push(modelName);
+
+    if (modelName === 'gemini-3.8-flash') {
+      return new Response(
+        JSON.stringify({
+          error: {
+            code: 503,
+            message: 'This model is currently experiencing high demand. Spikes in demand are usually temporary.',
+            status: 'UNAVAILABLE',
+          },
+        }),
+        { status: 503, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (modelName === 'gemini-2.5-flash') {
+      return new Response(
+        JSON.stringify({ error: { code: 429, message: 'Resource exhausted', status: 'RESOURCE_EXHAUSTED' } }),
+        { status: 429, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (modelName === 'gemini-2.0-flash') {
+      return new Response(
+        JSON.stringify({ error: { code: 404, message: 'Not found', status: 'NOT_FOUND' } }),
+        { status: 404, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    replyArabic: 'أَهْلًا وَسَهْلًا يَا صَدِيقِي! كَيْفَ يَوْمُكَ؟',
+                    replyTransliteration: 'അഹ്ലൻ വ സഹ്‌ലൻ യാ സ്വദീഖീ!',
+                    replyMalayalam: 'സ്വാഗതം സുഹൃത്തേ! ഇന്നത്തെ ദിവസം എങ്ങനെയുണ്ട്?',
+                    nextHints: [
+                      { ar: 'يَوْمِي جَمِيلٌ جِدًّا', tr: 'യൗമീ ജമീലുൻ ജിദ്ദൻ', ml: 'എന്റെ ദിവസം വളരെ മനോഹരമാണ്' },
+                    ],
+                    xpEarned: 6,
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }) as typeof fetch;
+
+  const reply = await requestDynamicVideoCallReply(
+    {
+      userSpokenText: 'مَرْحَبًا يَا طَارِقُ',
+      scenario,
+      turnIndex: 0,
+      history: [{ speaker: 'user', text: 'مَرْحَبًا يَا طَارِقُ' }],
+    },
+    { apiKey: 'AIzaSyPeakLoadKey', fetchImpl: busyCascadeFetch, storage, retryDelayMs: 0 }
+  );
+
+  assert.equal(reply.model, 'gemini-flash-latest');
+  assert.ok(reply.replyArabic.includes('أَهْلًا'));
+  // Primary model tried twice (initial + 1 retry), then 2.5 -> 2.0 -> flash-latest
+  assert.deepEqual(attemptedModels, [
+    'gemini-3.8-flash',
+    'gemini-3.8-flash',
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+    'gemini-flash-latest',
+  ]);
+  // Primary preference is preserved after transient 503 spike so next turn tries gemini-3.8-flash again
+  assert.equal(getSavedGeminiModel(storage), 'gemini-3.8-flash');
+
+  // Case 2: If every single model in the chain returns HTTP 503, throw friendly message (never raw HTTP 503)
+  const all503Fetch = (async () =>
+    new Response(
+      JSON.stringify({ error: { code: 503, message: 'Service unavailable', status: 'UNAVAILABLE' } }),
+      { status: 503, headers: { 'Content-Type': 'application/json' } }
+    )) as typeof fetch;
+
+  await assert.rejects(
+    () =>
+      requestDynamicVideoCallReply(
+        {
+          userSpokenText: 'كَيْفَ حَالُكَ؟',
+          scenario,
+          turnIndex: 0,
+          history: [],
+        },
+        { apiKey: 'AIzaSyAllBusyKey', fetchImpl: all503Fetch, storage, retryDelayMs: 0 }
+      ),
+    (err: unknown) =>
+      err instanceof Error &&
+      err.message === VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML &&
+      !err.message.includes('HTTP 503')
+  );
+});
+
 
