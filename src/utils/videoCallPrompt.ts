@@ -1,5 +1,5 @@
 export const GEMINI_VIDEO_CALL_MODEL = 'gemini-2.5-flash';
-export const GEMINI_FALLBACK_MODEL = 'gemini-2.0-flash';
+export const GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash-lite';
 export const GEMINI_CANDIDATE_MODELS = [
   GEMINI_VIDEO_CALL_MODEL,
   GEMINI_FALLBACK_MODEL,
@@ -9,12 +9,19 @@ export const GEMINI_API_KEY_STORAGE_KEY = 'gemini_api_key';
 export const GEMINI_MODEL_STORAGE_KEY = 'gemini_api_model';
 export const GEMINI_REST_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 export const GEMINI_REQUEST_TIMEOUT_MS = 20000;
-export const GEMINI_VIDEO_CALL_TIMEOUT_MS = 4000;
+export const GEMINI_VIDEO_CALL_TIMEOUT_MS = 8000;
 export const GEMINI_BUSY_RETRY_DELAY_MS = 1000;
-export const GEMINI_MAX_OUTPUT_TOKENS = 120;
-export const GEMINI_TEMPERATURE = 0.7;
-export const VIDEO_CALL_MINIMAL_SYSTEM_PROMPT =
-  'You are Tariq, an Arab friend on a video call. Reply directly to what the user said in ONE short, natural sentence in vocalized Arabic (with Harakat) and ask one short follow-up question. Output ONLY the Arabic text.';
+export const GEMINI_MAX_OUTPUT_TOKENS = 220;
+export const GEMINI_TEMPERATURE = 0.65;
+export const VIDEO_CALL_MINIMAL_SYSTEM_PROMPT = [
+  'You are Tariq (طَارِق), a warm, friendly Arab conversation tutor on a video call with a Malayalam-speaking Arabic learner.',
+  'Always understand the exact meaning, preferences, and negation in the learner’s latest message and reply DIRECTLY to what they actually said (for example, if they say they do not like traveling, respond naturally about preferring home or local activities—never jump to an unrelated greeting or random topic).',
+  'Keep your Arabic reply concise (1–2 short, natural, learner-friendly sentences) with clear, complete Harakat (diacritics) on every word, and end with one short follow-up question directly connected to their message.',
+  'Never parrot the user’s exact words in quotes («»).',
+  'Output EXACTLY two lines in this format:',
+  'AR: <your vocalized Arabic reply with full Harakat>',
+  'ML: <a brief, encouraging Malayalam translation of your reply; if the learner made a small Arabic grammar or word-choice mistake, add a very short gentle Malayalam tip/correction>',
+].join(' ');
 export const VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML =
   'താരിഖ് ഇപ്പോൾ അല്പം തിരക്കിലാണ് — ഒരു നിമിഷം കഴിഞ്ഞ് വീണ്ടും സംസാരിക്കൂ (Server busy right now, please try speaking again).';
 
@@ -185,17 +192,19 @@ export function buildTariqSystemInstruction(
 
   const lines: string[] = [
     body.characterKey === 'layla'
-      ? VIDEO_CALL_MINIMAL_SYSTEM_PROMPT.replace('You are Tariq', 'You are Layla')
+      ? VIDEO_CALL_MINIMAL_SYSTEM_PROMPT.replace('Tariq (طَارِق)', 'Layla (لَيْلَى)')
       : VIDEO_CALL_MINIMAL_SYSTEM_PROMPT,
   ];
 
   if (hasRealLearnerName) {
-    lines.push(`The caller's name is ${body.learnerName}.`);
+    lines.push(`The learner's name is ${body.learnerName}.`);
   }
   if (isFinalTurn) {
-    lines.push('Final turn: reply warmly and say goodbye without asking a question.');
+    lines.push(
+      'Final turn: acknowledge their last message warmly, praise their Arabic practice, and say goodbye without asking another question.'
+    );
   } else if (previousQuestions.length > 0) {
-    lines.push(`Do not repeat: ${previousQuestions.slice(-3).join(' | ')}`);
+    lines.push(`Do not repeat these previously asked questions: ${previousQuestions.slice(-3).join(' | ')}`);
   }
 
   return lines.join(' ');
@@ -258,6 +267,13 @@ export function getQuickLocalArabicHints(
       { ar: 'أَنَا سَعِيدٌ بِالتَّحَدُّثِ مَعَكَ الْيَوْمَ.', tr: 'അന സഈദുൻ ബിത്തഹദ്ദുസി മഅകൽ യൗം.', ml: 'ഇന്ന് നിങ്ങളോട് സംസാരിക്കാൻ കഴിഞ്ഞതിൽ സന്തോഷം.' },
     ];
   }
+  if (/بيت|فراغ|هواية|تفضل|بدلا|راحة|قراءة|كتاب/.test(norm)) {
+    return [
+      { ar: 'أُحِبُّ الرَّاحَةَ وَالْقِرَاءَةَ فِي الْبَيْتِ.', tr: 'ഉഹിബ്ബുർറാഹത വൽഖിറാഅത ഫിൽ ബൈത്.', ml: 'എനിക്ക് വീട്ടിൽ വിശ്രമിക്കാനും വായിക്കാനും ഇഷ്ടമാണ്.' },
+      { ar: 'أُفَضِّلُ الْبَقَاءَ مَعَ عَائِلَتِي.', tr: 'ഉഫള്‌ളിലുൽ ബഖാഅ മഅ ആഇലതീ.', ml: 'കുടുംബത്തോടൊപ്പം സമയം ചെലവഴിക്കാനാണ് എനിക്കിഷ്ടം.' },
+      { ar: 'أُحِبُّ مُشَاهَدَةَ الْأَفْلَامِ وَتَعَلُّمَ الْعَرَبِيَّةِ.', tr: 'ഉഹിബ്ബു മുശാഹദതൽ അഫ്‌ലാമി വ തഅല്ലുമൽ അറബിയ്യ.', ml: 'സിനിമ കാണാനും അറബി പഠിക്കാനും എനിക്ക് ഇഷ്ടമാണ്.' },
+    ];
+  }
   if (/تشرب|قهوة|شاي|طعام|أكل|تأكل/.test(norm)) {
     return [
       { ar: 'أُحِبُّ الْقَهْوَةَ الْعَرَبِيَّةَ.', tr: 'ഉഹിബ്ബുൽ ഖഹ്വതൽ അറബിയ്യ.', ml: 'എനിക്ക് അറബി കാപ്പി ഇഷ്ടമാണ്.' },
@@ -272,11 +288,11 @@ export function getQuickLocalArabicHints(
       { ar: 'ذَهَبْتُ إِلَى الْعَمَلِ صَبَاحًا وَأَنَا مُرْتَاحٌ الْآنَ.', tr: 'ദഹബ്തു ഇലൽ അമലി സ്വബാഹൻ വ അന മുർതാഹുൽ ആൻ.', ml: 'രാവിലെ ജോലിക്ക് പോയി, ഇപ്പോൾ വിശ്രമിക്കുന്നു.' },
     ];
   }
-  if (/سفر|تسافر|بلد|مدينة|مكان/.test(norm)) {
+  if (/سفر|تسافر|بلد|مدينة|مكان|زرت/.test(norm)) {
     return [
       { ar: 'أُحِبُّ السَّفَرَ إِلَى دُبَيَّ.', tr: 'ഉഹിബ്ബുസ്സഫറ ഇലാ ദുബൈ.', ml: 'എനിക്ക് ദുബായിലേക്ക് യാത്ര ചെയ്യാൻ ഇഷ്ടമാണ്.' },
+      { ar: 'لَا أُحِبُّ السَّفَرَ كَثِيرًا، أُفَضِّلُ الْبَيْتَ.', tr: 'ലാ ഉഹിബ്ബുസ്സഫറ കസീറൻ, ഉഫള്‌ളിലുൽ ബൈത്.', ml: 'എനിക്ക് യാത്ര അത്ര ഇഷ്ടമല്ല, വീട്ടിലിരിക്കാനാണ് ഇഷ്ടം.' },
       { ar: 'أَتَمَنَّى زِيَارَةَ مَكَّةَ وَالْمَدِينَةِ قَرِيبًا.', tr: 'അതമന്നാ സിയാറത മക്കത വൽ മദീനതി ഖരീബൻ.', ml: 'വേഗം മക്കയും മദീനയും സന്ദർശിക്കാൻ ആഗ്രഹിക്കുന്നു.' },
-      { ar: 'أَعِيشُ فِي مَدِينَةٍ هَادِئَةٍ وَجَمِيلَةٍ.', tr: 'അഈശു ഫീ മദീനതിൻ ഹാദിഅതിൻ വ ജമീല.', ml: 'ഞാൻ ശാന്തവും മനോഹരവുമായ ഒരു നഗരത്തിലാണ് താമസിക്കുന്നത്.' },
     ];
   }
   return [
@@ -301,51 +317,81 @@ export function generateSmartArabicFallbackReply(
     .join(' ')
     .replace(/[\u064B-\u065F\u0670]/g, '');
 
-  const followUps: Array<{ q: string; key: RegExp }> = [
-    { q: 'مَاذَا فَعَلْتَ الْيَوْمَ؟', key: /فعلت|يومك/ },
-    { q: 'هَلْ تُحِبُّ الْقَهْوَةَ أَمِ الشَّايَ؟', key: /قهوة|شاي/ },
-    { q: 'إِلَى أَيِّ بَلَدٍ تُحِبُّ أَنْ تُسَافِرَ؟', key: /سفر|تسافر|بلد/ },
-    { q: 'كَيْفَ تَتَعَلَّمُ اللُّغَةَ الْعَرَبِيَّةَ كُلَّ يَوْمٍ؟', key: /تتعلم|العربية/ },
-    { q: 'مَا هُوَ طَعَامُكَ الْمُفَضَّلُ؟', key: /طعامك|المفضل/ },
+  const followUps: Array<{ q: string; ml: string; key: RegExp }> = [
+    { q: 'مَاذَا فَعَلْتَ الْيَوْمَ؟', ml: 'ഇന്ന് നിങ്ങൾ എന്തൊക്കെയാണ് ചെയ്തത്?', key: /فعلت|يومك/ },
+    { q: 'هَلْ تُحِبُّ الْقَهْوَةَ أَمِ الشَّايَ؟', ml: 'നിങ്ങൾക്ക് കാപ്പിയാണോ ചായയാണോ ഇഷ്ടം?', key: /قهوة|شاي/ },
+    { q: 'مَاذَا تُحِبُّ أَنْ تَفْعَلَ فِي وَقْتِ فَرَاغِكَ؟', ml: 'ഒഴിവുസമയത്ത് എന്താണ് ചെയ്യാൻ ഇഷ്ടം?', key: /فراغ|هواية|تفضل/ },
+    { q: 'كَيْفَ تَتَعَلَّمُ اللُّغَةَ الْعَرَبِيَّةَ كُلَّ يَوْمٍ؟', ml: 'എല്ലാ ദിവസവും നിങ്ങൾ എങ്ങനെയാണ് അറബി പഠിക്കുന്നത്?', key: /تتعلم|العربية/ },
+    { q: 'مَا هُوَ طَعَامُكَ الْمُفَضَّلُ؟', ml: 'നിങ്ങളുടെ പ്രിയപ്പെട്ട ഭക്ഷണം ഏതാണ്?', key: /طعامك|المفضل/ },
   ];
   const freshFollowUp =
-    followUps.find((item) => !item.key.test(asked))?.q ??
-    followUps[body.turnIndex % followUps.length].q;
+    followUps.find((item) => !item.key.test(asked)) ??
+    followUps[body.turnIndex % followUps.length];
 
   const hasName = !isGenericLearnerName(body.learnerName);
   const cleanName = hasName ? String(body.learnerName).trim() : '';
+  const hasNegation = /(?:^|\s)(?:لا|ما|لست|ليس|مش|مو)\s+(?:احب|اريد|افضل|اسافر|اشرب|اكل)|اكره|لا يعجبني/.test(norm);
 
   let replyArabic = '';
+  let replyMalayalam = '';
+
   if (isFinalTurn) {
     replyArabic = cleanName
       ? `كَانَتْ مُكَالَمَةً رَائِعَةً جِدًّا يَا ${cleanName}، إِلَى اللِّقَاءِ قَرِيبًا!`
       : 'كَانَتْ مُكَالَمَةً رَائِعَةً جِدًّا يَا صَدِيقِي، إِلَى اللِّقَاءِ قَرِيبًا!';
+    replyMalayalam = cleanName
+      ? `വളരെ മനോഹരമായ സംഭാഷണമായിരുന്നു ${cleanName}, വീണ്ടും കാണാം!`
+      : 'വളരെ മനോഹരമായ സംഭാഷണമായിരുന്നു സുഹൃത്തേ, വീണ്ടും കാണാം!';
   } else if (/تعرف اسمي|ما اسمي|هل تعرفني/.test(norm)) {
-    replyArabic = cleanName
-      ? `نَعَمْ بِالطَّبْعِ، اسْمُكَ ${cleanName}! ${freshFollowUp}`
-      : 'لَا أَعْرِفُ اسْمَكَ بَعْدُ يَا صَدِيقِي، مَا اسْمُكَ؟';
+    if (cleanName) {
+      replyArabic = `نَعَمْ بِالطَّبْعِ، اسْمُكَ ${cleanName}! ${freshFollowUp.q}`;
+      replyMalayalam = `അതെ തീർച്ചയായും, നിങ്ങളുടെ പേര് ${cleanName} എന്നാണ്! ${freshFollowUp.ml}`;
+    } else {
+      replyArabic = 'لَا أَعْرِفُ اسْمَكَ بَعْدُ يَا صَدِيقِي، مَا اسْمُكَ؟';
+      replyMalayalam = 'എനിക്ക് നിങ്ങളുടെ പേര് ഇതുവരെ അറിയില്ല സുഹൃത്തേ, നിങ്ങളുടെ പേരെന്താണ്?';
+    }
   } else if (/اسمي /.test(norm)) {
-    replyArabic = `تَشَرَّفْنَا بِمَعْرِفَتِكَ يَا صَدِيقِي! ${freshFollowUp}`;
+    replyArabic = `تَشَرَّفْنَا بِمَعْرِفَتِكَ يَا صَدِيقِي! ${freshFollowUp.q}`;
+    replyMalayalam = `നിങ്ങളെ പരിചയപ്പെട്ടതിൽ വളരെ സന്തോഷം സുഹൃത്തേ! ${freshFollowUp.ml}`;
+  } else if (hasNegation && /سفر|اسافر|تسافر|رحله|طائره/.test(norm)) {
+    replyArabic = 'أَفْهَمُكَ تَمَامًا يَا صَدِيقِي، الرَّاحَةُ فِي الْبَيْتِ جَمِيلَةٌ جِدًّا! مَاذَا تُحِبُّ أَنْ تَفْعَلَ فِي وَقْتِ فَرَاغِكَ فِي الْبَيْتِ؟';
+    replyMalayalam = 'എനിക്ക് നന്നായി മനസ്സിലാകുന്നു സുഹൃത്തേ, വീട്ടിൽ വിശ്രമിക്കുന്നത് വളരെ നല്ലതാണ്! വീട്ടിൽ ഒഴിവുസമയത്ത് നിങ്ങൾ എന്താണ് ചെയ്യാൻ ഇഷ്ടപ്പെടുന്നത്?';
+  } else if (hasNegation && /قهوه|شاي|طعام|اكل/.test(norm)) {
+    replyArabic = 'لَا بَأْسَ أَبَدًا يَا صَدِيقِي، لِكُلِّ شَخْصٍ ذَوْقُهُ! مَاذَا تُفَضِّلُ أَنْ تَشْرَبَ أَوْ تَأْكُلَ بَدَلًا مِنْ ذَلِكَ؟';
+    replyMalayalam = 'കുഴപ്പമില്ല സുഹൃത്തേ, ഓരോരുത്തർക്കും അവരവരുടെ ഇഷ്ടങ്ങളുണ്ട്! അതിനുപകരം നിങ്ങൾക്ക് എന്താണ് കുടിക്കാനോ കഴിക്കാനോ ഇഷ്ടം?';
+  } else if (hasNegation) {
+    replyArabic = 'أَفْهَمُ ذَلِكَ تَمَامًا يَا صَدِيقِي، لِكُلِّ شَخْصٍ ذَوْقُهُ الْخَاصُّ! مَاذَا تُفَضِّلُ بَدَلًا مِنْ ذَلِكَ؟';
+    replyMalayalam = 'എനിക്ക് അത് നന്നായി മനസ്സിലാകുന്നു സുഹൃത്തേ, ഓരോരുത്തർക്കും അവരവരുടെ ഇഷ്ടങ്ങളുണ്ട്! അതിനുപകരം നിങ്ങൾക്ക് എന്താണ് കൂടുതൽ ഇഷ്ടം?';
+  } else if (/سفر|اسافر|دبي|مكه|الهند|كيرالا|مدينه|رحله/.test(norm)) {
+    replyArabic = 'السَّفَرُ تَجْرِبَةٌ رَائِعَةٌ جِدًّا! مَا أَجْمَلُ مَكَانٍ زُرْتَهُ أَوْ تَتَمَنَّى زِيَارَتَهُ؟';
+    replyMalayalam = 'യാത്ര വളരെ മനോഹരമായ ഒരു അനുഭവമാണ്! നിങ്ങൾ സന്ദർശിച്ചതോ സന്ദർശിക്കാൻ ആഗ്രഹിക്കുന്നതോ ആയ ഏറ്റവും മനോഹരമായ സ്ഥലം ഏതാണ്?';
+  } else if (/بيت|راحه|قراءه|كتاب|رياضه|فيلم|عائله/.test(norm)) {
+    replyArabic = 'هَذَا رَائِعٌ جِدًّا، وَقْتٌ مُمْتِعٌ وَمُرِيحٌ! هَلْ تَفْعَلُ ذَلِكَ كُلَّ يَوْمٍ؟';
+    replyMalayalam = 'വളരെ നല്ല കാര്യമാണ്, സന്തോഷകരവും സ്വസ്ഥവുമായ സമയം! നിങ്ങൾ ഇത് എല്ലാ ദിവസവും ചെയ്യാറുണ്ടോ?';
   } else if (/السلام|مرحبا|اهلا|صباح|مساء/.test(norm)) {
-    replyArabic = `وَعَلَيْكُمُ السَّلَامُ وَأَهْلًا بِكَ يَا صَدِيقِي! ${freshFollowUp}`;
+    replyArabic = `وَعَلَيْكُمُ السَّلَامُ وَأَهْلًا بِكَ يَا صَدِيقِي! ${freshFollowUp.q}`;
+    replyMalayalam = `വഅലൈക്കുമുസ്സലാം, സ്വാഗതം സുഹൃത്തേ! ${freshFollowUp.ml}`;
   } else if (/كيف حالك|اخبارك/.test(norm)) {
-    replyArabic = `أَنَا بِخَيْرٍ وَالْحَمْدُ لِلَّهِ يَا صَدِيقِي! ${freshFollowUp}`;
+    replyArabic = `أَنَا بِخَيْرٍ وَالْحَمْدُ لِلَّهِ يَا صَدِيقِي! ${freshFollowUp.q}`;
+    replyMalayalam = `എനിക്ക് സുഖമാണ്, അൽഹംദുലില്ലാഹ് സുഹൃത്തേ! ${freshFollowUp.ml}`;
   } else if (/قهوه|شاي|طعام|اكل|مطعم|جائع|ماء/.test(norm)) {
-    replyArabic = `شَهِيَّةً طَيِّبَةً، هَذَا خِيَارٌ لَذِيذٌ جِدًّا! ${freshFollowUp}`;
+    replyArabic = `شَهِيَّةً طَيِّبَةً، هَذَا خِيَارٌ لَذِيذٌ جِدًّا! ${freshFollowUp.q}`;
+    replyMalayalam = `വളരെ സ്വാദിഷ്ടമായ തിരഞ്ഞെടുപ്പാണ്! ${freshFollowUp.ml}`;
   } else if (/عمل|شغل|ادرس|جامعه|مدرسه|عربي|لغه/.test(norm)) {
-    replyArabic = `مُمْتَازٌ جِدًّا، أَنْتَ تَتَقَدَّمُ بِسُرْعَةٍ رَائِعَةٍ! ${freshFollowUp}`;
-  } else if (/سفر|دبي|مكه|الهند|كيرالا|مدينه|بيت/.test(norm)) {
-    replyArabic = `مَكَانٌ جَمِيلٌ جِدًّا وَأَتَمَنَّى زِيَارَتَهُ يَوْمًا مَا! ${freshFollowUp}`;
+    replyArabic = `مُمْتَازٌ جِدًّا، أَنْتَ تَتَقَدَّمُ بِسُرْعَةٍ رَائِعَةٍ! ${freshFollowUp.q}`;
+    replyMalayalam = `വളരെ മികച്ചത്, നിങ്ങൾ അതിവേഗം പുരോഗമിക്കുന്നുണ്ട്! ${freshFollowUp.ml}`;
   } else if (/شكرا|جزاك|ممتاز|جميل|رائع|بخير|الحمد/.test(norm)) {
-    replyArabic = `الْعَفْوُ يَا صَدِيقِي، أَنَا سَعِيدٌ جِدًّا بِسَمَاعِ ذَلِكَ! ${freshFollowUp}`;
+    replyArabic = `الْعَفْوُ يَا صَدِيقِي، أَنَا سَعِيدٌ جِدًّا بِسَمَاعِ ذَلِكَ! ${freshFollowUp.q}`;
+    replyMalayalam = `സ്വാഗതം സുഹൃത്തേ, ഇത് കേട്ടതിൽ എനിക്ക് വലിയ സന്തോഷമുണ്ട്! ${freshFollowUp.ml}`;
   } else {
-    replyArabic = `جَمِيلٌ جِدًّا يَا صَدِيقِي، أُحِبُّ الْحَدِيثَ مَعَكَ! ${freshFollowUp}`;
+    replyArabic = `جَمِيلٌ جِدًّا يَا صَدِيقِي، أُحِبُّ الْحَدِيثَ مَعَكَ! ${freshFollowUp.q}`;
+    replyMalayalam = `വളരെ നല്ലത് സുഹൃത്തേ, നിങ്ങളോട് സംസാരിക്കാൻ എനിക്ക് വളരെ ഇഷ്ടമാണ്! ${freshFollowUp.ml}`;
   }
 
   return {
     replyArabic,
     replyTransliteration: '',
-    replyMalayalam: '',
+    replyMalayalam,
     nextHints: getQuickLocalArabicHints(replyArabic, isFinalTurn),
     xpEarned: expectedTurnXp,
     isFinalTurn,
@@ -392,28 +438,77 @@ export function sanitizeGeminiVideoCallPayload(
         };
       }
     } catch {
-      // Fall through to plain Arabic text parsing
+      // Fall through to structured 2-line / plain Arabic parsing
     }
   }
 
-  // Primary ultra-fast plain Arabic text path
-  const cleanedLine = sanitizeReplyArabic(
+  // Primary lightweight 2-line format (`AR: ...` + `ML: ...`), plus script-aware fallback
+  const normalizedLinesText = unwrapped.replace(
+    /\s+(?=(?:\*{0,2})(?:ML|Malayalam|Note|Tip|മലയാളം|കുറിപ്പ്)(?:\*{0,2})\s*[:：])/gi,
+    '\n'
+  );
+  const rawLines = normalizedLinesText
+    .split(/\r?\n+/)
+    .map((line) => line.replace(/^\*{1,2}|\*{1,2}$/g, '').trim())
+    .filter(Boolean);
+
+  let arabicPart = '';
+  const malayalamParts: string[] = [];
+
+  for (const line of rawLines) {
+    const arTagMatch = line.match(/^(?:\*{0,2})(?:AR|Arabic|العربية|Tariq|طَارِق|طارق|Layla|لَيْلَى|ليلى)(?:\*{0,2})\s*[:：\-–]\s*(.+)$/i);
+    if (arTagMatch) {
+      const candidate = arTagMatch[1].trim();
+      if (/[\u0621-\u064A]/.test(candidate)) {
+        arabicPart = arabicPart ? `${arabicPart} ${candidate}` : candidate;
+        continue;
+      }
+    }
+
+    const mlTagMatch = line.match(/^(?:\*{0,2})(?:ML|Malayalam|Note|Tip|Translation|മലയാളം|കുറിപ്പ്)(?:\*{0,2})\s*[:：\-–]\s*(.+)$/i);
+    if (mlTagMatch) {
+      const candidate = mlTagMatch[1].trim();
+      if (candidate) malayalamParts.push(candidate);
+      continue;
+    }
+
+    const hasArabic = /[\u0621-\u064A]/.test(line);
+    const hasMalayalam = /[\u0D00-\u0D7F]/.test(line);
+
+    if (hasArabic && !hasMalayalam) {
+      arabicPart = arabicPart ? `${arabicPart} ${line}` : line;
+    } else if (hasMalayalam) {
+      malayalamParts.push(line);
+    } else if (!arabicPart && hasArabic) {
+      arabicPart = line;
+    }
+  }
+
+  const cleanedArabic = sanitizeReplyArabic(
     clampString(
-      unwrapped
-        .replace(/^(?:Tariq|طَارِق|طارق|Layla|لَيْلَى|ليلى)\s*[:：\-–]\s*/i, '')
+      (arabicPart || unwrapped)
+        .replace(/^(?:AR|Arabic|Tariq|طَارِق|طارق|Layla|لَيْلَى|ليلى)\s*[:：\-–]\s*/i, '')
         .replace(/^["'“”]+|["'“”]+$/g, ''),
       440
     )
   );
-  if (!cleanedLine || !/[\u0621-\u064A]/.test(cleanedLine)) {
+  if (!cleanedArabic || !/[\u0621-\u064A]/.test(cleanedArabic)) {
     return null;
   }
 
+  const cleanedMalayalam = clampString(
+    malayalamParts
+      .join(' ')
+      .replace(/^["'“”]+|["'“”]+$/g, '')
+      .replace(/\s+/g, ' '),
+    480
+  );
+
   return {
-    replyArabic: cleanedLine,
+    replyArabic: cleanedArabic,
     replyTransliteration: '',
-    replyMalayalam: '',
-    nextHints: getQuickLocalArabicHints(cleanedLine, isFinalTurn),
+    replyMalayalam: cleanedMalayalam,
+    nextHints: getQuickLocalArabicHints(cleanedArabic, isFinalTurn),
     xpEarned: expectedTurnXp,
     isFinalTurn,
   };

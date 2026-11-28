@@ -20,6 +20,7 @@ import {
   extractGeminiRestError,
   extractGeminiRestText,
   extractPreviouslyAskedQuestions,
+  generateSmartArabicFallbackReply,
   isGeminiModelNotFoundError,
   isGeminiRetryableOrBusyError,
   isGenericLearnerName,
@@ -53,13 +54,14 @@ function createMemoryStorage() {
   };
 }
 
-test('resolveServerGeminiApiKey reads GEMINI_API_KEY automatically and uses ultra-fast gemini-2.5-flash defaults', () => {
+test('resolveServerGeminiApiKey reads GEMINI_API_KEY automatically and uses active gemini-2.5-flash defaults without deprecated 2.0 models', () => {
   assert.equal(GEMINI_VIDEO_CALL_MODEL, 'gemini-2.5-flash');
-  assert.equal(GEMINI_FALLBACK_MODEL, 'gemini-2.0-flash');
-  assert.equal(GEMINI_VIDEO_CALL_TIMEOUT_MS, 4000);
-  assert.equal(GEMINI_MAX_OUTPUT_TOKENS, 120);
-  assert.equal(GEMINI_TEMPERATURE, 0.7);
+  assert.equal(GEMINI_FALLBACK_MODEL, 'gemini-2.5-flash-lite');
+  assert.equal(GEMINI_VIDEO_CALL_TIMEOUT_MS, 8000);
+  assert.equal(GEMINI_MAX_OUTPUT_TOKENS, 220);
+  assert.equal(GEMINI_TEMPERATURE, 0.65);
   assert.equal(GEMINI_API_KEY_STORAGE_KEY, 'gemini_api_key');
+  assert.equal(GEMINI_CANDIDATE_MODELS.includes('gemini-2.0-flash' as never), false);
   assert.equal(resolveServerGeminiApiKey({ GEMINI_API_KEY: 'AIza-live-test-key' }), 'AIza-live-test-key');
   assert.equal(resolveServerGeminiApiKey({ GEMINI_API_KEY: 'MY_GEMINI_API_KEY' }), null);
   assert.equal(resolveServerGeminiApiKey({ GEMINI_API_KEY: '   ', API_KEY: 'AIza-fallback-key' }), 'AIza-fallback-key');
@@ -73,7 +75,7 @@ test('parseValidatedVideoCallBody preserves full conversationHistory and learner
   }));
 
   const parsed = parseValidatedVideoCallBody({
-    userSpokenText: 'هل تعرف اسمي؟',
+    userSpokenText: 'لا أحب السفر',
     characterKey: 'tariq',
     learnerName: 'Sajjad',
     unitNumber: 15,
@@ -83,16 +85,16 @@ test('parseValidatedVideoCallBody preserves full conversationHistory and learner
   });
 
   assert.ok(parsed);
-  assert.equal(parsed.userSpokenText, 'هل تعرف اسمي؟');
+  assert.equal(parsed.userSpokenText, 'لا أحب السفر');
   assert.equal(parsed.learnerName, 'Sajjad');
   assert.equal(parsed.history.length, 16);
   assert.equal(isGenericLearnerName('പഠിതാവ്'), true);
   assert.equal(isGenericLearnerName('Sajjad'), false);
 });
 
-test('extractPreviouslyAskedQuestions and buildTariqSystemInstruction use minimal Arabic-only prompt with caller name and anti-repeat', () => {
+test('buildTariqSystemInstruction enforces context-aware direct replies, full Harakat, and 2-line AR+ML output', () => {
   const parsed = parseValidatedVideoCallBody({
-    userSpokenText: 'هل تعرف اسمي؟',
+    userSpokenText: 'لَا أُحِبُّ السَّفَرَ',
     learnerName: 'Sajjad',
     unitNumber: 15,
     turnIndex: 1,
@@ -102,7 +104,7 @@ test('extractPreviouslyAskedQuestions and buildTariqSystemInstruction use minima
         speaker: 'character',
         text: 'أَهْلًا وَسَهْلًا يَا صَدِيقِي! كَيْفَ حَالُكَ الْيَوْمَ؟ وَمَاذَا تُحِبُّ أَنْ نَتَحَدَّثَ عَنْهُ؟',
       },
-      { speaker: 'user', text: 'هل تعرف اسمي؟' },
+      { speaker: 'user', text: 'لَا أُحِبُّ السَّفَرَ' },
     ],
   });
   assert.ok(parsed);
@@ -113,7 +115,10 @@ test('extractPreviouslyAskedQuestions and buildTariqSystemInstruction use minima
 
   const systemPrompt = buildTariqSystemInstruction(parsed, 6);
   assert.ok(systemPrompt.includes(VIDEO_CALL_MINIMAL_SYSTEM_PROMPT));
-  assert.ok(systemPrompt.includes('Output ONLY the Arabic text.'));
+  assert.ok(systemPrompt.includes('not like traveling'));
+  assert.ok(systemPrompt.includes('Harakat'));
+  assert.ok(systemPrompt.includes('AR:'));
+  assert.ok(systemPrompt.includes('ML:'));
   assert.ok(systemPrompt.includes('Sajjad'));
   assert.ok(systemPrompt.includes('كَيْفَ حَالُكَ'));
 });
@@ -145,32 +150,76 @@ test('buildGeminiConversationContents constructs valid multi-turn contents start
   assert.equal(contents[2].parts[0].text, 'هل تعرف اسمي؟');
 });
 
-test('sanitizeGeminiVideoCallPayload parses plain vocalized Arabic text directly and strips guillemets/prefixes', () => {
-  const plain = sanitizeGeminiVideoCallPayload(
-    'طَارِق: «نَعَمْ بِالطَّبْعِ يَا صَدِيقِي! هَلْ تُحِبُّ الْقَهْوَةَ الْعَرَبِيَّةَ؟»',
+test('sanitizeGeminiVideoCallPayload cleanly parses 2-line AR+ML responses, inline tags, unlabeled script lines, and legacy JSON', () => {
+  const tagged = sanitizeGeminiVideoCallPayload(
+    'AR: أَفْهَمُكَ تَمَامًا يَا صَدِيقِي، الرَّاحَةُ فِي الْبَيْتِ جَمِيلَةٌ جِدًّا! مَاذَا تُحِبُّ أَنْ تَفْعَلَ فِي الْبَيْتِ؟\nML: എനിക്ക് നന്നായി മനസ്സിലാകുന്നു സുഹൃത്തേ, വീട്ടിൽ വിശ്രമിക്കുന്നത് വളരെ നല്ലതാണ്! വീട്ടിൽ എന്താണ് ചെയ്യാൻ ഇഷ്ടം? (മികച്ച ശ്രമം!)',
     6,
     false
   );
-  assert.ok(plain);
-  assert.equal(plain.replyArabic, 'نَعَمْ بِالطَّبْعِ يَا صَدِيقِي! هَلْ تُحِبُّ الْقَهْوَةَ الْعَرَبِيَّةَ؟');
-  assert.equal(plain.replyArabic.includes('«'), false);
-  assert.equal(plain.replyArabic.includes('»'), false);
-  assert.equal(plain.nextHints.length, 3);
-  assert.equal(plain.xpEarned, 6);
+  assert.ok(tagged);
+  assert.equal(
+    tagged.replyArabic,
+    'أَفْهَمُكَ تَمَامًا يَا صَدِيقِي، الرَّاحَةُ فِي الْبَيْتِ جَمِيلَةٌ جِدًّا! مَاذَا تُحِبُّ أَنْ تَفْعَلَ فِي الْبَيْتِ؟'
+  );
+  assert.equal(/[\u0D00-\u0D7F]/.test(tagged.replyArabic), false, 'replyArabic must stay pure Arabic for TTS');
+  assert.ok(tagged.replyMalayalam.includes('വീട്ടിൽ വിശ്രമിക്കുന്നത്'));
+  assert.ok(tagged.replyMalayalam.includes('മികച്ച ശ്രമം!'));
+  assert.equal(tagged.nextHints.length, 3);
+  assert.ok(tagged.nextHints.some((h) => h.ar.includes('الْبَيْتِ') || h.ar.includes('عَائِلَتِي')));
 
-  // Also gracefully unwraps legacy JSON responses if ever returned
+  // Inline single-line AR + ML split
+  const inline = sanitizeGeminiVideoCallPayload(
+    'AR: «لَا بَأْسَ يَا صَدِيقِي!» هَلْ تُحِبُّ الْقِرَاءَةَ؟ ML: കുഴപ്പമില്ല സുഹൃത്തേ! നിങ്ങൾക്ക് വായിക്കാൻ ഇഷ്ടമാണോ?',
+    4,
+    false
+  );
+  assert.ok(inline);
+  assert.equal(inline.replyArabic, 'لَا بَأْسَ يَا صَدِيقِي! هَلْ تُحِبُّ الْقِرَاءَةَ؟');
+  assert.equal(inline.replyMalayalam, 'കുഴപ്പമില്ല സുഹൃത്തേ! നിങ്ങൾക്ക് വായിക്കാൻ ഇഷ്ടമാണോ?');
+
+  // Unlabeled 2-line script-aware split (Arabic line + Malayalam line)
+  const unlabeled = sanitizeGeminiVideoCallPayload(
+    'أَهْلًا بِكَ يَا صَدِيقِي! مَاذَا تُفَضِّلُ؟\nസ്വാഗതം സുഹൃത്തേ! നിങ്ങൾക്ക് എന്താണ് കൂടുതൽ ഇഷ്ടം?',
+    4,
+    false
+  );
+  assert.ok(unlabeled);
+  assert.equal(unlabeled.replyArabic, 'أَهْلًا بِكَ يَا صَدِيقِي! مَاذَا تُفَضِّلُ؟');
+  assert.equal(unlabeled.replyMalayalam, 'സ്വാഗതം സുഹൃത്തേ! നിങ്ങൾക്ക് എന്താണ് കൂടുതൽ ഇഷ്ടം?');
+
+  // Legacy JSON compatibility
   const legacyJson = sanitizeGeminiVideoCallPayload(
-    '```json\n{"replyArabic":"أَهْلًا يَا صَدِيقِي! كَيْفَ يَوْمُكَ؟"}\n```',
+    '```json\n{"replyArabic":"أَهْلًا يَا صَدِيقِي! كَيْفَ يَوْمُكَ؟","replyMalayalam":"സ്വാഗതം സുഹൃത്തേ!"}\n```',
     4,
     false
   );
   assert.ok(legacyJson);
   assert.equal(legacyJson.replyArabic, 'أَهْلًا يَا صَدِيقِي! كَيْفَ يَوْمُكَ؟');
+  assert.equal(legacyJson.replyMalayalam, 'സ്വാഗതം സുഹൃത്തേ!');
 });
 
-test('Direct REST helpers build trimmed gemini-2.5-flash endpoints, use 4s video-call / 20s test timeout, and format HTTP status + Vertex AQ. key guidance', () => {
+test('generateSmartArabicFallbackReply directly understands negation/dislikes like not liking traveling with Harakat and Malayalam translation', () => {
+  const parsed = parseValidatedVideoCallBody({
+    userSpokenText: 'أَنَا لَا أُحِبُّ السَّفَرَ',
+    learnerName: 'Sajjad',
+    unitNumber: 15,
+    turnIndex: 0,
+    totalTurns: 5,
+    history: [{ speaker: 'character', text: 'هَلْ تُحِبُّ السَّفَرَ؟' }],
+  });
+  assert.ok(parsed);
+
+  const reply = generateSmartArabicFallbackReply(parsed, 8);
+  assert.ok(reply.replyArabic.includes('الْبَيْتِ'), 'Must acknowledge staying home/preferences rather than praising travel');
+  assert.equal(reply.replyArabic.includes('مَكَانٌ جَمِيلٌ'), false, 'Must NOT treat "I do not like traveling" as praising a place');
+  assert.ok(/[\u064B-\u0652]/.test(reply.replyArabic), 'Fallback reply must have clear Harakat');
+  assert.ok(reply.replyMalayalam.includes('വീട്ടിൽ'), 'Fallback reply must include a concise Malayalam translation');
+  assert.equal(reply.nextHints.length, 3);
+});
+
+test('Direct REST helpers build trimmed gemini-2.5-flash endpoints, use 8s video-call / 20s test timeout, and format HTTP status + Vertex AQ. key guidance', () => {
   assert.equal(GEMINI_REQUEST_TIMEOUT_MS, 20000);
-  assert.equal(GEMINI_VIDEO_CALL_TIMEOUT_MS, 4000);
+  assert.equal(GEMINI_VIDEO_CALL_TIMEOUT_MS, 8000);
   assert.equal(GEMINI_MODEL_STORAGE_KEY, 'gemini_api_model');
 
   const endpoint = buildGeminiRestEndpoint('  AIzaSyTestKey123  ');
@@ -181,16 +230,16 @@ test('Direct REST helpers build trimmed gemini-2.5-flash endpoints, use 4s video
   const fallbackEndpoint = buildGeminiRestEndpoint('  AIzaSyTestKey123  ', GEMINI_FALLBACK_MODEL);
   assert.equal(
     fallbackEndpoint,
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=AIzaSyTestKey123'
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=AIzaSyTestKey123'
   );
 
   const ping = buildGeminiTestPingBody();
   assert.equal(ping.contents[0].parts[0].text, 'Hi');
 
   const extractedText = extractGeminiRestText({
-    candidates: [{ content: { parts: [{ text: 'أَهْلًا بِكَ يَا صَدِيقِي!' }] } }],
+    candidates: [{ content: { parts: [{ text: 'AR: أَهْلًا بِكَ يَا صَدِيقِي!\nML: സ്വാഗതം സുഹൃത്തേ!' }] } }],
   });
-  assert.equal(extractedText, 'أَهْلًا بِكَ يَا صَدِيقِي!');
+  assert.equal(extractedText, 'AR: أَهْلًا بِكَ يَا صَدِيقِي!\nML: സ്വാഗതം സുഹൃത്തേ!');
 
   assert.equal(
     extractGeminiRestError({ error: { message: 'API key not valid. Please pass a valid API key.' } }, 400),
@@ -211,7 +260,7 @@ test('Direct REST helpers build trimmed gemini-2.5-flash endpoints, use 4s video
   assert.equal(isGeminiModelNotFoundError(400, 'API key not valid'), false);
 });
 
-test('testAndSaveGeminiApiKey trims spaces, tests gemini-2.5-flash first, falls back to gemini-2.0-flash on 404, and surfaces exact HTTP error', async () => {
+test('testAndSaveGeminiApiKey trims spaces, tests gemini-2.5-flash first, falls back to gemini-2.5-flash-lite on 404, and surfaces exact HTTP error', async () => {
   const storage = createMemoryStorage();
   let capturedUrl = '';
   let capturedBody = '';
@@ -238,13 +287,13 @@ test('testAndSaveGeminiApiKey trims spaces, tests gemini-2.5-flash first, falls 
   assert.equal(getSavedGeminiApiKey(storage), 'AIzaSyValidKey999');
   assert.equal(getSavedGeminiModel(storage), 'gemini-2.5-flash');
 
-  // 404 on gemini-2.5-flash -> automatically retries gemini-2.0-flash and saves it in localStorage
+  // 404 on gemini-2.5-flash -> automatically retries gemini-2.5-flash-lite and saves it in localStorage
   const fallbackStorage = createMemoryStorage();
   const requestedUrls: string[] = [];
   const fallbackFetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
     requestedUrls.push(url);
-    if (url.includes('models/gemini-2.5-flash')) {
+    if (url.includes('models/gemini-2.5-flash:')) {
       return new Response(
         JSON.stringify({
           error: {
@@ -265,13 +314,13 @@ test('testAndSaveGeminiApiKey trims spaces, tests gemini-2.5-flash first, falls 
   const fallbackRes = await testAndSaveGeminiApiKey('AIzaSyFallbackKey', fallbackFetch, fallbackStorage);
   assert.equal(fallbackRes.ok, true);
   if (fallbackRes.ok) {
-    assert.equal(fallbackRes.model, 'gemini-2.0-flash');
+    assert.equal(fallbackRes.model, 'gemini-2.5-flash-lite');
   }
   assert.equal(requestedUrls.length, 2);
-  assert.ok(requestedUrls[0].includes('models/gemini-2.5-flash'));
-  assert.ok(requestedUrls[1].includes('models/gemini-2.0-flash'));
+  assert.ok(requestedUrls[0].includes('models/gemini-2.5-flash:'));
+  assert.ok(requestedUrls[1].includes('models/gemini-2.5-flash-lite:'));
   assert.equal(getSavedGeminiApiKey(fallbackStorage), 'AIzaSyFallbackKey');
-  assert.equal(getSavedGeminiModel(fallbackStorage), 'gemini-2.0-flash');
+  assert.equal(getSavedGeminiModel(fallbackStorage), 'gemini-2.5-flash-lite');
 
   // Rejected key (e.g., Vertex AQ. key) surfaces exact HTTP status + Google error + guidance and does NOT save
   const badFetch = (async () =>
@@ -290,7 +339,7 @@ test('testAndSaveGeminiApiKey trims spaces, tests gemini-2.5-flash first, falls 
   assert.equal(getSavedGeminiApiKey(storage2), '');
 });
 
-test('requestDynamicVideoCallReply sends minimal single-sentence plain-text gemini-2.5-flash payload (maxOutputTokens: 120, temp: 0.7, no JSON schema)', async () => {
+test('requestDynamicVideoCallReply sends context-aware 2-line AR+ML gemini-2.5-flash payload (maxOutputTokens: 220, temp: 0.65, no JSON schema)', async () => {
   const scenario = UNIT_VIDEO_CALLS.u15;
   assert.ok(scenario);
 
@@ -308,7 +357,7 @@ test('requestDynamicVideoCallReply sends minimal single-sentence plain-text gemi
             content: {
               parts: [
                 {
-                  text: 'نَعَمْ يَا سَجَّادُ، أَنَا أَعْرِفُ اسْمَكَ! كَيْفَ كَانَ يَوْمُكَ الْيَوْمَ؟',
+                  text: 'AR: أَفْهَمُكَ تَمَامًا يَا سَجَّادُ، الْبَقَاءُ فِي الْبَيْتِ مُرِيحٌ جِدًّا! مَاذَا تُحِبُّ أَنْ تَفْعَلَ فِي وَقْتِ فَرَاغِكَ؟\nML: എനിക്ക് നന്നായി മനസ്സിലാകുന്നു സജ്ജാദ്, വീട്ടിൽ ഇരിക്കുന്നത് വളരെ സുഖകരമാണ്! ഒഴിവുസമയത്ത് എന്താണ് ചെയ്യാൻ ഇഷ്ടം?',
                 },
               ],
             },
@@ -321,12 +370,12 @@ test('requestDynamicVideoCallReply sends minimal single-sentence plain-text gemi
 
   const reply = await requestDynamicVideoCallReply(
     {
-      userSpokenText: 'هل تعرف اسمي؟',
+      userSpokenText: 'أنا لا أحب السفر',
       scenario,
       turnIndex: 0,
       history: [
         { speaker: 'character', text: scenario.turns[0].characterAr },
-        { speaker: 'user', text: 'هل تعرف اسمي؟' },
+        { speaker: 'user', text: 'أنا لا أحب السفر' },
       ],
       learnerName: 'Sajjad',
     },
@@ -340,15 +389,16 @@ test('requestDynamicVideoCallReply sends minimal single-sentence plain-text gemi
   assert.ok(captured.payload);
   assert.ok(Array.isArray(captured.payload.contents));
   const genCfg = captured.payload.generationConfig as Record<string, unknown>;
-  assert.equal(genCfg.maxOutputTokens, 120);
-  assert.equal(genCfg.temperature, 0.7);
+  assert.equal(genCfg.maxOutputTokens, 220);
+  assert.equal(genCfg.temperature, 0.65);
   assert.deepEqual(genCfg.thinkingConfig, { thinkingBudget: 0 });
   assert.equal('responseMimeType' in genCfg, false);
   assert.equal('responseSchema' in genCfg, false);
 
   assert.equal(reply.source, 'gemini_direct');
   assert.equal(reply.model, 'gemini-2.5-flash');
-  assert.ok(reply.replyArabic.includes('سَجَّادُ'));
+  assert.ok(reply.replyArabic.includes('الْبَيْتِ'));
+  assert.ok(reply.replyMalayalam.includes('വീട്ടിൽ ഇരിക്കുന്നത്'));
   assert.equal(reply.nextHints.length, 3);
 
   // Non-retryable auth error (HTTP 403) is still surfaced clearly
@@ -392,18 +442,18 @@ test('requestDynamicVideoCallReply sends minimal single-sentence plain-text gemi
     (err: unknown) => err instanceof Error && err.message === MISSING_API_KEY_ERROR_ML
   );
 
-  // Storage trimming + 3-model fallback ordering + body builder sanity checks
+  // Storage trimming + 3-model active fallback ordering + body builder sanity checks
   const st = createMemoryStorage();
   saveGeminiApiKey('  AIzaTrimmed  ', st);
   assert.equal(getSavedGeminiApiKey(st), 'AIzaTrimmed');
   assert.deepEqual(getOrderedGeminiModels(getSavedGeminiModel(st)), [
     'gemini-2.5-flash',
-    'gemini-2.0-flash',
+    'gemini-2.5-flash-lite',
     'gemini-flash-latest',
   ]);
-  saveGeminiModel('gemini-2.0-flash', st);
+  saveGeminiModel('gemini-2.5-flash-lite', st);
   assert.deepEqual(getOrderedGeminiModels(getSavedGeminiModel(st)), [
-    'gemini-2.0-flash',
+    'gemini-2.5-flash-lite',
     'gemini-2.5-flash',
     'gemini-flash-latest',
   ]);
@@ -419,20 +469,20 @@ test('requestDynamicVideoCallReply sends minimal single-sentence plain-text gemi
   });
   assert.ok(parsedForBody);
   const restBody25 = buildGeminiRestRequestBody(parsedForBody, 4, 'gemini-2.5-flash');
-  assert.equal(restBody25.generationConfig.maxOutputTokens, 120);
-  assert.equal(restBody25.generationConfig.temperature, 0.7);
+  assert.equal(restBody25.generationConfig.maxOutputTokens, 220);
+  assert.equal(restBody25.generationConfig.temperature, 0.65);
   assert.deepEqual(restBody25.generationConfig.thinkingConfig, { thinkingBudget: 0 });
   assert.equal('responseMimeType' in restBody25.generationConfig, false);
   assert.equal('responseSchema' in restBody25.generationConfig, false);
-  const restBody20 = buildGeminiRestRequestBody(parsedForBody, 4, 'gemini-2.0-flash');
-  assert.equal('thinkingConfig' in restBody20.generationConfig, false);
+  const restBodyLite = buildGeminiRestRequestBody(parsedForBody, 4, 'gemini-2.5-flash-lite');
+  assert.equal('thinkingConfig' in restBodyLite.generationConfig, false);
 });
 
-test('requestDynamicVideoCallReply auto-falls back to local Smart Arabic Responder on strict timeout, offline, or 503 spikes without freezing', async () => {
+test('requestDynamicVideoCallReply auto-falls back to context-aware local Smart Arabic Responder on timeout, offline, or 503 spikes', async () => {
   assert.equal(GEMINI_BUSY_RETRY_DELAY_MS, 1000);
   assert.deepEqual([...GEMINI_CANDIDATE_MODELS], [
     'gemini-2.5-flash',
-    'gemini-2.0-flash',
+    'gemini-2.5-flash-lite',
     'gemini-flash-latest',
   ]);
   assert.equal(isGeminiRetryableOrBusyError(503, 'High demand'), true);
@@ -442,7 +492,7 @@ test('requestDynamicVideoCallReply auto-falls back to local Smart Arabic Respond
   const scenario = UNIT_VIDEO_CALLS.u15;
   assert.ok(scenario);
 
-  // Case 1: Slow network exceeding timeout aborts cleanly and replies via Smart Arabic Responder
+  // Case 1: Slow network exceeding timeout aborts cleanly and replies via context-aware Smart Arabic Responder
   let slowFetchInvoked = false;
   const hangingFetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
     slowFetchInvoked = true;
@@ -457,7 +507,7 @@ test('requestDynamicVideoCallReply auto-falls back to local Smart Arabic Respond
 
   const timeoutReply = await requestDynamicVideoCallReply(
     {
-      userSpokenText: 'هل تعرف اسمي؟',
+      userSpokenText: 'أَنَا لَا أُحِبُّ السَّفَرَ',
       scenario,
       turnIndex: 0,
       history: [{ speaker: 'character', text: scenario.turns[0].characterAr }],
@@ -469,7 +519,8 @@ test('requestDynamicVideoCallReply auto-falls back to local Smart Arabic Respond
   assert.equal(slowFetchInvoked, true);
   assert.equal(timeoutReply.source, 'smart_fallback');
   assert.ok(/[\u064B-\u0652]/.test(timeoutReply.replyArabic), 'Fallback reply must have vocalized Arabic with Harakat');
-  assert.ok(timeoutReply.replyArabic.includes('Sajjad'));
+  assert.ok(timeoutReply.replyArabic.includes('الْبَيْتِ'), 'Fallback must directly address not liking traveling');
+  assert.ok(timeoutReply.replyMalayalam.includes('വീട്ടിൽ'), 'Fallback must include Malayalam translation');
   assert.equal(timeoutReply.nextHints.length, 3);
 
   // Case 2: All models return HTTP 503 -> seamlessly falls back to Smart Arabic Responder instead of exposing raw 503
@@ -494,8 +545,9 @@ test('requestDynamicVideoCallReply auto-falls back to local Smart Arabic Respond
   );
 
   assert.equal(busyFallbackReply.source, 'smart_fallback');
-  assert.deepEqual(attemptedModels, ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest']);
+  assert.deepEqual(attemptedModels, ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest']);
   assert.ok(/[\u064B-\u0652]/.test(busyFallbackReply.replyArabic));
+  assert.ok(busyFallbackReply.replyMalayalam.length > 0);
 
   // Case 3: Offline mode immediately replies via Smart Arabic Responder without throwing
   const offlineReply = await requestDynamicVideoCallReply(
@@ -510,4 +562,5 @@ test('requestDynamicVideoCallReply auto-falls back to local Smart Arabic Respond
 
   assert.equal(offlineReply.source, 'smart_fallback');
   assert.ok(/[\u064B-\u0652]/.test(offlineReply.replyArabic));
+  assert.ok(offlineReply.replyMalayalam.length > 0);
 });

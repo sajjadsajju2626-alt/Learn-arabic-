@@ -2038,7 +2038,7 @@ test('Open-topic Video Call direct REST gemini-2.5-flash engine strips quote ech
             content: {
               parts: [
                 {
-                  text: 'يَا سَلَامُ! الْقَهْوَةُ الْعَرَبِيَّةُ «مُمْتَازَةٌ» جِدًّا! هَلْ تُحِبُّهَا مَعَ التَّمْرِ؟',
+                  text: 'AR: يَا سَلَامُ! الْقَهْوَةُ الْعَرَبِيَّةُ «مُمْتَازَةٌ» جِدًّا! هَلْ تُحِبُّهَا مَعَ التَّمْرِ؟\nML: കൊള്ളാം! അറബി കാപ്പി വളരെ മികച്ചതാണ്! ഈന്തപ്പഴത്തോടൊപ്പം ഇഷ്ടമാണോ?',
                 },
               ],
             },
@@ -2065,8 +2065,8 @@ test('Open-topic Video Call direct REST gemini-2.5-flash engine strips quote ech
   );
   assert.ok(capturedBody);
   const genCfg = (capturedBody as { generationConfig?: Record<string, unknown> }).generationConfig;
-  assert.equal(genCfg?.maxOutputTokens, 120);
-  assert.equal(genCfg?.temperature, 0.7);
+  assert.equal(genCfg?.maxOutputTokens, 220);
+  assert.equal(genCfg?.temperature, 0.65);
   assert.equal('responseMimeType' in (genCfg || {}), false, 'Must NOT request heavy JSON output');
   assert.equal('responseSchema' in (genCfg || {}), false, 'Must NOT request heavy JSON schema');
   assert.equal(foodReply.source, 'gemini_direct');
@@ -2075,6 +2075,7 @@ test('Open-topic Video Call direct REST gemini-2.5-flash engine strips quote ech
   assert.equal(foodReply.replyArabic.includes('»'), false, 'Tariq must NEVER parrot/quote user words with «...»');
   assert.ok(/[\u064B-\u0652]/.test(foodReply.replyArabic), 'Tariq reply must contain Harakat diacritics');
   assert.ok(foodReply.replyArabic.includes('؟'), 'Non-final reply must include a directly related follow-up question');
+  assert.ok(foodReply.replyMalayalam.includes('അറബി കാപ്പി'), 'Must parse concise Malayalam translation/help note');
   assert.equal(foodReply.nextHints.length, 3, 'Must supply 3 instant local Arabic follow-up hints');
   assert.equal(foodReply.xpEarned, 10);
 

@@ -127,7 +127,7 @@ export function saveGeminiApiKey(
 
 /**
  * Reads the persisted working Gemini model from localStorage (`gemini_api_model`),
- * defaulting to `gemini-3.8-flash`.
+ * defaulting to `gemini-2.5-flash`.
  */
 export function getSavedGeminiModel(
   storage?: Pick<Storage, 'getItem'> | null
@@ -143,7 +143,7 @@ export function getSavedGeminiModel(
 }
 
 /**
- * Persists the working Gemini model (`gemini-3.8-flash` or `gemini-2.5-flash`) in localStorage.
+ * Persists the working Gemini model (`gemini-2.5-flash`, `gemini-2.5-flash-lite`, or `gemini-flash-latest`) in localStorage.
  */
 export function saveGeminiModel(
   model: string,
@@ -163,7 +163,7 @@ export function saveGeminiModel(
 
 /**
  * Builds an ordered list of candidate models starting with the preferred model,
- * followed by the full fallback chain (`gemini-3.8-flash` -> `gemini-2.5-flash` -> `gemini-2.0-flash` -> `gemini-flash-latest`).
+ * followed by the active fallback chain (`gemini-2.5-flash` -> `gemini-2.5-flash-lite` -> `gemini-flash-latest`).
  */
 export function getOrderedGeminiModels(preferredModel?: string): string[] {
   const cleanPreferred = String(preferredModel || '').trim();
@@ -214,9 +214,9 @@ async function fetchJsonWithTimeout(
 }
 
 /**
- * Sends a 1-word test ping directly to Gemini REST API (`gemini-3.8-flash` first,
- * auto-retrying once after 1s on 503/429 and falling back through `gemini-2.5-flash`,
- * `gemini-2.0-flash`, and `gemini-flash-latest`), persisting the key and working model on success.
+ * Sends a 1-word test ping directly to Gemini REST API (`gemini-2.5-flash` first,
+ * auto-retrying once after 1s on 503/429 and falling back through `gemini-2.5-flash-lite`
+ * and `gemini-flash-latest`), persisting the key and working model on success.
  */
 export async function testAndSaveGeminiApiKey(
   rawKey: string,
@@ -318,14 +318,13 @@ export function canUseServerGeminiEndpoint(
 }
 
 /**
- * Requests an ultra-fast single-sentence vocalized Arabic reply from `gemini-2.5-flash`
- * with a strict 4-second timeout:
+ * Requests a direct, context-aware vocalized Arabic reply (with Harakat) and brief Malayalam note
+ * from `gemini-2.5-flash` with an 8-second timeout:
  * 1. If a trimmed Gemini API key is saved in `localStorage.getItem('gemini_api_key')` (or passed via options),
- *    calls `gemini-2.5-flash` directly via `fetch()` with plain Arabic output (maxOutputTokens: 120, temp: 0.7)
- *    under a strict 4s timeout.
+ *    calls `gemini-2.5-flash` directly via `fetch()` with lightweight 2-line `AR:` / `ML:` output.
  * 2. Otherwise, when hosted with the AI Studio backend, calls `/api/video-call-reply`.
- * 3. If the network is slow (4s timeout), offline, or returns a temporary 503/429 spike,
- *    seamlessly replies via the local Smart Arabic Responder so the UI never freezes.
+ * 3. If the network is slow, offline, or hits a transient 503/429 spike,
+ *    seamlessly replies via the context-aware local Smart Arabic Responder so the UI never freezes.
  */
 export async function requestDynamicVideoCallReply(
   req: DynamicVideoCallRequest,
