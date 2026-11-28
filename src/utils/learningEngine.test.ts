@@ -2021,11 +2021,11 @@ test('Video Call Roleplay (video_call) appears EXCLUSIVELY in Units 15 to 35 as 
   assert.ok(updated.completedLessons.includes('u15_vc'));
 });
 
-test('Open-topic Video Call direct REST gemini-2.5-flash engine strips quote echoing, merges continuous speech across pauses, and routes static/server hosts cleanly', async () => {
+test('Open-topic Video Call direct REST gemini-3.8-flash engine strips quote echoing, merges continuous speech across pauses, and routes static/server hosts cleanly', async () => {
   const tariqScenario = UNIT_VIDEO_CALLS.u15;
   assert.ok(tariqScenario);
 
-  // 1. Direct REST fetch to gemini-2.5-flash returns natural vocalized reply with zero «...» echoing
+  // 1. Direct REST fetch to gemini-3.8-flash returns natural vocalized reply with zero «...» echoing
   let capturedUrl = '';
   const mockFetch = (async (input: RequestInfo | URL) => {
     capturedUrl = String(input);
@@ -2069,7 +2069,7 @@ test('Open-topic Video Call direct REST gemini-2.5-flash engine strips quote ech
 
   assert.equal(
     capturedUrl,
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyTestRestKey'
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=AIzaSyTestRestKey'
   );
   assert.equal(foodReply.source, 'gemini_direct');
   assert.equal(foodReply.isFinalTurn, false);

@@ -198,9 +198,9 @@ export function canUseServerGeminiEndpoint(
 }
 
 /**
- * Requests a natural, real-time vocalized Arabic reply from Gemini 2.5 Flash:
+ * Requests a natural, real-time vocalized Arabic reply from Gemini 3.8 Flash:
  * 1. If a trimmed Gemini API key is saved in `localStorage.getItem('gemini_api_key')` (or passed via options),
- *    calls `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=...`
+ *    calls `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=...`
  *    directly using native `fetch()` (works on GitHub Pages, Android WebView APK, and any browser).
  * 2. Otherwise, when hosted with the AI Studio backend, calls `/api/video-call-reply` (server-side `process.env.GEMINI_API_KEY`).
  * 3. Never uses hardcoded template replies — surfaces the exact API or setup error if unavailable.

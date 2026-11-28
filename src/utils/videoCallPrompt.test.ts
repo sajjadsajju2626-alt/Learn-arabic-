@@ -40,7 +40,7 @@ function createMemoryStorage() {
 }
 
 test('resolveServerGeminiApiKey reads GEMINI_API_KEY automatically and ignores placeholder values', () => {
-  assert.equal(GEMINI_VIDEO_CALL_MODEL, 'gemini-2.5-flash');
+  assert.equal(GEMINI_VIDEO_CALL_MODEL, 'gemini-3.8-flash');
   assert.equal(GEMINI_API_KEY_STORAGE_KEY, 'gemini_api_key');
   assert.equal(resolveServerGeminiApiKey({ GEMINI_API_KEY: 'AIza-live-test-key' }), 'AIza-live-test-key');
   assert.equal(resolveServerGeminiApiKey({ GEMINI_API_KEY: 'MY_GEMINI_API_KEY' }), null);
@@ -141,11 +141,11 @@ test('sanitizeGeminiVideoCallPayload strips guillemets and parses structured JSO
   assert.equal(payload.xpEarned, 6);
 });
 
-test('Direct REST helpers build trimmed gemini-2.5-flash URL, test ping, and extract responses/errors accurately', () => {
+test('Direct REST helpers build trimmed gemini-3.8-flash URL, test ping, and extract responses/errors accurately', () => {
   const endpoint = buildGeminiRestEndpoint('  AIzaSyTestKey123  ');
   assert.equal(
     endpoint,
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyTestKey123'
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=AIzaSyTestKey123'
   );
 
   const ping = buildGeminiTestPingBody();
@@ -163,7 +163,7 @@ test('Direct REST helpers build trimmed gemini-2.5-flash URL, test ping, and ext
   assert.equal(extractGeminiRestError(null, 403), 'Gemini API error (HTTP 403)');
 });
 
-test('testAndSaveGeminiApiKey trims spaces, pings gemini-2.5-flash, saves on success, and surfaces exact API error on failure', async () => {
+test('testAndSaveGeminiApiKey trims spaces, pings gemini-3.8-flash, saves on success, and surfaces exact API error on failure', async () => {
   const storage = createMemoryStorage();
   let capturedUrl = '';
   let capturedBody = '';
@@ -181,7 +181,7 @@ test('testAndSaveGeminiApiKey trims spaces, pings gemini-2.5-flash, saves on suc
   assert.equal(okRes.ok, true);
   assert.equal(
     capturedUrl,
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyValidKey999'
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=AIzaSyValidKey999'
   );
   assert.ok(capturedBody.includes('"Hi"'));
   assert.equal(getSavedGeminiApiKey(storage), 'AIzaSyValidKey999');
@@ -201,7 +201,7 @@ test('testAndSaveGeminiApiKey trims spaces, pings gemini-2.5-flash, saves on suc
   assert.equal(getSavedGeminiApiKey(storage2), '');
 });
 
-test('requestDynamicVideoCallReply calls direct REST gemini-2.5-flash with trimmed key, forwards full history, and surfaces real errors without hardcoded templates', async () => {
+test('requestDynamicVideoCallReply calls direct REST gemini-3.8-flash with trimmed key, forwards full history, and surfaces real errors without hardcoded templates', async () => {
   const scenario = UNIT_VIDEO_CALLS.u15;
   assert.ok(scenario);
 
@@ -255,7 +255,7 @@ test('requestDynamicVideoCallReply calls direct REST gemini-2.5-flash with trimm
 
   assert.equal(
     captured.url,
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyDirectRestKey'
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=AIzaSyDirectRestKey'
   );
   assert.ok(captured.payload);
   assert.ok(Array.isArray(captured.payload.contents));
@@ -266,7 +266,7 @@ test('requestDynamicVideoCallReply calls direct REST gemini-2.5-flash with trimm
   // Verify exact API error is thrown (no hardcoded template reply!)
   const errorFetch = (async () =>
     new Response(
-      JSON.stringify({ error: { message: 'Quota exceeded for gemini-2.5-flash.' } }),
+      JSON.stringify({ error: { message: 'Quota exceeded for gemini-3.8-flash.' } }),
       { status: 429, headers: { 'Content-Type': 'application/json' } }
     )) as typeof fetch;
 
@@ -281,7 +281,7 @@ test('requestDynamicVideoCallReply calls direct REST gemini-2.5-flash with trimm
         },
         { apiKey: 'AIzaSyDirectRestKey', fetchImpl: errorFetch }
       ),
-    /Quota exceeded for gemini-2\.5-flash\./
+    /Quota exceeded for gemini-3\.8-flash\./
   );
 
   // Verify missing key on GitHub Pages throws actionable Profile setup error

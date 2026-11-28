@@ -1,4 +1,4 @@
-export const GEMINI_VIDEO_CALL_MODEL = 'gemini-2.5-flash';
+export const GEMINI_VIDEO_CALL_MODEL = 'gemini-3.8-flash';
 export const GEMINI_API_KEY_STORAGE_KEY = 'gemini_api_key';
 export const GEMINI_REST_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
