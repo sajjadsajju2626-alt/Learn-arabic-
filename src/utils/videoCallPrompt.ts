@@ -9,13 +9,13 @@ export const GEMINI_API_KEY_STORAGE_KEY = 'gemini_api_key';
 export const GEMINI_MODEL_STORAGE_KEY = 'gemini_api_model';
 export const GEMINI_REST_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 export const GEMINI_REQUEST_TIMEOUT_MS = 20000;
-export const GEMINI_VIDEO_CALL_TIMEOUT_MS = 8000;
+export const GEMINI_VIDEO_CALL_TIMEOUT_MS = 15000;
 export const GEMINI_BUSY_RETRY_DELAY_MS = 1000;
-export const GEMINI_MAX_OUTPUT_TOKENS = 220;
+export const GEMINI_MAX_OUTPUT_TOKENS = 512;
 export const GEMINI_TEMPERATURE = 0.65;
 export const VIDEO_CALL_MINIMAL_SYSTEM_PROMPT = [
   'You are Tariq (طَارِق), a warm, friendly Arab conversation tutor on a video call with a Malayalam-speaking Arabic learner.',
-  'Always understand the exact meaning, preferences, and negation in the learner’s latest message and reply DIRECTLY to what they actually said (for example, if they say they do not like traveling, respond naturally about preferring home or local activities—never jump to an unrelated greeting or random topic).',
+  'Always read the learner’s latest Arabic message and recent conversation history carefully, and answer DIRECTLY, accurately, and specifically to what they just said or asked (for example, if they ask "ما اسمك" / what your name is, answer directly that your name is طَارِقٌ and ask a natural follow-up question; if they say they do not like traveling, respond about traveling/preferences—never give a generic canned compliment or jump to an unrelated topic).',
   'Keep your Arabic reply concise (1–2 short, natural, learner-friendly sentences) with clear, complete Harakat (diacritics) on every word, and end with one short follow-up question directly connected to their message.',
   'Never parrot the user’s exact words in quotes («»).',
   'Output EXACTLY two lines in this format:',
@@ -192,7 +192,7 @@ export function buildTariqSystemInstruction(
 
   const lines: string[] = [
     body.characterKey === 'layla'
-      ? VIDEO_CALL_MINIMAL_SYSTEM_PROMPT.replace('Tariq (طَارِق)', 'Layla (لَيْلَى)')
+      ? VIDEO_CALL_MINIMAL_SYSTEM_PROMPT.replace('Tariq (طَارِق)', 'Layla (لَيْلَى)').replace('طَارِقٌ', 'لَيْلَى')
       : VIDEO_CALL_MINIMAL_SYSTEM_PROMPT,
   ];
 
@@ -215,7 +215,7 @@ export function buildGeminiConversationContents(
 ): GeminiContentTurn[] {
   const turns: GeminiContentTurn[] = [];
 
-  for (const entry of body.history.slice(-10)) {
+  for (const entry of body.history.slice(-12)) {
     const role: 'user' | 'model' = entry.speaker === 'user' ? 'user' : 'model';
     const text = entry.text.trim();
     if (!text) continue;
@@ -568,7 +568,8 @@ export function buildGeminiRestRequestBody(
 ) {
   const systemInstruction = buildTariqSystemInstruction(body, expectedTurnXp);
   const contents = buildGeminiConversationContents(body);
-  const disableThinking = model === 'gemini-2.5-flash';
+  const disableThinking =
+    model === 'gemini-2.5-flash' || model === 'gemini-2.5-flash-lite';
   return {
     systemInstruction: {
       parts: [{ text: systemInstruction }],
@@ -587,14 +588,31 @@ export function extractGeminiRestText(json: unknown): string {
   const candidates = (json as { candidates?: unknown }).candidates;
   if (!Array.isArray(candidates) || candidates.length === 0) return '';
   const first = candidates[0] as {
-    content?: { parts?: Array<{ text?: unknown }> };
+    content?: { parts?: Array<{ text?: unknown; thought?: unknown }> };
   };
   const parts = first?.content?.parts;
   if (!Array.isArray(parts)) return '';
-  return parts
+  const nonThoughtParts = parts.filter((part) => part?.thought !== true);
+  const activeParts = nonThoughtParts.length > 0 ? nonThoughtParts : parts;
+  return activeParts
     .map((part) => (typeof part?.text === 'string' ? part.text : ''))
     .join('')
     .trim();
+}
+
+export function describeEmptyGeminiRestResponse(json: unknown): string {
+  if (json && typeof json === 'object') {
+    const promptFeedback = (json as { promptFeedback?: { blockReason?: unknown } }).promptFeedback;
+    if (typeof promptFeedback?.blockReason === 'string' && promptFeedback.blockReason.trim()) {
+      return `Gemini API did not return text (blockReason: ${promptFeedback.blockReason.trim()}). Please rephrase and try again.`;
+    }
+    const candidates = (json as { candidates?: Array<{ finishReason?: unknown }> }).candidates;
+    const finishReason = Array.isArray(candidates) ? candidates[0]?.finishReason : undefined;
+    if (typeof finishReason === 'string' && finishReason.trim() && finishReason !== 'STOP') {
+      return `Gemini API returned an empty reply (finishReason: ${finishReason.trim()}). Please try speaking again.`;
+    }
+  }
+  return 'Gemini API returned an empty or unreadable reply. Please try speaking again.';
 }
 
 export function extractGeminiRestError(

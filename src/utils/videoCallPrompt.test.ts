@@ -17,6 +17,7 @@ import {
   buildGeminiRestRequestBody,
   buildGeminiTestPingBody,
   buildTariqSystemInstruction,
+  describeEmptyGeminiRestResponse,
   extractGeminiRestError,
   extractGeminiRestText,
   extractPreviouslyAskedQuestions,
@@ -30,6 +31,7 @@ import {
 } from './videoCallPrompt';
 import {
   MISSING_API_KEY_ERROR_ML,
+  OFFLINE_ERROR_ML,
   canUseServerGeminiEndpoint,
   getOrderedGeminiModels,
   getSavedGeminiApiKey,
@@ -57,8 +59,8 @@ function createMemoryStorage() {
 test('resolveServerGeminiApiKey reads GEMINI_API_KEY automatically and uses active gemini-2.5-flash defaults without deprecated 2.0 models', () => {
   assert.equal(GEMINI_VIDEO_CALL_MODEL, 'gemini-2.5-flash');
   assert.equal(GEMINI_FALLBACK_MODEL, 'gemini-2.5-flash-lite');
-  assert.equal(GEMINI_VIDEO_CALL_TIMEOUT_MS, 8000);
-  assert.equal(GEMINI_MAX_OUTPUT_TOKENS, 220);
+  assert.equal(GEMINI_VIDEO_CALL_TIMEOUT_MS, 15000);
+  assert.equal(GEMINI_MAX_OUTPUT_TOKENS, 512);
   assert.equal(GEMINI_TEMPERATURE, 0.65);
   assert.equal(GEMINI_API_KEY_STORAGE_KEY, 'gemini_api_key');
   assert.equal(GEMINI_CANDIDATE_MODELS.includes('gemini-2.0-flash' as never), false);
@@ -217,9 +219,9 @@ test('generateSmartArabicFallbackReply directly understands negation/dislikes li
   assert.equal(reply.nextHints.length, 3);
 });
 
-test('Direct REST helpers build trimmed gemini-2.5-flash endpoints, use 8s video-call / 20s test timeout, and format HTTP status + Vertex AQ. key guidance', () => {
+test('Direct REST helpers build trimmed gemini-2.5-flash endpoints, use 15s video-call / 20s test timeout, filter thought parts, and format HTTP status + Vertex AQ. key guidance', () => {
   assert.equal(GEMINI_REQUEST_TIMEOUT_MS, 20000);
-  assert.equal(GEMINI_VIDEO_CALL_TIMEOUT_MS, 8000);
+  assert.equal(GEMINI_VIDEO_CALL_TIMEOUT_MS, 15000);
   assert.equal(GEMINI_MODEL_STORAGE_KEY, 'gemini_api_model');
 
   const endpoint = buildGeminiRestEndpoint('  AIzaSyTestKey123  ');
@@ -237,9 +239,24 @@ test('Direct REST helpers build trimmed gemini-2.5-flash endpoints, use 8s video
   assert.equal(ping.contents[0].parts[0].text, 'Hi');
 
   const extractedText = extractGeminiRestText({
-    candidates: [{ content: { parts: [{ text: 'AR: أَهْلًا بِكَ يَا صَدِيقِي!\nML: സ്വാഗതം സുഹൃത്തേ!' }] } }],
+    candidates: [
+      {
+        content: {
+          parts: [
+            { thought: true, text: 'internal thinking draft' },
+            { text: 'AR: أَهْلًا بِكَ يَا صَدِيقِي!\nML: സ്വാഗതം സുഹൃത്തേ!' },
+          ],
+        },
+      },
+    ],
   });
   assert.equal(extractedText, 'AR: أَهْلًا بِكَ يَا صَدِيقِي!\nML: സ്വാഗതം സുഹൃത്തേ!');
+  assert.ok(
+    describeEmptyGeminiRestResponse({ promptFeedback: { blockReason: 'SAFETY' } }).includes('SAFETY')
+  );
+  assert.ok(
+    describeEmptyGeminiRestResponse({ candidates: [{ finishReason: 'MAX_TOKENS' }] }).includes('MAX_TOKENS')
+  );
 
   assert.equal(
     extractGeminiRestError({ error: { message: 'API key not valid. Please pass a valid API key.' } }, 400),
@@ -339,7 +356,7 @@ test('testAndSaveGeminiApiKey trims spaces, tests gemini-2.5-flash first, falls 
   assert.equal(getSavedGeminiApiKey(storage2), '');
 });
 
-test('requestDynamicVideoCallReply sends context-aware 2-line AR+ML gemini-2.5-flash payload (maxOutputTokens: 220, temp: 0.65, no JSON schema)', async () => {
+test('requestDynamicVideoCallReply sends live user input (e.g. "ما اسمك") and full history to gemini-2.5-flash (maxOutputTokens: 512, temp: 0.65, no JSON schema)', async () => {
   const scenario = UNIT_VIDEO_CALLS.u15;
   assert.ok(scenario);
 
@@ -357,7 +374,7 @@ test('requestDynamicVideoCallReply sends context-aware 2-line AR+ML gemini-2.5-f
             content: {
               parts: [
                 {
-                  text: 'AR: أَفْهَمُكَ تَمَامًا يَا سَجَّادُ، الْبَقَاءُ فِي الْبَيْتِ مُرِيحٌ جِدًّا! مَاذَا تُحِبُّ أَنْ تَفْعَلَ فِي وَقْتِ فَرَاغِكَ؟\nML: എനിക്ക് നന്നായി മനസ്സിലാകുന്നു സജ്ജാദ്, വീട്ടിൽ ഇരിക്കുന്നത് വളരെ സുഖകരമാണ്! ഒഴിവുസമയത്ത് എന്താണ് ചെയ്യാൻ ഇഷ്ടം?',
+                  text: 'AR: اِسْمِي طَارِقٌ يَا سَجَّادُ! وَأَنْتَ، مِنْ أَيْنَ أَنْتَ؟\nML: എന്റെ പേര് താരിഖ് എന്നാണ് സജ്ജാദ്! നിങ്ങൾ എവിടെ നിന്നാണ്?',
                 },
               ],
             },
@@ -370,12 +387,14 @@ test('requestDynamicVideoCallReply sends context-aware 2-line AR+ML gemini-2.5-f
 
   const reply = await requestDynamicVideoCallReply(
     {
-      userSpokenText: 'أنا لا أحب السفر',
+      userSpokenText: 'ما اسمك',
       scenario,
-      turnIndex: 0,
+      turnIndex: 1,
       history: [
         { speaker: 'character', text: scenario.turns[0].characterAr },
-        { speaker: 'user', text: 'أنا لا أحب السفر' },
+        { speaker: 'user', text: 'السلام عليكم' },
+        { speaker: 'character', text: 'وَعَلَيْكُمُ السَّلَامُ! كَيْفَ حَالُكَ؟' },
+        { speaker: 'user', text: 'ما اسمك' },
       ],
       learnerName: 'Sajjad',
     },
@@ -387,9 +406,16 @@ test('requestDynamicVideoCallReply sends context-aware 2-line AR+ML gemini-2.5-f
     'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyDirectRestKey'
   );
   assert.ok(captured.payload);
-  assert.ok(Array.isArray(captured.payload.contents));
+  const contents = captured.payload.contents as Array<{ role: string; parts: Array<{ text: string }> }>;
+  assert.ok(Array.isArray(contents));
+  assert.equal(contents[contents.length - 1].role, 'user');
+  assert.equal(contents[contents.length - 1].parts[0].text, 'ما اسمك');
+  assert.ok(
+    contents.some((c) => c.parts.some((p) => p.text.includes('السلام عليكم'))),
+    'Must preserve prior conversation history in contents'
+  );
   const genCfg = captured.payload.generationConfig as Record<string, unknown>;
-  assert.equal(genCfg.maxOutputTokens, 220);
+  assert.equal(genCfg.maxOutputTokens, 512);
   assert.equal(genCfg.temperature, 0.65);
   assert.deepEqual(genCfg.thinkingConfig, { thinkingBudget: 0 });
   assert.equal('responseMimeType' in genCfg, false);
@@ -397,8 +423,8 @@ test('requestDynamicVideoCallReply sends context-aware 2-line AR+ML gemini-2.5-f
 
   assert.equal(reply.source, 'gemini_direct');
   assert.equal(reply.model, 'gemini-2.5-flash');
-  assert.ok(reply.replyArabic.includes('الْبَيْتِ'));
-  assert.ok(reply.replyMalayalam.includes('വീട്ടിൽ ഇരിക്കുന്നത്'));
+  assert.ok(reply.replyArabic.includes('طَارِقٌ'));
+  assert.ok(reply.replyMalayalam.includes('താരിഖ്'));
   assert.equal(reply.nextHints.length, 3);
 
   // Non-retryable auth error (HTTP 403) is still surfaced clearly
@@ -469,16 +495,16 @@ test('requestDynamicVideoCallReply sends context-aware 2-line AR+ML gemini-2.5-f
   });
   assert.ok(parsedForBody);
   const restBody25 = buildGeminiRestRequestBody(parsedForBody, 4, 'gemini-2.5-flash');
-  assert.equal(restBody25.generationConfig.maxOutputTokens, 220);
+  assert.equal(restBody25.generationConfig.maxOutputTokens, 512);
   assert.equal(restBody25.generationConfig.temperature, 0.65);
   assert.deepEqual(restBody25.generationConfig.thinkingConfig, { thinkingBudget: 0 });
   assert.equal('responseMimeType' in restBody25.generationConfig, false);
   assert.equal('responseSchema' in restBody25.generationConfig, false);
   const restBodyLite = buildGeminiRestRequestBody(parsedForBody, 4, 'gemini-2.5-flash-lite');
-  assert.equal('thinkingConfig' in restBodyLite.generationConfig, false);
+  assert.deepEqual(restBodyLite.generationConfig.thinkingConfig, { thinkingBudget: 0 });
 });
 
-test('requestDynamicVideoCallReply auto-falls back to context-aware local Smart Arabic Responder on timeout, offline, or 503 spikes', async () => {
+test('requestDynamicVideoCallReply surfaces clear errors on timeout, 503/429 spikes, empty replies, or offline (zero silent canned fallbacks)', async () => {
   assert.equal(GEMINI_BUSY_RETRY_DELAY_MS, 1000);
   assert.deepEqual([...GEMINI_CANDIDATE_MODELS], [
     'gemini-2.5-flash',
@@ -492,7 +518,7 @@ test('requestDynamicVideoCallReply auto-falls back to context-aware local Smart 
   const scenario = UNIT_VIDEO_CALLS.u15;
   assert.ok(scenario);
 
-  // Case 1: Slow network exceeding timeout aborts cleanly and replies via context-aware Smart Arabic Responder
+  // Case 1: Timeout throws a clear timeout error instead of returning a canned fallback
   let slowFetchInvoked = false;
   const hangingFetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
     slowFetchInvoked = true;
@@ -505,25 +531,23 @@ test('requestDynamicVideoCallReply auto-falls back to context-aware local Smart 
     });
   }) as typeof fetch;
 
-  const timeoutReply = await requestDynamicVideoCallReply(
-    {
-      userSpokenText: 'أَنَا لَا أُحِبُّ السَّفَرَ',
-      scenario,
-      turnIndex: 0,
-      history: [{ speaker: 'character', text: scenario.turns[0].characterAr }],
-      learnerName: 'Sajjad',
-    },
-    { apiKey: 'AIzaSySlowNetKey', fetchImpl: hangingFetch, timeoutMs: 250 }
+  await assert.rejects(
+    () =>
+      requestDynamicVideoCallReply(
+        {
+          userSpokenText: 'ما اسمك',
+          scenario,
+          turnIndex: 0,
+          history: [{ speaker: 'character', text: scenario.turns[0].characterAr }],
+          learnerName: 'Sajjad',
+        },
+        { apiKey: 'AIzaSySlowNetKey', fetchImpl: hangingFetch, timeoutMs: 250 }
+      ),
+    /timed out/i
   );
-
   assert.equal(slowFetchInvoked, true);
-  assert.equal(timeoutReply.source, 'smart_fallback');
-  assert.ok(/[\u064B-\u0652]/.test(timeoutReply.replyArabic), 'Fallback reply must have vocalized Arabic with Harakat');
-  assert.ok(timeoutReply.replyArabic.includes('الْبَيْتِ'), 'Fallback must directly address not liking traveling');
-  assert.ok(timeoutReply.replyMalayalam.includes('വീട്ടിൽ'), 'Fallback must include Malayalam translation');
-  assert.equal(timeoutReply.nextHints.length, 3);
 
-  // Case 2: All models return HTTP 503 -> seamlessly falls back to Smart Arabic Responder instead of exposing raw 503
+  // Case 2: All models return HTTP 503 -> tries full active model chain, then throws real HTTP 503 error (no fake greeting)
   const attemptedModels: string[] = [];
   const all503Fetch = (async (input: RequestInfo | URL) => {
     const match = String(input).match(/models\/([^:]+):generateContent/);
@@ -534,33 +558,59 @@ test('requestDynamicVideoCallReply auto-falls back to context-aware local Smart 
     );
   }) as typeof fetch;
 
-  const busyFallbackReply = await requestDynamicVideoCallReply(
-    {
-      userSpokenText: 'أحب القهوة العربية',
-      scenario,
-      turnIndex: 1,
-      history: [{ speaker: 'character', text: 'كَيْفَ حَالُكَ الْيَوْمَ؟' }],
-    },
-    { apiKey: 'AIzaSyBusy503Key', fetchImpl: all503Fetch, timeoutMs: 3000 }
+  await assert.rejects(
+    () =>
+      requestDynamicVideoCallReply(
+        {
+          userSpokenText: 'ما اسمك',
+          scenario,
+          turnIndex: 1,
+          history: [{ speaker: 'character', text: 'كَيْفَ حَالُكَ الْيَوْمَ؟' }],
+        },
+        { apiKey: 'AIzaSyBusy503Key', fetchImpl: all503Fetch, timeoutMs: 3000, retryDelayMs: 10 }
+      ),
+    /HTTP 503: Service unavailable/
+  );
+  assert.deepEqual(attemptedModels, [
+    'gemini-2.5-flash',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-flash-latest',
+  ]);
+
+  // Case 3: Empty / blocked Gemini response throws clear diagnostic error (never returns canned text)
+  const emptyFetch = (async () =>
+    new Response(
+      JSON.stringify({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [] } }] }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    )) as typeof fetch;
+
+  await assert.rejects(
+    () =>
+      requestDynamicVideoCallReply(
+        {
+          userSpokenText: 'ما اسمك',
+          scenario,
+          turnIndex: 0,
+          history: [],
+        },
+        { apiKey: 'AIzaSyEmptyKey', fetchImpl: emptyFetch, timeoutMs: 3000 }
+      ),
+    /MAX_TOKENS/
   );
 
-  assert.equal(busyFallbackReply.source, 'smart_fallback');
-  assert.deepEqual(attemptedModels, ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest']);
-  assert.ok(/[\u064B-\u0652]/.test(busyFallbackReply.replyArabic));
-  assert.ok(busyFallbackReply.replyMalayalam.length > 0);
-
-  // Case 3: Offline mode immediately replies via Smart Arabic Responder without throwing
-  const offlineReply = await requestDynamicVideoCallReply(
-    {
-      userSpokenText: 'مَرْحَبًا يَا طَارِقُ',
-      scenario,
-      turnIndex: 0,
-      history: [],
-    },
-    { apiKey: 'AIzaSyOfflineKey', online: false, fetchImpl: all503Fetch }
+  // Case 4: Offline mode immediately throws clear Malayalam/English offline error
+  await assert.rejects(
+    () =>
+      requestDynamicVideoCallReply(
+        {
+          userSpokenText: 'مَرْحَبًا يَا طَارِقُ',
+          scenario,
+          turnIndex: 0,
+          history: [],
+        },
+        { apiKey: 'AIzaSyOfflineKey', online: false, fetchImpl: all503Fetch }
+      ),
+    (err: unknown) => err instanceof Error && err.message === OFFLINE_ERROR_ML
   );
-
-  assert.equal(offlineReply.source, 'smart_fallback');
-  assert.ok(/[\u064B-\u0652]/.test(offlineReply.replyArabic));
-  assert.ok(offlineReply.replyMalayalam.length > 0);
 });

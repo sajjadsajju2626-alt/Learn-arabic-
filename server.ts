@@ -11,7 +11,6 @@ import {
   buildGeminiConversationContents,
   buildTariqSystemInstruction,
   countArabicWordsServer,
-  generateSmartArabicFallbackReply,
   isGeminiModelNotFoundError,
   isGeminiRetryableOrBusyError,
   parseValidatedVideoCallBody,
@@ -105,13 +104,15 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
         systemInstruction,
         maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
         temperature: GEMINI_TEMPERATURE,
-        ...(model === 'gemini-2.5-flash' ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+        ...(model === 'gemini-2.5-flash' || model === 'gemini-2.5-flash-lite'
+          ? { thinkingConfig: { thinkingBudget: 0 } }
+          : {}),
       },
     });
 
   const modelsToTry = GEMINI_CANDIDATE_MODELS;
   let lastError: unknown = null;
-  let sawOnlyTransientBusy = false;
+  let emptyReplyError = '';
 
   for (let mIdx = 0; mIdx < modelsToTry.length; mIdx += 1) {
     const activeModel = modelsToTry[mIdx];
@@ -127,38 +128,28 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
         });
         return;
       }
+      emptyReplyError = `Gemini API (${activeModel}) returned an empty or unreadable reply. Please try speaking again.`;
     } catch (err) {
       lastError = err;
       const status = (err as { status?: number })?.status;
       const msg = err instanceof Error ? err.message : '';
-      if (isGeminiModelNotFoundError(status, msg)) {
-        continue;
-      }
-      if (status === undefined || isGeminiRetryableOrBusyError(status, msg)) {
-        sawOnlyTransientBusy = true;
+      if (isGeminiModelNotFoundError(status, msg) || isGeminiRetryableOrBusyError(status, msg)) {
         continue;
       }
       break;
     }
   }
 
-  if (sawOnlyTransientBusy) {
-    const fallback = generateSmartArabicFallbackReply(body, expectedTurnXp);
-    res.json({
-      available: true,
-      model: 'smart-arabic-responder',
-      ...fallback,
-    });
-    return;
-  }
-
   const status = (lastError as { status?: number })?.status;
-  const rawMessage = lastError instanceof Error ? lastError.message : 'Gemini request failed';
+  const rawMessage =
+    lastError instanceof Error
+      ? lastError.message
+      : emptyReplyError || 'Gemini API request failed. Please try again.';
   const message =
     typeof status === 'number' && status > 0 && !rawMessage.includes(`HTTP ${status}`)
       ? `HTTP ${status}: ${rawMessage}`
       : rawMessage;
-  console.warn('[video-call-reply] Gemini API error:', rawMessage);
+  console.warn('[video-call-reply] Gemini API error:', message);
   res.status(200).json({ available: false, error: message });
 }
 

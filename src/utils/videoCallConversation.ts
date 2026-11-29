@@ -11,9 +11,9 @@ import {
   buildGeminiRestEndpoint,
   buildGeminiRestRequestBody,
   buildGeminiTestPingBody,
+  describeEmptyGeminiRestResponse,
   extractGeminiRestError,
   extractGeminiRestText,
-  generateSmartArabicFallbackReply,
   getQuickLocalArabicHints,
   isGeminiModelNotFoundError,
   isGeminiRetryableOrBusyError,
@@ -34,7 +34,7 @@ export interface DynamicVideoCallResponse {
   nextHints: VideoCallReplySuggestion[];
   xpEarned: number;
   isFinalTurn: boolean;
-  source: 'gemini_direct' | 'gemini_server' | 'smart_fallback';
+  source: 'gemini_direct' | 'gemini_server';
   model?: string;
 }
 
@@ -63,6 +63,9 @@ export type GeminiKeyTestResult =
 
 export const MISSING_API_KEY_ERROR_ML =
   'AI സംഭാഷണം തുടങ്ങാൻ പ്രൊഫൈൽ ടാബിൽ (Profile) നിങ്ങളുടെ Gemini API Key നൽകി "പരിശോധിച്ച് സേവ് ചെയ്യുക" അമർത്തുക.';
+
+export const OFFLINE_ERROR_ML =
+  'ഇന്റർനെറ്റ് കണക്ഷൻ ലഭ്യമല്ല (You appear to be offline). ദയവായി ഇന്റർനെറ്റ് പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.';
 
 const ALLOWED_MODELS = new Set<string>(GEMINI_CANDIDATE_MODELS);
 
@@ -318,19 +321,17 @@ export function canUseServerGeminiEndpoint(
 }
 
 /**
- * Requests a direct, context-aware vocalized Arabic reply (with Harakat) and brief Malayalam note
- * from `gemini-2.5-flash` with an 8-second timeout:
- * 1. If a trimmed Gemini API key is saved in `localStorage.getItem('gemini_api_key')` (or passed via options),
- *    calls `gemini-2.5-flash` directly via `fetch()` with lightweight 2-line `AR:` / `ML:` output.
- * 2. Otherwise, when hosted with the AI Studio backend, calls `/api/video-call-reply`.
- * 3. If the network is slow, offline, or hits a transient 503/429 spike,
- *    seamlessly replies via the context-aware local Smart Arabic Responder so the UI never freezes.
+ * Sends the user's live spoken/typed Arabic text and full recent conversation history
+ * directly to `gemini-2.5-flash` (or the AI Studio server route `/api/video-call-reply`).
+ * Never masks failures with canned/hardcoded fallback text — surfaces clear errors for
+ * offline, timeout, network, quota (429), server busy (503), invalid key, or empty replies.
  */
 export async function requestDynamicVideoCallReply(
   req: DynamicVideoCallRequest,
   options: DynamicVideoCallOptions = {}
 ): Promise<DynamicVideoCallResponse> {
   const timeoutMs = options.timeoutMs ?? GEMINI_VIDEO_CALL_TIMEOUT_MS;
+  const retryDelayMs = options.retryDelayMs ?? GEMINI_BUSY_RETRY_DELAY_MS;
   const doFetch = options.fetchImpl ?? (typeof fetch === 'function' ? fetch : null);
 
   const fullHistory = (req.history || []).slice(-12);
@@ -358,14 +359,8 @@ export async function requestDynamicVideoCallReply(
   const spokenWords = Math.max(1, countSpokenArabicWords(validated.userSpokenText));
   const expectedTurnXp = Math.min(16, Math.max(2, spokenWords * 2));
 
-  const buildSmartFallback = (): DynamicVideoCallResponse => ({
-    ...generateSmartArabicFallbackReply(validated, expectedTurnXp),
-    source: 'smart_fallback',
-    model: 'smart-arabic-responder',
-  });
-
   if (!doFetch) {
-    return buildSmartFallback();
+    throw new Error('Network fetch API is unavailable in this environment.');
   }
 
   const isOffline =
@@ -373,7 +368,7 @@ export async function requestDynamicVideoCallReply(
       ? !options.online
       : typeof navigator !== 'undefined' && navigator.onLine === false;
   if (isOffline) {
-    return buildSmartFallback();
+    throw new Error(OFFLINE_ERROR_ML);
   }
 
   const cleanApiKey =
@@ -381,7 +376,7 @@ export async function requestDynamicVideoCallReply(
       ? options.apiKey.trim()
       : getSavedGeminiApiKey(options.storage);
 
-  // 1. Direct ultra-fast REST fetch() to gemini-2.5-flash with strict 4-second timeout
+  // 1. Direct REST fetch() to gemini-2.5-flash with full live user input & conversation history
   if (cleanApiKey) {
     const primaryModel =
       options.model && ALLOWED_MODELS.has(options.model.trim())
@@ -389,60 +384,89 @@ export async function requestDynamicVideoCallReply(
         : GEMINI_VIDEO_CALL_MODEL;
     const modelsToTry = getOrderedGeminiModels(primaryModel);
     const deadlineMs = Date.now() + timeoutMs;
+    let lastError = 'Gemini API request failed. Please try speaking again.';
 
     for (let idx = 0; idx < modelsToTry.length; idx += 1) {
-      const remainingMs = deadlineMs - Date.now();
-      if (remainingMs <= 150) {
-        return buildSmartFallback();
-      }
       const model = modelsToTry[idx];
-      const restEndpoint = buildGeminiRestEndpoint(cleanApiKey, model);
-      const restBody = buildGeminiRestRequestBody(validated, expectedTurnXp, model);
+      const maxAttempts = idx === 0 ? 2 : 1;
 
-      let res: { ok: boolean; status: number; data: unknown };
-      try {
-        res = await fetchJsonWithTimeout(doFetch, restEndpoint, restBody, remainingMs);
-      } catch {
-        // 4s timeout / AbortError / transient network glitch -> seamless Smart Arabic Responder
-        return buildSmartFallback();
-      }
-
-      if (!res.ok) {
-        const formattedError = extractGeminiRestError(res.data, res.status, cleanApiKey);
-        if (
-          isGeminiModelNotFoundError(res.status, formattedError) ||
-          isGeminiRetryableOrBusyError(res.status, formattedError)
-        ) {
-          if (idx + 1 < modelsToTry.length && deadlineMs - Date.now() > 300) {
-            continue;
-          }
-          return buildSmartFallback();
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        const remainingMs = deadlineMs - Date.now();
+        if (remainingMs <= 150) {
+          throw new Error(
+            'Request timed out while contacting Gemini API. Please check your internet connection and try again.'
+          );
         }
-        // Non-retryable key/auth rejection (400 invalid key, 401, 403) -> surface exact message
-        throw new Error(formattedError);
-      }
 
-      const rawText = extractGeminiRestText(res.data);
-      const payload = sanitizeGeminiVideoCallPayload(rawText, expectedTurnXp, isFinalTurn);
-      if (!payload) {
-        return buildSmartFallback();
-      }
+        const restEndpoint = buildGeminiRestEndpoint(cleanApiKey, model);
+        const restBody = buildGeminiRestRequestBody(validated, expectedTurnXp, model);
 
-      saveGeminiModel(model, options.storage);
-      return {
-        ...payload,
-        source: 'gemini_direct',
-        model,
-      };
+        let res: { ok: boolean; status: number; data: unknown };
+        try {
+          res = await fetchJsonWithTimeout(doFetch, restEndpoint, restBody, remainingMs);
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') {
+            throw new Error(
+              'Request timed out while contacting Gemini API. Please check your internet connection and try again.'
+            );
+          }
+          const netMsg = err instanceof Error ? err.message : 'Network error';
+          throw new Error(`Network error contacting Gemini API: ${netMsg}`);
+        }
+
+        if (!res.ok) {
+          const formattedError = extractGeminiRestError(res.data, res.status, cleanApiKey);
+          lastError = formattedError;
+
+          if (isGeminiModelNotFoundError(res.status, formattedError)) {
+            if (idx + 1 < modelsToTry.length && deadlineMs - Date.now() > 300) {
+              break;
+            }
+            throw new Error(formattedError);
+          }
+
+          if (isGeminiRetryableOrBusyError(res.status, formattedError)) {
+            if (attempt + 1 < maxAttempts && deadlineMs - Date.now() > retryDelayMs + 500) {
+              await sleepMs(retryDelayMs);
+              continue;
+            }
+            if (idx + 1 < modelsToTry.length && deadlineMs - Date.now() > 300) {
+              break;
+            }
+            throw new Error(formattedError);
+          }
+
+          // Non-retryable key/auth/request rejection (400, 401, 403, etc.)
+          throw new Error(formattedError);
+        }
+
+        const rawText = extractGeminiRestText(res.data);
+        const payload = sanitizeGeminiVideoCallPayload(rawText, expectedTurnXp, isFinalTurn);
+        if (!payload) {
+          lastError = describeEmptyGeminiRestResponse(res.data);
+          if (idx + 1 < modelsToTry.length && deadlineMs - Date.now() > 300) {
+            break;
+          }
+          throw new Error(lastError);
+        }
+
+        saveGeminiModel(model, options.storage);
+        return {
+          ...payload,
+          source: 'gemini_direct',
+          model,
+        };
+      }
     }
 
-    return buildSmartFallback();
+    throw new Error(lastError);
   }
 
   // 2. Server-side Gemini endpoint in AI Studio (uses process.env.GEMINI_API_KEY securely on server)
   if (canUseServerGeminiEndpoint(options.location, options.online)) {
+    let res: { ok: boolean; status: number; data: unknown };
     try {
-      const res = await fetchJsonWithTimeout(
+      res = await fetchJsonWithTimeout(
         doFetch,
         '/api/video-call-reply',
         {
@@ -462,65 +486,69 @@ export async function requestDynamicVideoCallReply(
         },
         timeoutMs
       );
-
-      const data =
-        res.data && typeof res.data === 'object' ? (res.data as Record<string, unknown>) : null;
-
-      if (res.ok && data && data.available === true) {
-        const cleanArabic = stripQuotedEcho(
-          typeof data.replyArabic === 'string' ? data.replyArabic : ''
-        );
-        if (cleanArabic && /[\u0621-\u064A]/.test(cleanArabic)) {
-          const rawHints = Array.isArray(data.nextHints) ? data.nextHints : [];
-          const validHints: VideoCallReplySuggestion[] = rawHints
-            .filter(
-              (h): h is VideoCallReplySuggestion =>
-                Boolean(h && typeof h.ar === 'string' && h.ar.trim() && typeof h.ml === 'string')
-            )
-            .map((h) => ({
-              ar: stripQuotedEcho(h.ar),
-              tr: typeof h.tr === 'string' ? h.tr.trim() : '',
-              ml: h.ml.trim(),
-            }))
-            .slice(0, 3);
-
-          return {
-            replyArabic: cleanArabic,
-            replyTransliteration:
-              typeof data.replyTransliteration === 'string' ? data.replyTransliteration.trim() : '',
-            replyMalayalam:
-              typeof data.replyMalayalam === 'string' ? data.replyMalayalam.trim() : '',
-            nextHints: isFinalTurn
-              ? []
-              : validHints.length > 0
-                ? validHints
-                : getQuickLocalArabicHints(cleanArabic, isFinalTurn),
-            xpEarned:
-              typeof data.xpEarned === 'number' && data.xpEarned > 0
-                ? Math.round(data.xpEarned)
-                : expectedTurnXp,
-            isFinalTurn,
-            source: 'gemini_server',
-            model: typeof data.model === 'string' ? data.model : undefined,
-          };
-        }
-      }
-
-      const serverError =
-        data && typeof data.error === 'string' && data.error.trim() && data.error !== 'NO_SERVER_KEY'
-          ? data.error.trim()
-          : '';
-      if (serverError) {
-        if (isGeminiRetryableOrBusyError(res.status, serverError)) {
-          return buildSmartFallback();
-        }
-        throw new Error(serverError);
-      }
     } catch (err) {
-      if (err instanceof Error && (err.name === 'AbortError' || /failed to fetch|network/i.test(err.message))) {
-        return buildSmartFallback();
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new Error(
+          'Request timed out while contacting Gemini API. Please check your internet connection and try again.'
+        );
       }
-      throw err;
+      const netMsg = err instanceof Error ? err.message : 'Network error';
+      throw new Error(`Network error contacting AI server: ${netMsg}`);
+    }
+
+    const data =
+      res.data && typeof res.data === 'object' ? (res.data as Record<string, unknown>) : null;
+
+    if (res.ok && data && data.available === true) {
+      const cleanArabic = stripQuotedEcho(
+        typeof data.replyArabic === 'string' ? data.replyArabic : ''
+      );
+      if (cleanArabic && /[\u0621-\u064A]/.test(cleanArabic)) {
+        const rawHints = Array.isArray(data.nextHints) ? data.nextHints : [];
+        const validHints: VideoCallReplySuggestion[] = rawHints
+          .filter(
+            (h): h is VideoCallReplySuggestion =>
+              Boolean(h && typeof h.ar === 'string' && h.ar.trim() && typeof h.ml === 'string')
+          )
+          .map((h) => ({
+            ar: stripQuotedEcho(h.ar),
+            tr: typeof h.tr === 'string' ? h.tr.trim() : '',
+            ml: h.ml.trim(),
+          }))
+          .slice(0, 3);
+
+        return {
+          replyArabic: cleanArabic,
+          replyTransliteration:
+            typeof data.replyTransliteration === 'string' ? data.replyTransliteration.trim() : '',
+          replyMalayalam:
+            typeof data.replyMalayalam === 'string' ? data.replyMalayalam.trim() : '',
+          nextHints: isFinalTurn
+            ? []
+            : validHints.length > 0
+              ? validHints
+              : getQuickLocalArabicHints(cleanArabic, isFinalTurn),
+          xpEarned:
+            typeof data.xpEarned === 'number' && data.xpEarned > 0
+              ? Math.round(data.xpEarned)
+              : expectedTurnXp,
+          isFinalTurn,
+          source: 'gemini_server',
+          model: typeof data.model === 'string' ? data.model : undefined,
+        };
+      }
+      throw new Error('Gemini API returned an empty Arabic reply. Please try speaking again.');
+    }
+
+    const serverError =
+      data && typeof data.error === 'string' && data.error.trim() && data.error !== 'NO_SERVER_KEY'
+        ? data.error.trim()
+        : '';
+    if (serverError) {
+      throw new Error(serverError);
+    }
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}: Failed to get reply from AI server.`);
     }
   }
 

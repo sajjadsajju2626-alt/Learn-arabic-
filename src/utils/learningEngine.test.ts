@@ -2065,7 +2065,7 @@ test('Open-topic Video Call direct REST gemini-2.5-flash engine strips quote ech
   );
   assert.ok(capturedBody);
   const genCfg = (capturedBody as { generationConfig?: Record<string, unknown> }).generationConfig;
-  assert.equal(genCfg?.maxOutputTokens, 220);
+  assert.equal(genCfg?.maxOutputTokens, 512);
   assert.equal(genCfg?.temperature, 0.65);
   assert.equal('responseMimeType' in (genCfg || {}), false, 'Must NOT request heavy JSON output');
   assert.equal('responseSchema' in (genCfg || {}), false, 'Must NOT request heavy JSON schema');

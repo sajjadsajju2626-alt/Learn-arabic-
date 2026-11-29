@@ -8370,7 +8370,7 @@
       } catch (e) {}
     }
 
-    // ================= ULTRA-FAST DIRECT GEMINI REST ENGINE (gemini-2.5-flash, 4s TIMEOUT + SMART ARABIC RESPONDER) =================
+    // ================= DIRECT GEMINI REST ENGINE (gemini-2.5-flash, FULL HISTORY + CLEAR ERRORS) =================
     const GEMINI_VIDEO_CALL_MODEL = "gemini-2.5-flash";
     const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash-lite";
     const GEMINI_CANDIDATE_MODELS = [
@@ -8382,13 +8382,13 @@
     const GEMINI_MODEL_STORAGE_KEY = "gemini_api_model";
     const GEMINI_REST_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
     const GEMINI_REQUEST_TIMEOUT_MS = 20000;
-    const GEMINI_VIDEO_CALL_TIMEOUT_MS = 8000;
+    const GEMINI_VIDEO_CALL_TIMEOUT_MS = 15000;
     const GEMINI_BUSY_RETRY_DELAY_MS = 1000;
-    const GEMINI_MAX_OUTPUT_TOKENS = 220;
+    const GEMINI_MAX_OUTPUT_TOKENS = 512;
     const GEMINI_TEMPERATURE = 0.65;
     const VC_MINIMAL_SYSTEM_PROMPT = [
       "You are Tariq (طَارِق), a warm, friendly Arab conversation tutor on a video call with a Malayalam-speaking Arabic learner.",
-      "Always understand the exact meaning, preferences, and negation in the learner’s latest message and reply DIRECTLY to what they actually said (for example, if they say they do not like traveling, respond naturally about preferring home or local activities—never jump to an unrelated greeting or random topic).",
+      "Always read the learner’s latest Arabic message and recent conversation history carefully, and answer DIRECTLY, accurately, and specifically to what they just said or asked (for example, if they ask \"ما اسمك\" / what your name is, answer directly that your name is طَارِقٌ and ask a natural follow-up question; if they say they do not like traveling, respond about traveling/preferences—never give a generic canned compliment or jump to an unrelated topic).",
       "Keep your Arabic reply concise (1–2 short, natural, learner-friendly sentences) with clear, complete Harakat (diacritics) on every word, and end with one short follow-up question directly connected to their message.",
       "Never parrot the user’s exact words in quotes («»).",
       "Output EXACTLY two lines in this format:",
@@ -8399,6 +8399,8 @@
       "താരിഖ് ഇപ്പോൾ അല്പം തിരക്കിലാണ് — ഒരു നിമിഷം കഴിഞ്ഞ് വീണ്ടും സംസാരിക്കൂ (Server busy right now, please try speaking again).";
     const VC_MISSING_API_KEY_ERROR_ML =
       "AI സംഭാഷണം തുടങ്ങാൻ പ്രൊഫൈൽ ടാബിൽ (Profile) നിങ്ങളുടെ Gemini API Key നൽകി \"പരിശോധിച്ച് സേവ് ചെയ്യുക\" അമർത്തുക.";
+    const VC_OFFLINE_ERROR_ML =
+      "ഇന്റർനെറ്റ് കണക്ഷൻ ലഭ്യമല്ല. ദയവായി ഓൺലൈനിൽ വന്ന ശേഷം വീണ്ടും ശ്രമിക്കുക (No internet connection).";
     const VC_GENERIC_LEARNER_NAMES = new Set([
       "പഠിതാവ്", "learner", "student", "user", "guest", "friend", "arabic learner"
     ]);
@@ -8467,7 +8469,28 @@
       if (!Array.isArray(candidates) || !candidates.length) return "";
       const parts = candidates[0] && candidates[0].content && candidates[0].content.parts;
       if (!Array.isArray(parts)) return "";
-      return parts.map(p => (p && typeof p.text === "string" ? p.text : "")).join("").trim();
+      const nonThoughtParts = parts.filter(p => !p || p.thought !== true);
+      const activeParts = nonThoughtParts.length > 0 ? nonThoughtParts : parts;
+      return activeParts.map(p => (p && typeof p.text === "string" ? p.text : "")).join("").trim();
+    }
+
+    function describeEmptyGeminiRestResponse(json) {
+      if (json && typeof json === "object") {
+        const blockReason = json.promptFeedback && typeof json.promptFeedback.blockReason === "string"
+          ? json.promptFeedback.blockReason.trim()
+          : "";
+        if (blockReason) {
+          return `Gemini API did not return text (blockReason: ${blockReason}). Please rephrase and try again.`;
+        }
+        const candidates = json.candidates;
+        const finishReason = Array.isArray(candidates) && candidates[0] && typeof candidates[0].finishReason === "string"
+          ? candidates[0].finishReason.trim()
+          : "";
+        if (finishReason && finishReason !== "STOP") {
+          return `Gemini API returned an empty reply (finishReason: ${finishReason}). Please try speaking again.`;
+        }
+      }
+      return "Gemini API returned an empty or unreadable reply. Please try speaking again.";
     }
 
     function isGeminiModelNotFoundError(status, message) {
@@ -8607,7 +8630,7 @@
       const hasRealLearnerName = Boolean(cleanName && !VC_GENERIC_LEARNER_NAMES.has(cleanName.toLowerCase()));
       const lines = [
         params.characterKey === "layla"
-          ? VC_MINIMAL_SYSTEM_PROMPT.replace("Tariq (طَارِق)", "Layla (لَيْلَى)")
+          ? VC_MINIMAL_SYSTEM_PROMPT.replace("Tariq (طَارِق)", "Layla (لَيْلَى)").replace("طَارِقٌ", "لَيْلَى")
           : VC_MINIMAL_SYSTEM_PROMPT
       ];
       if (hasRealLearnerName) {
@@ -8623,7 +8646,7 @@
 
     function buildVcGeminiContents(history, userSpokenText) {
       const turns = [];
-      (history || []).slice(-10).forEach(entry => {
+      (history || []).slice(-12).forEach(entry => {
         if (!entry || typeof entry.text !== "string") return;
         const text = entry.text.trim();
         if (!text) return;
@@ -8893,20 +8916,14 @@
       const fullHistory = (history || []).slice(-12);
       const cleanApiKey = getSavedGeminiApiKey();
 
-      const buildSmartFallback = () => generateSmartArabicFallbackReply({
-        userSpokenText: cleanedText,
-        history: fullHistory,
-        learnerName,
-        turnIndex,
-        totalTurns,
-        expectedTurnXp
-      });
-
-      if ((typeof navigator !== "undefined" && navigator.onLine === false) || typeof fetch !== "function") {
-        return buildSmartFallback();
+      if (typeof fetch !== "function") {
+        throw new Error("Network fetch API is unavailable in this environment.");
+      }
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        throw new Error(VC_OFFLINE_ERROR_ML);
       }
 
-      // 1. Ultra-fast direct REST fetch() to gemini-2.5-flash (plain Arabic, maxOutputTokens: 120, temp: 0.7, strict 4s timeout)
+      // 1. Direct REST fetch() to gemini-2.5-flash with full live user input & conversation history (zero silent fake fallbacks)
       if (cleanApiKey) {
         const systemInstruction = buildVcTariqSystemInstruction({
           characterKey: scenario.characterKey || "tariq",
@@ -8920,66 +8937,96 @@
         const contents = buildVcGeminiContents(fullHistory, cleanedText);
         const modelsToTry = getOrderedGeminiModels(GEMINI_VIDEO_CALL_MODEL);
         const deadlineMs = Date.now() + GEMINI_VIDEO_CALL_TIMEOUT_MS;
+        let lastError = "Gemini API request failed. Please try speaking again.";
 
         for (let i = 0; i < modelsToTry.length; i++) {
-          const remainingMs = deadlineMs - Date.now();
-          if (remainingMs <= 150) return buildSmartFallback();
           const candidateModel = modelsToTry[i];
-          const generationConfig = {
-            maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
-            temperature: GEMINI_TEMPERATURE
-          };
-          if (candidateModel === "gemini-2.5-flash") {
-            generationConfig.thinkingConfig = { thinkingBudget: 0 };
-          }
+          const maxAttempts = i === 0 ? 2 : 1;
 
-          let resp;
-          try {
-            resp = await fetchWithGeminiTimeout(
-              buildGeminiRestEndpoint(cleanApiKey, candidateModel),
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  systemInstruction: { parts: [{ text: systemInstruction }] },
-                  contents,
-                  generationConfig
-                })
-              },
-              remainingMs
-            );
-          } catch (_) {
-            // Strict 4-second timeout or slow network -> seamless local Smart Arabic Responder
-            return buildSmartFallback();
-          }
-
-          let data = null;
-          try { data = await resp.json(); } catch (_) { data = null; }
-          if (!resp.ok) {
-            const errText = extractGeminiRestError(data, resp.status, cleanApiKey);
-            if (isGeminiModelNotFoundError(resp.status, errText) || isGeminiRetryableOrBusyError(resp.status, errText)) {
-              if (i + 1 < modelsToTry.length && (deadlineMs - Date.now()) > 300) {
-                continue;
-              }
-              return buildSmartFallback();
+          for (let attempt = 0; attempt < maxAttempts; attempt++) {
+            const remainingMs = deadlineMs - Date.now();
+            if (remainingMs <= 150) {
+              throw new Error("Request timed out while contacting Gemini API. Please check your internet connection and try again.");
             }
-            throw new Error(errText);
+
+            const generationConfig = {
+              maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+              temperature: GEMINI_TEMPERATURE
+            };
+            if (candidateModel === "gemini-2.5-flash" || candidateModel === "gemini-2.5-flash-lite") {
+              generationConfig.thinkingConfig = { thinkingBudget: 0 };
+            }
+
+            let resp;
+            try {
+              resp = await fetchWithGeminiTimeout(
+                buildGeminiRestEndpoint(cleanApiKey, candidateModel),
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    systemInstruction: { parts: [{ text: systemInstruction }] },
+                    contents,
+                    generationConfig
+                  })
+                },
+                remainingMs
+              );
+            } catch (err) {
+              if (err && err.name === "AbortError") {
+                throw new Error("Request timed out while contacting Gemini API. Please check your internet connection and try again.");
+              }
+              const netMsg = (err && err.message) || "Network error";
+              throw new Error(`Network error contacting Gemini API: ${netMsg}`);
+            }
+
+            let data = null;
+            try { data = await resp.json(); } catch (_) { data = null; }
+            if (!resp.ok) {
+              const errText = extractGeminiRestError(data, resp.status, cleanApiKey);
+              lastError = errText;
+
+              if (isGeminiModelNotFoundError(resp.status, errText)) {
+                if (i + 1 < modelsToTry.length && (deadlineMs - Date.now()) > 300) {
+                  break;
+                }
+                throw new Error(errText);
+              }
+              if (isGeminiRetryableOrBusyError(resp.status, errText)) {
+                if (attempt + 1 < maxAttempts && (deadlineMs - Date.now()) > GEMINI_BUSY_RETRY_DELAY_MS + 500) {
+                  await sleepVcMs(GEMINI_BUSY_RETRY_DELAY_MS);
+                  continue;
+                }
+                if (i + 1 < modelsToTry.length && (deadlineMs - Date.now()) > 300) {
+                  break;
+                }
+                throw new Error(errText);
+              }
+              throw new Error(errText);
+            }
+
+            const rawText = extractGeminiRestText(data);
+            const payload = sanitizeVcGeminiPayload(rawText, expectedTurnXp, isFinalTurn);
+            if (!payload) {
+              lastError = describeEmptyGeminiRestResponse(data);
+              if (i + 1 < modelsToTry.length && (deadlineMs - Date.now()) > 300) {
+                break;
+              }
+              throw new Error(lastError);
+            }
+
+            saveGeminiModel(candidateModel);
+            return { ...payload, source: "gemini_direct", model: candidateModel };
           }
-
-          const rawText = extractGeminiRestText(data);
-          const payload = sanitizeVcGeminiPayload(rawText, expectedTurnXp, isFinalTurn);
-          if (!payload) return buildSmartFallback();
-
-          saveGeminiModel(candidateModel);
-          return { ...payload, source: "gemini_direct", model: candidateModel };
         }
-        return buildSmartFallback();
+        throw new Error(lastError);
       }
 
       // 2. AI Studio server-side Gemini endpoint (/api/video-call-reply using process.env.GEMINI_API_KEY)
       if (canUseServerGeminiEndpoint()) {
+        let resp;
         try {
-          const resp = await fetchWithGeminiTimeout(
+          resp = await fetchWithGeminiTimeout(
             "/api/video-call-reply",
             {
               method: "POST",
@@ -9002,41 +9049,44 @@
             },
             GEMINI_VIDEO_CALL_TIMEOUT_MS
           );
-          let data = null;
-          try { data = await resp.json(); } catch (_) { data = null; }
-          if (resp.ok && data && data.available === true) {
-            const cleanArabic = stripVcQuotedEcho(typeof data.replyArabic === "string" ? data.replyArabic : "");
-            if (cleanArabic && /[\u0621-\u064A]/.test(cleanArabic)) {
-              const validHints = Array.isArray(data.nextHints)
-                ? data.nextHints
-                    .filter(h => h && typeof h.ar === "string" && h.ar.trim() && typeof h.ml === "string")
-                    .map(h => ({ ar: stripVcQuotedEcho(h.ar), tr: h.tr || "", ml: h.ml }))
-                    .slice(0, 3)
-                : [];
-              return {
-                replyArabic: cleanArabic,
-                replyTransliteration: typeof data.replyTransliteration === "string" ? data.replyTransliteration.trim() : "",
-                replyMalayalam: typeof data.replyMalayalam === "string" ? data.replyMalayalam.trim() : "",
-                nextHints: isFinalTurn ? [] : (validHints.length ? validHints : getVcQuickLocalArabicHints(cleanArabic, isFinalTurn)),
-                xpEarned: (typeof data.xpEarned === "number" && data.xpEarned > 0) ? Math.round(data.xpEarned) : expectedTurnXp,
-                isFinalTurn,
-                source: "gemini_server",
-                model: typeof data.model === "string" ? data.model : undefined
-              };
-            }
-          }
-          const serverErr = data && typeof data.error === "string" && data.error.trim() && data.error !== "NO_SERVER_KEY" ? data.error.trim() : "";
-          if (serverErr) {
-            if (isGeminiRetryableOrBusyError(resp.status, serverErr)) {
-              return buildSmartFallback();
-            }
-            throw new Error(serverErr);
-          }
         } catch (err) {
-          if (err && (err.name === "AbortError" || /failed to fetch|network/i.test(String(err.message || "")))) {
-            return buildSmartFallback();
+          if (err && err.name === "AbortError") {
+            throw new Error("Request timed out while contacting Gemini API. Please check your internet connection and try again.");
           }
-          throw err;
+          const netMsg = (err && err.message) || "Network error";
+          throw new Error(`Network error contacting AI server: ${netMsg}`);
+        }
+
+        let data = null;
+        try { data = await resp.json(); } catch (_) { data = null; }
+        if (resp.ok && data && data.available === true) {
+          const cleanArabic = stripVcQuotedEcho(typeof data.replyArabic === "string" ? data.replyArabic : "");
+          if (cleanArabic && /[\u0621-\u064A]/.test(cleanArabic)) {
+            const validHints = Array.isArray(data.nextHints)
+              ? data.nextHints
+                  .filter(h => h && typeof h.ar === "string" && h.ar.trim() && typeof h.ml === "string")
+                  .map(h => ({ ar: stripVcQuotedEcho(h.ar), tr: h.tr || "", ml: h.ml }))
+                  .slice(0, 3)
+              : [];
+            return {
+              replyArabic: cleanArabic,
+              replyTransliteration: typeof data.replyTransliteration === "string" ? data.replyTransliteration.trim() : "",
+              replyMalayalam: typeof data.replyMalayalam === "string" ? data.replyMalayalam.trim() : "",
+              nextHints: isFinalTurn ? [] : (validHints.length ? validHints : getVcQuickLocalArabicHints(cleanArabic, isFinalTurn)),
+              xpEarned: (typeof data.xpEarned === "number" && data.xpEarned > 0) ? Math.round(data.xpEarned) : expectedTurnXp,
+              isFinalTurn,
+              source: "gemini_server",
+              model: typeof data.model === "string" ? data.model : undefined
+            };
+          }
+          throw new Error("Gemini API returned an empty Arabic reply. Please try speaking again.");
+        }
+        const serverErr = data && typeof data.error === "string" && data.error.trim() && data.error !== "NO_SERVER_KEY" ? data.error.trim() : "";
+        if (serverErr) {
+          throw new Error(serverErr);
+        }
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}: Failed to get reply from AI server.`);
         }
       }
 
