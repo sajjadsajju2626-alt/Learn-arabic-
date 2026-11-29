@@ -3,27 +3,21 @@ export const GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash-lite';
 export const GEMINI_CANDIDATE_MODELS = [
   GEMINI_VIDEO_CALL_MODEL,
   GEMINI_FALLBACK_MODEL,
-  'gemini-flash-latest',
+  'gemini-3-flash-preview',
 ] as const;
-export const GEMINI_API_KEY_STORAGE_KEY = 'gemini_api_key';
-export const GEMINI_MODEL_STORAGE_KEY = 'gemini_api_model';
-export const GEMINI_REST_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
-export const GEMINI_REQUEST_TIMEOUT_MS = 20000;
-export const GEMINI_VIDEO_CALL_TIMEOUT_MS = 15000;
-export const GEMINI_BUSY_RETRY_DELAY_MS = 1000;
-export const GEMINI_MAX_OUTPUT_TOKENS = 512;
-export const GEMINI_TEMPERATURE = 0.65;
+export const GEMINI_VIDEO_CALL_TIMEOUT_MS = 4000;
+export const GEMINI_MAX_OUTPUT_TOKENS = 120;
+export const GEMINI_TEMPERATURE = 0.7;
 export const VIDEO_CALL_MINIMAL_SYSTEM_PROMPT = [
-  'You are Tariq (طَارِق), a warm, friendly Arab conversation tutor on a video call with a Malayalam-speaking Arabic learner.',
-  'Always read the learner’s latest Arabic message and recent conversation history carefully, and answer DIRECTLY, accurately, and specifically to what they just said or asked (for example, if they ask "ما اسمك" / what your name is, answer directly that your name is طَارِقٌ and ask a natural follow-up question; if they say they do not like traveling, respond about traveling/preferences—never give a generic canned compliment or jump to an unrelated topic).',
-  'Keep your Arabic reply concise (1–2 short, natural, learner-friendly sentences) with clear, complete Harakat (diacritics) on every word, and end with one short follow-up question directly connected to their message.',
-  'Never parrot the user’s exact words in quotes («»).',
-  'Output EXACTLY two lines in this format:',
-  'AR: <your vocalized Arabic reply with full Harakat>',
-  'ML: <a brief, encouraging Malayalam translation of your reply; if the learner made a small Arabic grammar or word-choice mistake, add a very short gentle Malayalam tip/correction>',
+  'You are Tariq (طَارِق), a warm Arab friend on a video call with a Malayalam-speaking Arabic learner.',
+  'Reply directly to what the learner just said in ONE short natural vocalized Arabic sentence (with full Harakat) and ask ONE short follow-up question.',
+  'Never repeat generic greetings or quote user text in «».',
+  'Output ONLY two short lines:',
+  'AR: <vocalized Arabic sentence + follow-up question>',
+  'ML: <brief Malayalam translation>',
 ].join(' ');
 export const VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML =
-  'താരിഖ് ഇപ്പോൾ അല്പം തിരക്കിലാണ് — ഒരു നിമിഷം കഴിഞ്ഞ് വീണ്ടും സംസാരിക്കൂ (Server busy right now, please try speaking again).';
+  'കണക്ഷൻ അല്പം മന്ദഗതിയിലാണ് — ഒരു നിമിഷം കഴിഞ്ഞ് വീണ്ടും 🎤 അമർത്തി സംസാരിക്കൂ.';
 
 export interface IncomingTurnHistory {
   speaker: 'character' | 'user';
@@ -514,29 +508,6 @@ export function sanitizeGeminiVideoCallPayload(
   };
 }
 
-export function buildGeminiRestEndpoint(
-  rawApiKey: string,
-  model: string = GEMINI_VIDEO_CALL_MODEL
-): string {
-  const cleanKey = String(rawApiKey ?? '').trim();
-  if (!cleanKey) {
-    throw new Error('Gemini API key is empty.');
-  }
-  const cleanModel = String(model || GEMINI_VIDEO_CALL_MODEL).trim() || GEMINI_VIDEO_CALL_MODEL;
-  return `${GEMINI_REST_BASE_URL}/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
-}
-
-export function buildGeminiTestPingBody() {
-  return {
-    contents: [
-      {
-        role: 'user',
-        parts: [{ text: 'Hi' }],
-      },
-    ],
-  };
-}
-
 export function isGeminiModelNotFoundError(status?: number, message?: string): boolean {
   if (status === 404) return true;
   const text = String(message || '');
@@ -561,98 +532,4 @@ export function isGeminiRetryableOrBusyError(status?: number, message?: string):
   );
 }
 
-export function buildGeminiRestRequestBody(
-  body: VideoCallReplyRequestBody,
-  expectedTurnXp: number,
-  model: string = GEMINI_VIDEO_CALL_MODEL
-) {
-  const systemInstruction = buildTariqSystemInstruction(body, expectedTurnXp);
-  const contents = buildGeminiConversationContents(body);
-  const disableThinking =
-    model === 'gemini-2.5-flash' || model === 'gemini-2.5-flash-lite';
-  return {
-    systemInstruction: {
-      parts: [{ text: systemInstruction }],
-    },
-    contents,
-    generationConfig: {
-      maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
-      temperature: GEMINI_TEMPERATURE,
-      ...(disableThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-    },
-  };
-}
-
-export function extractGeminiRestText(json: unknown): string {
-  if (!json || typeof json !== 'object') return '';
-  const candidates = (json as { candidates?: unknown }).candidates;
-  if (!Array.isArray(candidates) || candidates.length === 0) return '';
-  const first = candidates[0] as {
-    content?: { parts?: Array<{ text?: unknown; thought?: unknown }> };
-  };
-  const parts = first?.content?.parts;
-  if (!Array.isArray(parts)) return '';
-  const nonThoughtParts = parts.filter((part) => part?.thought !== true);
-  const activeParts = nonThoughtParts.length > 0 ? nonThoughtParts : parts;
-  return activeParts
-    .map((part) => (typeof part?.text === 'string' ? part.text : ''))
-    .join('')
-    .trim();
-}
-
-export function describeEmptyGeminiRestResponse(json: unknown): string {
-  if (json && typeof json === 'object') {
-    const promptFeedback = (json as { promptFeedback?: { blockReason?: unknown } }).promptFeedback;
-    if (typeof promptFeedback?.blockReason === 'string' && promptFeedback.blockReason.trim()) {
-      return `Gemini API did not return text (blockReason: ${promptFeedback.blockReason.trim()}). Please rephrase and try again.`;
-    }
-    const candidates = (json as { candidates?: Array<{ finishReason?: unknown }> }).candidates;
-    const finishReason = Array.isArray(candidates) ? candidates[0]?.finishReason : undefined;
-    if (typeof finishReason === 'string' && finishReason.trim() && finishReason !== 'STOP') {
-      return `Gemini API returned an empty reply (finishReason: ${finishReason.trim()}). Please try speaking again.`;
-    }
-  }
-  return 'Gemini API returned an empty or unreadable reply. Please try speaking again.';
-}
-
-export function extractGeminiRestError(
-  json: unknown,
-  status?: number,
-  rawApiKey?: string
-): string {
-  let googleMessage = '';
-  if (json && typeof json === 'object') {
-    const errObj = (json as { error?: unknown }).error;
-    if (typeof errObj === 'string' && errObj.trim()) {
-      googleMessage = errObj.trim();
-    } else if (errObj && typeof errObj === 'object') {
-      const msg = (errObj as { message?: unknown }).message;
-      if (typeof msg === 'string' && msg.trim()) {
-        googleMessage = msg.trim();
-      }
-    }
-  }
-
-  let formatted = '';
-  if (typeof status === 'number' && status > 0 && googleMessage) {
-    formatted = `HTTP ${status}: ${googleMessage}`;
-  } else if (googleMessage) {
-    formatted = googleMessage;
-  } else if (typeof status === 'number' && status > 0) {
-    formatted = `HTTP ${status}: Gemini API error`;
-  } else {
-    formatted = 'Gemini API request failed.';
-  }
-
-  const cleanKey = String(rawApiKey ?? '').trim();
-  if (
-    cleanKey.startsWith('AQ.') &&
-    (status === 400 || status === 401 || status === 403 || /api key/i.test(googleMessage))
-  ) {
-    formatted +=
-      ' (Note: Keys starting with "AQ." are Vertex AI keys. Please use a standard "AIzaSy..." Google AI Studio API key.)';
-  }
-
-  return formatted;
-}
 

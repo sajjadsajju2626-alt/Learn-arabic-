@@ -3,7 +3,7 @@ import express from 'express';
 import type { Request, Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import {
   GEMINI_CANDIDATE_MODELS,
   GEMINI_MAX_OUTPUT_TOKENS,
@@ -61,6 +61,8 @@ function getGeminiClient(): GoogleGenAI | null {
     cachedAiClient = new GoogleGenAI({
       apiKey,
       httpOptions: {
+        apiVersion: 'v1beta',
+        retryOptions: { attempts: 1 },
         headers: {
           'User-Agent': 'aistudio-build',
         },
@@ -96,31 +98,50 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
   const systemInstruction = buildTariqSystemInstruction(body, expectedTurnXp);
   const contents = buildGeminiConversationContents(body);
 
-  const generateOnce = async (model: string) =>
-    ai.models.generateContent({
-      model,
-      contents,
-      config: {
-        systemInstruction,
-        maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
-        temperature: GEMINI_TEMPERATURE,
-        ...(model === 'gemini-2.5-flash' || model === 'gemini-2.5-flash-lite'
-          ? { thinkingConfig: { thinkingBudget: 0 } }
-          : {}),
-      },
-    });
+  const TOTAL_SERVER_BUDGET_MS = 3800;
+  const PRIMARY_MODEL_CAP_MS = 2000;
+  const deadline = Date.now() + TOTAL_SERVER_BUDGET_MS;
+
+  const generateOnce = async (model: string, budgetMs: number) => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), Math.max(400, budgetMs));
+    const isGemini25 = model === 'gemini-2.5-flash' || model === 'gemini-2.5-flash-lite';
+    try {
+      return await ai.models.generateContent({
+        model,
+        contents,
+        config: {
+          abortSignal: controller.signal,
+          systemInstruction,
+          maxOutputTokens: isGemini25 ? GEMINI_MAX_OUTPUT_TOKENS : 240,
+          temperature: GEMINI_TEMPERATURE,
+          thinkingConfig: isGemini25
+            ? { thinkingBudget: 0 }
+            : { thinkingLevel: ThinkingLevel.MINIMAL },
+        },
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  };
 
   const modelsToTry = GEMINI_CANDIDATE_MODELS;
   let lastError: unknown = null;
   let emptyReplyError = '';
 
   for (let mIdx = 0; mIdx < modelsToTry.length; mIdx += 1) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < 350) break;
     const activeModel = modelsToTry[mIdx];
+    const perCallBudgetMs =
+      mIdx === 0 && modelsToTry.length > 1
+        ? Math.min(PRIMARY_MODEL_CAP_MS, remainingMs)
+        : remainingMs;
     try {
-      const response = await generateOnce(activeModel);
+      const response = await generateOnce(activeModel, perCallBudgetMs);
       const rawText = (response.text ?? '').trim();
       const payload = sanitizeGeminiVideoCallPayload(rawText, expectedTurnXp, isFinalTurn);
-      if (payload) {
+      if (payload && countArabicWordsServer(payload.replyArabic) >= 2) {
         res.json({
           available: true,
           model: activeModel,
@@ -128,12 +149,13 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
         });
         return;
       }
-      emptyReplyError = `Gemini API (${activeModel}) returned an empty or unreadable reply. Please try speaking again.`;
+      emptyReplyError = `Gemini API (${activeModel}) returned an empty or truncated reply.`;
     } catch (err) {
       lastError = err;
       const status = (err as { status?: number })?.status;
       const msg = err instanceof Error ? err.message : '';
-      if (isGeminiModelNotFoundError(status, msg) || isGeminiRetryableOrBusyError(status, msg)) {
+      const isAbort = err instanceof Error && (err.name === 'AbortError' || /abort/i.test(msg));
+      if (isAbort || isGeminiModelNotFoundError(status, msg) || isGeminiRetryableOrBusyError(status, msg)) {
         continue;
       }
       break;
@@ -144,7 +166,7 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
   const rawMessage =
     lastError instanceof Error
       ? lastError.message
-      : emptyReplyError || 'Gemini API request failed. Please try again.';
+      : emptyReplyError || 'Gemini API request failed.';
   const message =
     typeof status === 'number' && status > 0 && !rawMessage.includes(`HTTP ${status}`)
       ? `HTTP ${status}: ${rawMessage}`

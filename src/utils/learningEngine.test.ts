@@ -2033,25 +2033,24 @@ test('Open-topic Video Call direct REST gemini-2.5-flash engine strips quote ech
   const tariqScenario = UNIT_VIDEO_CALLS.u15;
   assert.ok(tariqScenario);
 
-  // 1. Direct REST fetch to gemini-2.5-flash returns plain vocalized Arabic text with zero «...» echoing
+  // 1. Server route /api/video-call-reply returns vocalized Arabic text with zero «...» echoing
   let capturedUrl = '';
-  let capturedBody: Record<string, unknown> | null = null;
+  const capturedBodies: Array<Record<string, unknown>> = [];
   const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     capturedUrl = String(input);
-    capturedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+    const parsed = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+    capturedBodies.push(parsed);
+    const bodyObj = parsed as { turnIndex?: number; totalTurns?: number };
+    const isFinal = (bodyObj.turnIndex ?? 0) + 1 >= (bodyObj.totalTurns ?? 5);
     return new Response(
       JSON.stringify({
-        candidates: [
-          {
-            content: {
-              parts: [
-                {
-                  text: 'AR: يَا سَلَامُ! الْقَهْوَةُ الْعَرَبِيَّةُ «مُمْتَازَةٌ» جِدًّا! هَلْ تُحِبُّهَا مَعَ التَّمْرِ؟\nML: കൊള്ളാം! അറബി കാപ്പി വളരെ മികച്ചതാണ്! ഈന്തപ്പഴത്തോടൊപ്പം ഇഷ്ടമാണോ?',
-                },
-              ],
-            },
-          },
-        ],
+        available: true,
+        model: 'gemini-2.5-flash',
+        replyArabic: 'يَا سَلَامُ! الْقَهْوَةُ الْعَرَبِيَّةُ «مُمْتَازَةٌ» جِدًّا! هَلْ تُحِبُّهَا مَعَ التَّمْرِ؟',
+        replyTransliteration: '',
+        replyMalayalam: 'കൊള്ളാം! അറബി കാപ്പി വളരെ മികച്ചതാണ്! ഈന്തപ്പഴത്തോടൊപ്പം ഇഷ്ടമാണോ?',
+        xpEarned: 10,
+        isFinalTurn: isFinal,
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
@@ -2064,20 +2063,17 @@ test('Open-topic Video Call direct REST gemini-2.5-flash engine strips quote ech
       turnIndex: 0,
       history: [{ speaker: 'character', text: tariqScenario.turns[0].characterAr }],
     },
-    { apiKey: '  AIzaSyTestRestKey  ', fetchImpl: mockFetch }
+    {
+      fetchImpl: mockFetch,
+      location: { protocol: 'https:', hostname: 'ais-pre-example.run.app' },
+      online: true,
+    }
   );
 
-  assert.equal(
-    capturedUrl,
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyTestRestKey'
-  );
-  assert.ok(capturedBody);
-  const genCfg = (capturedBody as { generationConfig?: Record<string, unknown> }).generationConfig;
-  assert.equal(genCfg?.maxOutputTokens, 512);
-  assert.equal(genCfg?.temperature, 0.65);
-  assert.equal('responseMimeType' in (genCfg || {}), false, 'Must NOT request heavy JSON output');
-  assert.equal('responseSchema' in (genCfg || {}), false, 'Must NOT request heavy JSON schema');
-  assert.equal(foodReply.source, 'gemini_direct');
+  assert.equal(capturedUrl, '/api/video-call-reply');
+  assert.ok(capturedBodies.length >= 1);
+  assert.equal(capturedBodies[0].userSpokenText, 'أريد قهوة عربية مع التمر');
+  assert.equal(foodReply.source, 'gemini_server');
   assert.equal(foodReply.isFinalTurn, false);
   assert.equal(foodReply.replyArabic.includes('«'), false, 'Tariq must NEVER parrot/quote user words with «...»');
   assert.equal(foodReply.replyArabic.includes('»'), false, 'Tariq must NEVER parrot/quote user words with «...»');
@@ -2095,7 +2091,11 @@ test('Open-topic Video Call direct REST gemini-2.5-flash engine strips quote ech
       turnIndex: tariqScenario.turns.length - 1,
       history: [],
     },
-    { apiKey: 'AIzaSyTestRestKey', fetchImpl: mockFetch }
+    {
+      fetchImpl: mockFetch,
+      location: { protocol: 'https:', hostname: 'ais-pre-example.run.app' },
+      online: true,
+    }
   );
   assert.equal(finalReply.isFinalTurn, true);
   assert.deepEqual(finalReply.nextHints, []);

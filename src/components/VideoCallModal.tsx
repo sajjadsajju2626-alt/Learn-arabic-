@@ -154,7 +154,6 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
   const [isThinking, setIsThinking] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
   const [micNote, setMicNote] = useState<string | null>(null);
-  const [apiError, setApiError] = useState<string | null>(null);
   const [turnRecords, setTurnRecords] = useState<CompletedTurnRecord[]>([]);
   const [isAdvancing, setIsAdvancing] = useState(false);
   const [activePrompt, setActivePrompt] = useState<ActivePromptState>(() => ({
@@ -308,7 +307,6 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
       setLiveTranscript('');
       transcriptRef.current = '';
       setMicNote(null);
-      setApiError(null);
 
       const prevHistory = historyRef.current;
       const userBubbleId = `user-${turnIndex}-${Date.now()}`;
@@ -382,18 +380,13 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
             setIsAdvancing(false);
           }, 2200);
         }
-      } catch (err) {
+      } catch {
         if (!mountedRef.current) return;
         historyRef.current = prevHistory;
         setChatMessages((prev) => prev.filter((m) => m.id !== userBubbleId));
         setTurnRecords((prev) => prev.slice(0, -1));
         setIsAdvancing(false);
-        playTone('wrong', soundEnabled);
-        setApiError(
-          err instanceof Error
-            ? err.message
-            : 'Gemini API കണക്ഷൻ പരാജയപ്പെട്ടു. പ്രൊഫൈലിൽ API Key പരിശോധിക്കുക.'
-        );
+        setMicNote('കണക്ഷൻ അല്പം മന്ദഗതിയിലാണ് — വീണ്ടും 🎤 അമർത്തി സംസാരിക്കൂ.');
       } finally {
         if (mountedRef.current) {
           setIsThinking(false);
@@ -936,21 +929,10 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
                 </div>
               )}
 
-              {/* Friendly Mic Fallback Note */}
+              {/* Friendly Mic / Retry Note */}
               {micNote && (
                 <div className="w-full max-w-lg bg-amber-950/80 border border-amber-400/40 rounded-xl px-3.5 py-2 text-xs font-bold text-amber-100 text-center">
                   {micNote}
-                </div>
-              )}
-
-              {/* Direct Gemini API Error Alert */}
-              {apiError && (
-                <div
-                  role="alert"
-                  data-testid="video-call-error"
-                  className="w-full max-w-lg bg-rose-950/90 border border-rose-400/60 rounded-xl px-4 py-3 text-xs font-bold text-rose-100 text-center break-words shadow-lg"
-                >
-                  ⚠️ {apiError}
                 </div>
               )}
 
