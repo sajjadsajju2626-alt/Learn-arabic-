@@ -9,11 +9,13 @@ import {
   GEMINI_VIDEO_CALL_TIMEOUT_MS,
   VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML,
   VIDEO_CALL_MINIMAL_SYSTEM_PROMPT,
+  VIDEO_CALL_QUOTA_FRIENDLY_ERROR_ML,
   buildGeminiConversationContents,
   buildTariqSystemInstruction,
   extractPreviouslyAskedQuestions,
   generateSmartArabicFallbackReply,
   isGeminiModelNotFoundError,
+  isGeminiQuotaExhaustedError,
   isGeminiRetryableOrBusyError,
   isGenericLearnerName,
   parseValidatedVideoCallBody,
@@ -35,13 +37,17 @@ import {
 } from '../data/offlineVideoCallScenarios';
 import { UNIT_VIDEO_CALLS } from '../data/unitVideoCalls';
 
-test('resolveServerGeminiApiKey reads process.env.GEMINI_API_KEY automatically with ultra-fast 4s / 120-token / 0.7-temp defaults', () => {
-  assert.equal(GEMINI_VIDEO_CALL_MODEL, 'gemini-2.5-flash');
-  assert.equal(GEMINI_FALLBACK_MODEL, 'gemini-2.5-flash-lite');
-  assert.equal(GEMINI_VIDEO_CALL_TIMEOUT_MS, 4000);
-  assert.equal(GEMINI_MAX_OUTPUT_TOKENS, 120);
+test('resolveServerGeminiApiKey reads process.env.GEMINI_API_KEY automatically with active Gemini 3.1-flash-lite / 4-hydrogen defaults', () => {
+  assert.equal(GEMINI_VIDEO_CALL_MODEL, 'gemini-3.1-flash-lite');
+  assert.equal(GEMINI_FALLBACK_MODEL, 'gemini-4-hydrogen');
+  assert.equal(GEMINI_VIDEO_CALL_TIMEOUT_MS, 8000);
+  assert.equal(GEMINI_MAX_OUTPUT_TOKENS, 180);
   assert.equal(GEMINI_TEMPERATURE, 0.7);
   assert.equal(GEMINI_CANDIDATE_MODELS.includes('gemini-2.0-flash' as never), false);
+  assert.equal(GEMINI_CANDIDATE_MODELS.includes('gemini-3-flash-preview' as never), false);
+  assert.equal(isGeminiQuotaExhaustedError(429, 'RESOURCE_EXHAUSTED'), true);
+  assert.equal(isGeminiQuotaExhaustedError(200, 'quota exceeded'), true);
+  assert.ok(VIDEO_CALL_QUOTA_FRIENDLY_ERROR_ML.includes('Settings > Secrets'));
   assert.equal(resolveServerGeminiApiKey({ GEMINI_API_KEY: 'AIza-live-test-key' }), 'AIza-live-test-key');
   assert.equal(resolveServerGeminiApiKey({ GEMINI_API_KEY: 'MY_GEMINI_API_KEY' }), null);
   assert.equal(resolveServerGeminiApiKey({ GEMINI_API_KEY: '   ', API_KEY: 'AIza-fallback-key' }), 'AIza-fallback-key');

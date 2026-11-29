@@ -1,12 +1,13 @@
-export const GEMINI_VIDEO_CALL_MODEL = 'gemini-2.5-flash';
-export const GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash-lite';
+export const GEMINI_VIDEO_CALL_MODEL = 'gemini-3.1-flash-lite';
+export const GEMINI_FALLBACK_MODEL = 'gemini-4-hydrogen';
 export const GEMINI_CANDIDATE_MODELS = [
   GEMINI_VIDEO_CALL_MODEL,
   GEMINI_FALLBACK_MODEL,
-  'gemini-3-flash-preview',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
 ] as const;
-export const GEMINI_VIDEO_CALL_TIMEOUT_MS = 4000;
-export const GEMINI_MAX_OUTPUT_TOKENS = 120;
+export const GEMINI_VIDEO_CALL_TIMEOUT_MS = 8000;
+export const GEMINI_MAX_OUTPUT_TOKENS = 180;
 export const GEMINI_TEMPERATURE = 0.7;
 export const VIDEO_CALL_MINIMAL_SYSTEM_PROMPT = [
   'You are Tariq (طَارِق), a warm Arab friend on a video call with a Malayalam-speaking Arabic learner.',
@@ -18,6 +19,8 @@ export const VIDEO_CALL_MINIMAL_SYSTEM_PROMPT = [
 ].join(' ');
 export const VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML =
   'കണക്ഷൻ അല്പം മന്ദഗതിയിലാണ് — ഒരു നിമിഷം കഴിഞ്ഞ് വീണ്ടും 🎤 അമർത്തി സംസാരിക്കൂ.';
+export const VIDEO_CALL_QUOTA_FRIENDLY_ERROR_ML =
+  'ഇന്നത്തെ Free Tier AI പരിധി പൂർത്തിയായി. കൂടുതൽ ക്വാട്ടയ്ക്കായി Settings > Secrets വഴി ബില്ലിംഗ് ഉള്ള API കീ തിരഞ്ഞെടുക്കാം.';
 
 export interface IncomingTurnHistory {
   speaker: 'character' | 'user';
@@ -514,6 +517,12 @@ export function isGeminiModelNotFoundError(status?: number, message?: string): b
   return /not found|not supported for generateContent|models\/[^\s]+.*not found|invalid model|unknown model/i.test(
     text
   );
+}
+
+export function isGeminiQuotaExhaustedError(status?: number, message?: string): boolean {
+  if (status === 429) return true;
+  const text = String(message || '');
+  return /\b429\b|resource_exhausted|quota exceeded|rate limit|too many requests/i.test(text);
 }
 
 export function isGeminiRetryableOrBusyError(status?: number, message?: string): boolean {

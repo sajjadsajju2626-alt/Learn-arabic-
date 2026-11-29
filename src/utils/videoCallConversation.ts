@@ -4,6 +4,7 @@ import { countSpokenArabicWords } from './learningEngine';
 import {
   GEMINI_VIDEO_CALL_TIMEOUT_MS,
   VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML,
+  VIDEO_CALL_QUOTA_FRIENDLY_ERROR_ML,
   getQuickLocalArabicHints,
   parseValidatedVideoCallBody,
   sanitizeReplyArabic,
@@ -273,6 +274,14 @@ export async function requestDynamicVideoCallReply(
         model: typeof data.model === 'string' ? data.model : undefined,
       };
     }
+  }
+
+  if (res.status === 429 || data?.errorCode === 'QUOTA_EXHAUSTED') {
+    const serverError =
+      data && typeof data.error === 'string' && data.error.trim()
+        ? data.error.trim()
+        : '';
+    throw new Error(serverError || VIDEO_CALL_QUOTA_FRIENDLY_ERROR_ML);
   }
 
   const serverError =

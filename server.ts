@@ -8,10 +8,12 @@ import {
   GEMINI_CANDIDATE_MODELS,
   GEMINI_MAX_OUTPUT_TOKENS,
   GEMINI_TEMPERATURE,
+  VIDEO_CALL_QUOTA_FRIENDLY_ERROR_ML,
   buildGeminiConversationContents,
   buildTariqSystemInstruction,
   countArabicWordsServer,
   isGeminiModelNotFoundError,
+  isGeminiQuotaExhaustedError,
   isGeminiRetryableOrBusyError,
   parseValidatedVideoCallBody,
   resolveServerGeminiApiKey,
@@ -28,6 +30,11 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 60;
+
+// Per-model cooldown map so 429/404 models are skipped immediately on subsequent turns
+const modelCooldownUntil = new Map<string, number>();
+const QUOTA_COOLDOWN_MS = 10 * 60_000;
+const NOT_FOUND_COOLDOWN_MS = 30 * 60_000;
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
@@ -58,10 +65,10 @@ function getGeminiClient(): GoogleGenAI | null {
   }
   if (!cachedAiClient || cachedApiKey !== apiKey) {
     cachedApiKey = apiKey;
+    modelCooldownUntil.clear();
     cachedAiClient = new GoogleGenAI({
       apiKey,
       httpOptions: {
-        apiVersion: 'v1beta',
         retryOptions: { attempts: 1 },
         headers: {
           'User-Agent': 'aistudio-build',
@@ -70,6 +77,29 @@ function getGeminiClient(): GoogleGenAI | null {
     });
   }
   return cachedAiClient;
+}
+
+function getOrderedActiveModels(): string[] {
+  const now = Date.now();
+  const available: string[] = [];
+  const cooling: Array<{ model: string; until: number }> = [];
+
+  for (const model of GEMINI_CANDIDATE_MODELS) {
+    const until = modelCooldownUntil.get(model) ?? 0;
+    if (until <= now) {
+      available.push(model);
+    } else {
+      cooling.push({ model, until });
+    }
+  }
+
+  if (available.length > 0) {
+    return available;
+  }
+
+  // If every model is in cooldown, probe the one closest to recovery
+  cooling.sort((a, b) => a.until - b.until);
+  return cooling.slice(0, 1).map((c) => c.model);
 }
 
 async function handleVideoCallReply(req: Request, res: Response): Promise<void> {
@@ -98,26 +128,53 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
   const systemInstruction = buildTariqSystemInstruction(body, expectedTurnXp);
   const contents = buildGeminiConversationContents(body);
 
-  const TOTAL_SERVER_BUDGET_MS = 3800;
-  const PRIMARY_MODEL_CAP_MS = 2000;
+  const TOTAL_SERVER_BUDGET_MS = 7400;
+  const PRIMARY_MODEL_CAP_MS = 3800;
   const deadline = Date.now() + TOTAL_SERVER_BUDGET_MS;
 
   const generateOnce = async (model: string, budgetMs: number) => {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), Math.max(400, budgetMs));
-    const isGemini25 = model === 'gemini-2.5-flash' || model === 'gemini-2.5-flash-lite';
+    const timeoutId = setTimeout(() => controller.abort(), Math.max(500, budgetMs));
+    const isGemini4 = model.startsWith('gemini-4-');
+    const isGemini25 = model.startsWith('gemini-2.5-');
     try {
+      if (isGemini4) {
+        // Gemini 4 models do not accept temperature/topP/topK/thinkingBudget or ThinkingLevel.MINIMAL
+        return await ai.models.generateContent({
+          model,
+          contents,
+          config: {
+            abortSignal: controller.signal,
+            systemInstruction,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        });
+      }
+
+      if (isGemini25) {
+        return await ai.models.generateContent({
+          model,
+          contents,
+          config: {
+            abortSignal: controller.signal,
+            systemInstruction,
+            maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+            temperature: GEMINI_TEMPERATURE,
+            thinkingConfig: { thinkingBudget: 0 },
+          },
+        });
+      }
+
+      // Gemini 3.1 Flash Lite and Gemini 3 series
       return await ai.models.generateContent({
         model,
         contents,
         config: {
           abortSignal: controller.signal,
           systemInstruction,
-          maxOutputTokens: isGemini25 ? GEMINI_MAX_OUTPUT_TOKENS : 240,
+          maxOutputTokens: 240,
           temperature: GEMINI_TEMPERATURE,
-          thinkingConfig: isGemini25
-            ? { thinkingBudget: 0 }
-            : { thinkingLevel: ThinkingLevel.MINIMAL },
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
         },
       });
     } finally {
@@ -125,13 +182,14 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
     }
   };
 
-  const modelsToTry = GEMINI_CANDIDATE_MODELS;
+  const modelsToTry = getOrderedActiveModels();
   let lastError: unknown = null;
   let emptyReplyError = '';
+  let sawQuotaExhausted = false;
 
   for (let mIdx = 0; mIdx < modelsToTry.length; mIdx += 1) {
     const remainingMs = deadline - Date.now();
-    if (remainingMs < 350) break;
+    if (remainingMs < 400) break;
     const activeModel = modelsToTry[mIdx];
     const perCallBudgetMs =
       mIdx === 0 && modelsToTry.length > 1
@@ -142,6 +200,7 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
       const rawText = (response.text ?? '').trim();
       const payload = sanitizeGeminiVideoCallPayload(rawText, expectedTurnXp, isFinalTurn);
       if (payload && countArabicWordsServer(payload.replyArabic) >= 2) {
+        modelCooldownUntil.delete(activeModel);
         res.json({
           available: true,
           model: activeModel,
@@ -155,7 +214,16 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
       const status = (err as { status?: number })?.status;
       const msg = err instanceof Error ? err.message : '';
       const isAbort = err instanceof Error && (err.name === 'AbortError' || /abort/i.test(msg));
-      if (isAbort || isGeminiModelNotFoundError(status, msg) || isGeminiRetryableOrBusyError(status, msg)) {
+      if (isGeminiQuotaExhaustedError(status, msg)) {
+        sawQuotaExhausted = true;
+        modelCooldownUntil.set(activeModel, Date.now() + QUOTA_COOLDOWN_MS);
+        continue;
+      }
+      if (isGeminiModelNotFoundError(status, msg)) {
+        modelCooldownUntil.set(activeModel, Date.now() + NOT_FOUND_COOLDOWN_MS);
+        continue;
+      }
+      if (isAbort || isGeminiRetryableOrBusyError(status, msg)) {
         continue;
       }
       break;
@@ -167,12 +235,26 @@ async function handleVideoCallReply(req: Request, res: Response): Promise<void> 
     lastError instanceof Error
       ? lastError.message
       : emptyReplyError || 'Gemini API request failed.';
+  const isQuotaError = sawQuotaExhausted || isGeminiQuotaExhaustedError(status, rawMessage);
+  if (isQuotaError) {
+    res.status(429).json({
+      available: false,
+      errorCode: 'QUOTA_EXHAUSTED',
+      error: VIDEO_CALL_QUOTA_FRIENDLY_ERROR_ML,
+    });
+    return;
+  }
+
   const message =
     typeof status === 'number' && status > 0 && !rawMessage.includes(`HTTP ${status}`)
       ? `HTTP ${status}: ${rawMessage}`
       : rawMessage;
   console.warn('[video-call-reply] Gemini API error:', message);
-  res.status(200).json({ available: false, error: message });
+  res.status(502).json({
+    available: false,
+    errorCode: 'UPSTREAM_ERROR',
+    error: message,
+  });
 }
 
 async function startServer(): Promise<void> {

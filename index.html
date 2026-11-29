@@ -8915,11 +8915,13 @@
       } catch (e) {}
     }
 
-    // ================= AI STUDIO SERVER-SIDE GEMINI ENGINE (gemini-2.5-flash, 4s TIMEOUT) =================
-    const GEMINI_VIDEO_CALL_MODEL = "gemini-2.5-flash";
-    const GEMINI_VIDEO_CALL_TIMEOUT_MS = 4000;
+    // ================= AI STUDIO SERVER-SIDE GEMINI ENGINE (gemini-3.1-flash-lite / gemini-4-hydrogen) =================
+    const GEMINI_VIDEO_CALL_MODEL = "gemini-3.1-flash-lite";
+    const GEMINI_VIDEO_CALL_TIMEOUT_MS = 8000;
     const VC_BUSY_FRIENDLY_ERROR_ML =
       "കണക്ഷൻ അല്പം മന്ദഗതിയിലാണ് — ഒരു നിമിഷം കഴിഞ്ഞ് വീണ്ടും 🎤 അമർത്തി സംസാരിക്കൂ.";
+    const VC_QUOTA_FRIENDLY_ERROR_ML =
+      "ഇന്നത്തെ Free Tier AI പരിധി പൂർത്തിയായി. കൂടുതൽ ക്വാട്ടയ്ക്കായി Settings > Secrets വഴി ബില്ലിംഗ് ഉള്ള API കീ തിരഞ്ഞെടുക്കാം.";
     const VC_OFFLINE_ERROR_ML =
       "ഇന്റർനെറ്റ് കണക്ഷൻ ലഭ്യമല്ല — ഓൺലൈനിൽ വന്ന ശേഷം വീണ്ടും 🎤 അമർത്തി സംസാരിക്കൂ.";
     const VC_GENERIC_LEARNER_NAMES = new Set([
@@ -9455,7 +9457,13 @@
         }
       }
 
-      throw new Error(VC_BUSY_FRIENDLY_ERROR_ML);
+      if (resp.status === 429 || (data && data.errorCode === "QUOTA_EXHAUSTED")) {
+        const serverErr = data && typeof data.error === "string" && data.error.trim() ? data.error.trim() : "";
+        throw new Error(serverErr || VC_QUOTA_FRIENDLY_ERROR_ML);
+      }
+
+      const serverErr = data && typeof data.error === "string" && data.error.trim() ? data.error.trim() : "";
+      throw new Error(serverErr || VC_BUSY_FRIENDLY_ERROR_ML);
     }
 
 
@@ -9726,13 +9734,13 @@
             renderVideoCallModal();
           }, 2100);
         }
-      } catch (_) {
+      } catch (err) {
         if (!activeVideoCallSession || activeVideoCallSession.sessionToken !== token) return;
         st.history.length = prevHistoryLen;
         st.turnRecords.length = prevRecordsLen;
         st.chatMessages = st.chatMessages.filter(m => m.id !== userBubbleId);
         st.isAdvancing = false;
-        st.micNote = VC_BUSY_FRIENDLY_ERROR_ML;
+        st.micNote = (err && err.message && String(err.message).trim()) ? String(err.message).trim() : VC_BUSY_FRIENDLY_ERROR_ML;
       } finally {
         if (activeVideoCallSession && activeVideoCallSession.sessionToken === token) {
           activeVideoCallSession.isThinking = false;

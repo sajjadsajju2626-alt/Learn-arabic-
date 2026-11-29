@@ -449,13 +449,17 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
             setIsAdvancing(false);
           }, 2200);
         }
-      } catch {
+      } catch (err) {
         if (!mountedRef.current) return;
         historyRef.current = prevHistory;
         setChatMessages((prev) => prev.filter((m) => m.id !== userBubbleId));
         setTurnRecords((prev) => prev.slice(0, -1));
         setIsAdvancing(false);
-        setMicNote('കണക്ഷൻ അല്പം മന്ദഗതിയിലാണ് — വീണ്ടും 🎤 അമർത്തി സംസാരിക്കൂ.');
+        const friendlyErr =
+          err instanceof Error && err.message.trim()
+            ? err.message.trim()
+            : 'കണക്ഷൻ അല്പം മന്ദഗതിയിലാണ് — വീണ്ടും 🎤 അമർത്തി സംസാരിക്കൂ.';
+        setMicNote(friendlyErr);
       } finally {
         if (mountedRef.current) {
           setIsThinking(false);
