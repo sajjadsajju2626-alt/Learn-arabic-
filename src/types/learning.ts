@@ -166,6 +166,51 @@ export interface SpeakQuestion {
   isSpacedRepetition?: boolean;
 }
 
+export interface RoleplayChoiceOption {
+  ar: string;
+  tr: string;
+  ml: string;
+}
+
+export interface RoleplayChoiceQuestion {
+  type: 'roleplay_choice';
+  prompt: string;
+  /** Tariq's spoken vocalized Arabic line (hidden until after answering) */
+  tariqAr: string;
+  /** Malayalam transliteration of Tariq's line (revealed after answering) */
+  tariqTr: string;
+  /** Malayalam meaning of Tariq's line (revealed after answering) */
+  tariqMl: string;
+  /** 2-3 full-sentence vocalized Arabic response cards */
+  options: RoleplayChoiceOption[];
+  /** Exact vocalized Arabic text of the contextually correct reply */
+  answer: string;
+  /** Short Malayalam contextual feedback note shown after answering */
+  explanationMl?: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
+export interface DrumClozeQuestion {
+  type: 'drum_cloze';
+  prompt: string;
+  /** Friendly Arabic character avatar */
+  avatar?: '🧕' | '👳‍♂️' | '🦉';
+  /** Short Malayalam/Arabic grammar tip inside character speech bubble */
+  grammarTipMl: string;
+  /** Vocalized Arabic sentence with an underlined blank (______) */
+  sentence: string;
+  /** Malayalam meaning of the completed sentence */
+  meaningMl: string;
+  /** 3-4 closely related Arabic grammar/conjugation options for the drum picker */
+  options: string[];
+  optionTranslits?: Record<string, string>;
+  /** Exact correct vocalized Arabic option */
+  answer: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
 export type LessonQuestion =
   | McqQuestion
   | ListenQuestion
@@ -177,7 +222,9 @@ export type LessonQuestion =
   | RadioSelect3Question
   | RadioMcqQuestion
   | DictationQuestion
-  | SpeakQuestion;
+  | SpeakQuestion
+  | RoleplayChoiceQuestion
+  | DrumClozeQuestion;
 
 export type NodeKind =
   | 'lesson'
@@ -188,6 +235,7 @@ export type NodeKind =
   | 'dialogue'
   | 'listening'
   | 'video_call'
+  | 'roleplay_cloze'
   | 'hard'
   | 'trophy';
 

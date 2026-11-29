@@ -2,6 +2,7 @@ import type { FillBlankQuestion, GuidebookEntry, Lesson, LessonQuestion, ListenQ
 import { UNIT_STORIES } from './unitStories';
 import { buildUnitPodcastQuestions } from './unitPodcasts';
 import { UNIT_VIDEO_CALLS } from './unitVideoCalls';
+import { buildUnitRoleplayClozeQuestions } from './unitRoleplayCloze';
 
 export const TREASURE_CHEST_XP = 25;
 export const TREASURE_CHEST_HEARTS = 1;
@@ -5440,6 +5441,15 @@ export function expandUnitsToEightNodes(baseUnits: Unit[]): Unit[] {
             },
           ]
         : []),
+      {
+        id: `${unit.id}_rc`,
+        title: 'സംഭാഷണവും വ്യാകരണവും',
+        subtitle: 'Roleplay & Cloze · 🎭',
+        icon: '🎭',
+        nodeType: 'roleplay_cloze',
+        xpReward: 20,
+        questions: cloneQuestions(buildUnitRoleplayClozeQuestions(unit.id)),
+      },
       {
         id: `${unit.id}_n7`,
         title: pack?.hardTitle ?? 'കഠിന പരിശീലനം',

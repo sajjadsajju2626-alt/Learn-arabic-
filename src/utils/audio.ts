@@ -377,9 +377,13 @@ export function collectQuestionArabicTexts(question: LessonQuestion): string[] {
   if (question.type === 'pairs' || question.type === 'audio_pairs') {
     question.pairs.forEach((pair) => add(pair.ar));
   }
-  if (question.type === 'fill_blank') {
+  if (question.type === 'fill_blank' || question.type === 'drum_cloze') {
     question.options.forEach(add);
     add(question.sentence.replace(/_+/, question.answer.trim()).replace(/\s+/g, ' ').trim());
+  }
+  if (question.type === 'roleplay_choice') {
+    add(question.tariqAr);
+    question.options.forEach((opt) => add(opt.ar));
   }
   if (question.type === 'radio_select3') {
     question.words.forEach(add);

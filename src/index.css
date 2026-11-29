@@ -141,13 +141,20 @@
   animation: micPulseRing 1.35s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
-.no-scrollbar::-webkit-scrollbar {
+.no-scrollbar::-webkit-scrollbar,
+.drum-picker-scroll::-webkit-scrollbar {
   display: none;
 }
 
-.no-scrollbar {
+.no-scrollbar,
+.drum-picker-scroll {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.drum-picker-scroll {
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
 }
 
 @media (prefers-reduced-motion: reduce) {

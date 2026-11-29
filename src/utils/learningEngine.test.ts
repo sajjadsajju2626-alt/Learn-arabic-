@@ -70,6 +70,7 @@ import {
   LEGENDARY_HEARTS,
   LEGENDARY_QUESTION_COUNT,
   LEGENDARY_XP_REWARD,
+  matchRoleplaySpeechToOption,
   mergeAndSortLeaderboard,
   mergeCloudUserState,
   migrateLegacyCompletedIds,
@@ -132,25 +133,25 @@ const baseUser: UserState = {
   onboarded: true,
 };
 
-test('curriculum contains 35 units and 301 winding nodes (8 per unit in Units 1-14, 9 with Video Call in Units 15-35) with 28 Arabic letters', () => {
+test('curriculum contains 35 units and 336 winding nodes (9 per unit in Units 1-14, 10 with Video Call + Roleplay & Cloze in Units 15-35) with 28 Arabic letters', () => {
   assert.equal(UNITS.length, 35);
-  assert.equal(getAllLessonIds().length, 301);
+  assert.equal(getAllLessonIds().length, 336);
   assert.equal(ARABIC_ALPHABET.length, 28);
 
-  const expectedIcons8 = ['⭐', '📖', '🧩', '🎁', '📖', '🎧', '⚡', '🏆'];
-  const expectedTypes8 = ['lesson', 'practice', 'wordbank', 'chest', 'story', 'listening', 'hard', 'trophy'];
-  const expectedIcons9 = ['⭐', '📖', '🧩', '🎁', '📖', '🎧', '📹', '⚡', '🏆'];
-  const expectedTypes9 = ['lesson', 'practice', 'wordbank', 'chest', 'story', 'listening', 'video_call', 'hard', 'trophy'];
+  const expectedIcons9 = ['⭐', '📖', '🧩', '🎁', '📖', '🎧', '🎭', '⚡', '🏆'];
+  const expectedTypes9 = ['lesson', 'practice', 'wordbank', 'chest', 'story', 'listening', 'roleplay_cloze', 'hard', 'trophy'];
+  const expectedIcons10 = ['⭐', '📖', '🧩', '🎁', '📖', '🎧', '📹', '🎭', '⚡', '🏆'];
+  const expectedTypes10 = ['lesson', 'practice', 'wordbank', 'chest', 'story', 'listening', 'video_call', 'roleplay_cloze', 'hard', 'trophy'];
 
   for (const unit of UNITS) {
     const hasVideoCall = unit.number >= VIDEO_CALL_MIN_UNIT_NUMBER;
-    const expectedIcons = hasVideoCall ? expectedIcons9 : expectedIcons8;
-    const expectedTypes = hasVideoCall ? expectedTypes9 : expectedTypes8;
+    const expectedIcons = hasVideoCall ? expectedIcons10 : expectedIcons9;
+    const expectedTypes = hasVideoCall ? expectedTypes10 : expectedTypes9;
 
     assert.equal(
       unit.lessons.length,
-      hasVideoCall ? 9 : 8,
-      `${unit.id} must have ${hasVideoCall ? 9 : 8} nodes`
+      hasVideoCall ? 10 : 9,
+      `${unit.id} must have ${hasVideoCall ? 10 : 9} nodes`
     );
     assert.ok(unit.guidebook && unit.guidebook.length >= 8, `${unit.id} must have >= 8 guidebook entries`);
     assert.ok(unit.guidebookTip && unit.guidebookTip.length > 0, `${unit.id} must have a guidebook tip`);
@@ -165,6 +166,9 @@ test('curriculum contains 35 units and 301 winding nodes (8 per unit in Units 1-
         assert.equal(node.id, `${unit.id}_vc`);
         assert.equal(node.questions.length, 0);
         assert.ok(node.videoCall, `${node.id} must attach a VideoCallScenario`);
+      } else if (node.nodeType === 'roleplay_cloze') {
+        assert.equal(node.id, `${unit.id}_rc`);
+        assert.equal(node.questions.length, 6, `${node.id} must have 6 Roleplay & Cloze questions`);
       } else {
         assert.ok(node.questions.length >= 3, `${node.id} must have interactive questions`);
       }
@@ -176,9 +180,9 @@ test('Units 5 to 35 quiz nodes have Harakat, Malayalam transliteration, and mixe
   const advanced = UNITS.slice(4);
   assert.equal(advanced.length, 31);
   for (const unit of advanced) {
-    assert.equal(unit.lessons.length, unit.number >= VIDEO_CALL_MIN_UNIT_NUMBER ? 9 : 8);
+    assert.equal(unit.lessons.length, unit.number >= VIDEO_CALL_MIN_UNIT_NUMBER ? 10 : 9);
     for (const lesson of unit.lessons) {
-      if (lesson.nodeType === 'chest' || lesson.nodeType === 'video_call') continue;
+      if (lesson.nodeType === 'chest' || lesson.nodeType === 'video_call' || lesson.nodeType === 'roleplay_cloze') continue;
       assert.ok(lesson.questions.length >= 4, `${lesson.id} should have at least 4 questions`);
       for (const q of lesson.questions) {
         if ('arabic' in q && q.arabic) {
@@ -238,9 +242,9 @@ test('lesson, treasure chest, and unit unlocking progresses sequentially across 
   assert.deepEqual(migrateLegacyCompletedIds(['u1_l1', 'u1_l2', 'u2_n1']), ['u1_n1', 'u1_n2', 'u2_n1']);
 });
 
-test('unlockLessonsUpToUnit marks all 8 nodes of every preceding unit complete', () => {
+test('unlockLessonsUpToUnit marks all 9 nodes of every preceding unit complete', () => {
   const unlocked = unlockLessonsUpToUnit([], 4);
-  assert.equal(unlocked.length, 32);
+  assert.equal(unlocked.length, 36);
   assert.equal(isUnitUnlocked(4, unlocked), true);
   assert.equal(isUnitUnlocked(5, unlocked), false);
 });
@@ -297,7 +301,7 @@ test('placement test outcome unlocks up to Unit 5 for 7-8/8 and Unit 3 for 4-6/8
 
   const updated = applySessionResult(baseUser, high);
   assert.equal(updated.xp, 120);
-  assert.equal(updated.completedLessons.length, 32);
+  assert.equal(updated.completedLessons.length, 36);
   assert.equal(isUnitUnlocked(4, updated.completedLessons), true);
   assert.equal(isUnitUnlocked(5, updated.completedLessons), false);
 });
@@ -781,7 +785,7 @@ test('Units 11 to 15 have exact theme colors, key vocabulary, 8-node progression
     assert.equal(unit.id, expectedMeta[idx].id);
     assert.equal(unit.theme.bg, expectedMeta[idx].color);
     assert.equal(unit.theme.border, expectedMeta[idx].border);
-    assert.equal(unit.lessons.length, unit.number >= VIDEO_CALL_MIN_UNIT_NUMBER ? 9 : 8);
+    assert.equal(unit.lessons.length, unit.number >= VIDEO_CALL_MIN_UNIT_NUMBER ? 10 : 9);
     assert.equal(unit.lessons[3].nodeType, 'chest');
     assert.equal(unit.lessons[unit.lessons.length - 1].nodeType, 'trophy');
     assert.ok(unit.guidebook && unit.guidebook.length === 8, `${unit.id} must have 8 guidebook entries`);
@@ -811,9 +815,9 @@ test('Units 11 to 15 have exact theme colors, key vocabulary, 8-node progression
     assert.ok(serialized.includes(term), `Missing required Units 11–15 term: ${term}`);
   }
 
-  // Unit 15 (index 14) unlock & jump test verification
+  // Unit 15 (index 14) unlock & jump test verification (14*9 = 126 nodes)
   const unlockedUpTo15 = unlockLessonsUpToUnit([], 14);
-  assert.equal(unlockedUpTo15.length, 112);
+  assert.equal(unlockedUpTo15.length, 126);
   assert.equal(isUnitUnlocked(14, unlockedUpTo15), true);
   assert.equal(isLessonUnlocked('u15_n1', unlockedUpTo15), true);
   assert.equal(isLessonUnlocked('u15_n2', unlockedUpTo15), false);
@@ -839,10 +843,11 @@ test('Units 16 to 20 cover Grammar & Long-Sentence Mastery with exact colors, Ma
     assert.equal(unit.id, expectedMeta[idx].id);
     assert.equal(unit.theme.bg, expectedMeta[idx].color);
     assert.equal(unit.theme.border, expectedMeta[idx].border);
-    assert.equal(unit.lessons.length, 9);
+    assert.equal(unit.lessons.length, 10);
     assert.equal(unit.lessons[3].nodeType, 'chest');
     assert.equal(unit.lessons[6].nodeType, 'video_call');
-    assert.equal(unit.lessons[8].nodeType, 'trophy');
+    assert.equal(unit.lessons[7].nodeType, 'roleplay_cloze');
+    assert.equal(unit.lessons[9].nodeType, 'trophy');
     assert.ok(unit.guidebook && unit.guidebook.length === 8, `${unit.id} must have 8 guidebook entries`);
     assert.ok(
       unit.guidebookTip && unit.guidebookTip.includes('വ്യാകരണ നിയമം'),
@@ -872,9 +877,9 @@ test('Units 16 to 20 cover Grammar & Long-Sentence Mastery with exact colors, Ma
     assert.ok(serialized.includes(term), `Missing required Units 16–20 grammar term/sentence: ${term}`);
   }
 
-  // Unit 20 (index 19) unlock & jump test verification (14*8 + 5*9 = 157 nodes)
+  // Unit 20 (index 19) unlock & jump test verification (14*9 + 5*10 = 176 nodes)
   const unlockedUpTo20 = unlockLessonsUpToUnit([], 19);
-  assert.equal(unlockedUpTo20.length, 157);
+  assert.equal(unlockedUpTo20.length, 176);
   assert.equal(isUnitUnlocked(19, unlockedUpTo20), true);
   assert.equal(isLessonUnlocked('u20_n1', unlockedUpTo20), true);
   assert.equal(isLessonUnlocked('u20_n2', unlockedUpTo20), false);
@@ -900,10 +905,11 @@ test('Units 21 to 25 cover Advanced Fluency, Gulf Expressions & Proverbs with ex
     assert.equal(unit.id, expectedMeta[idx].id);
     assert.equal(unit.theme.bg, expectedMeta[idx].color);
     assert.equal(unit.theme.border, expectedMeta[idx].border);
-    assert.equal(unit.lessons.length, 9);
+    assert.equal(unit.lessons.length, 10);
     assert.equal(unit.lessons[3].nodeType, 'chest');
     assert.equal(unit.lessons[6].nodeType, 'video_call');
-    assert.equal(unit.lessons[8].nodeType, 'trophy');
+    assert.equal(unit.lessons[7].nodeType, 'roleplay_cloze');
+    assert.equal(unit.lessons[9].nodeType, 'trophy');
     assert.ok(unit.guidebook && unit.guidebook.length === 8, `${unit.id} must have 8 guidebook entries`);
     assert.ok(
       unit.guidebookTip && unit.guidebookTip.length > 40,
@@ -938,9 +944,9 @@ test('Units 21 to 25 cover Advanced Fluency, Gulf Expressions & Proverbs with ex
     assert.ok(serialized.includes(term), `Missing required Units 21–25 fluency/proverb term: ${term}`);
   }
 
-  // Unit 25 (index 24) unlock & jump test verification (14*8 + 10*9 = 202 nodes)
+  // Unit 25 (index 24) unlock & jump test verification (14*9 + 10*10 = 226 nodes)
   const unlockedUpTo25 = unlockLessonsUpToUnit([], 24);
-  assert.equal(unlockedUpTo25.length, 202);
+  assert.equal(unlockedUpTo25.length, 226);
   assert.equal(isUnitUnlocked(24, unlockedUpTo25), true);
   assert.equal(isLessonUnlocked('u25_n1', unlockedUpTo25), true);
   assert.equal(isLessonUnlocked('u25_n2', unlockedUpTo25), false);
@@ -966,10 +972,11 @@ test('Units 26 to 30 cover Core Arabic Grammar Mastery (Kaana, Inna, Passive, Pa
     assert.equal(unit.id, expectedMeta[idx].id);
     assert.equal(unit.theme.bg, expectedMeta[idx].color);
     assert.equal(unit.theme.border, expectedMeta[idx].border);
-    assert.equal(unit.lessons.length, 9);
+    assert.equal(unit.lessons.length, 10);
     assert.equal(unit.lessons[3].nodeType, 'chest');
     assert.equal(unit.lessons[6].nodeType, 'video_call');
-    assert.equal(unit.lessons[8].nodeType, 'trophy');
+    assert.equal(unit.lessons[7].nodeType, 'roleplay_cloze');
+    assert.equal(unit.lessons[9].nodeType, 'trophy');
     assert.ok(unit.guidebook && unit.guidebook.length === 8, `${unit.id} must have 8 guidebook entries`);
     assert.ok(
       unit.guidebookTip && unit.guidebookTip.includes('വ്യാകരണ നിയമം'),
@@ -1004,9 +1011,9 @@ test('Units 26 to 30 cover Core Arabic Grammar Mastery (Kaana, Inna, Passive, Pa
     assert.ok(serialized.includes(term), `Missing required Units 26–30 grammar term: ${term}`);
   }
 
-  // Unit 30 (index 29) unlock & jump test verification (14*8 + 15*9 = 247 nodes)
+  // Unit 30 (index 29) unlock & jump test verification (14*9 + 15*10 = 276 nodes)
   const unlockedUpTo30 = unlockLessonsUpToUnit([], 29);
-  assert.equal(unlockedUpTo30.length, 247);
+  assert.equal(unlockedUpTo30.length, 276);
   assert.equal(isUnitUnlocked(29, unlockedUpTo30), true);
   assert.equal(isLessonUnlocked('u30_n1', unlockedUpTo30), true);
   assert.equal(isLessonUnlocked('u30_n2', unlockedUpTo30), false);
@@ -1032,10 +1039,11 @@ test('Units 31 to 35 cover Classical & Modern Arabic Syntax (Relative Pronouns, 
     assert.equal(unit.id, expectedMeta[idx].id);
     assert.equal(unit.theme.bg, expectedMeta[idx].color);
     assert.equal(unit.theme.border, expectedMeta[idx].border);
-    assert.equal(unit.lessons.length, 9);
+    assert.equal(unit.lessons.length, 10);
     assert.equal(unit.lessons[3].nodeType, 'chest');
     assert.equal(unit.lessons[6].nodeType, 'video_call');
-    assert.equal(unit.lessons[8].nodeType, 'trophy');
+    assert.equal(unit.lessons[7].nodeType, 'roleplay_cloze');
+    assert.equal(unit.lessons[9].nodeType, 'trophy');
     assert.ok(unit.guidebook && unit.guidebook.length === 8, `${unit.id} must have 8 guidebook entries`);
     assert.ok(
       unit.guidebookTip && unit.guidebookTip.includes('വ്യാകരണ നിയമം'),
@@ -1066,9 +1074,9 @@ test('Units 31 to 35 cover Classical & Modern Arabic Syntax (Relative Pronouns, 
     assert.ok(serialized.includes(term), `Missing required Units 31–35 syntax term: ${term}`);
   }
 
-  // Unit 35 (index 34) unlock & jump test verification (14*8 + 20*9 = 292 nodes)
+  // Unit 35 (index 34) unlock & jump test verification (14*9 + 20*10 = 326 nodes)
   const unlockedUpTo35 = unlockLessonsUpToUnit([], 34);
-  assert.equal(unlockedUpTo35.length, 292);
+  assert.equal(unlockedUpTo35.length, 326);
   assert.equal(isUnitUnlocked(34, unlockedUpTo35), true);
   assert.equal(isLessonUnlocked('u35_n1', unlockedUpTo35), true);
   assert.equal(isLessonUnlocked('u35_n2', unlockedUpTo35), false);
@@ -1144,7 +1152,7 @@ test('buildLessonSessionQuestions delivers 10-12 unique balanced 5-type question
     const unit = UNITS[uIdx];
     const priorCompleted = unlockLessonsUpToUnit([], uIdx);
     for (const lesson of unit.lessons) {
-      if (lesson.nodeType === 'chest' || lesson.nodeType === 'video_call') continue;
+      if (lesson.nodeType === 'chest' || lesson.nodeType === 'video_call' || lesson.nodeType === 'roleplay_cloze') continue;
       checkedNodes += 1;
 
       const session = buildLessonSessionQuestions(lesson, priorCompleted, UNITS, seededRng);
@@ -1686,7 +1694,7 @@ test('Dictation ("Type What You Hear") Harakat-insensitive normalization, quick-
     const unit = UNITS[uIdx];
     const priorCompleted = unlockLessonsUpToUnit([], uIdx);
     for (const lesson of unit.lessons) {
-      if (lesson.nodeType === 'chest' || lesson.nodeType === 'video_call') continue;
+      if (lesson.nodeType === 'chest' || lesson.nodeType === 'video_call' || lesson.nodeType === 'roleplay_cloze') continue;
       const session = buildLessonSessionQuestions(lesson, priorCompleted, UNITS, rng);
       const dictations = session.filter((q) => q.type === 'dictation');
       assert.ok(
@@ -1720,14 +1728,14 @@ test('Dictation ("Type What You Hear") Harakat-insensitive normalization, quick-
 
 test('Auto-scroll progress helpers accurately resolve active lesson node, sticky unit banner index, and floating jump direction', () => {
   const allIds = getAllLessonIds();
-  assert.equal(allIds.length, 301);
+  assert.equal(allIds.length, 336);
 
   // 1. Fresh learner starts on u1_n1
   assert.equal(getActiveNodeTargetId([], UNITS), 'u1_n1');
 
   // 2. Completing Units 1-11 lands directly on Unit 12 Node 1 (u12_n1)
   const completed11Units = unlockLessonsUpToUnit([], 11);
-  assert.equal(completed11Units.length, 88);
+  assert.equal(completed11Units.length, 99);
   assert.equal(getActiveNodeTargetId(completed11Units, UNITS), 'u12_n1');
 
   // 3. Completing partial nodes in Unit 12 advances to the exact next incomplete node
@@ -1841,7 +1849,7 @@ test('Speaking Exercise (speak) strips Harakat/punctuation with 70% word-match t
     const unit = UNITS[uIdx];
     const priorCompleted = unlockLessonsUpToUnit([], uIdx);
     for (const lesson of unit.lessons) {
-      if (lesson.nodeType === 'chest' || lesson.nodeType === 'video_call') continue;
+      if (lesson.nodeType === 'chest' || lesson.nodeType === 'video_call' || lesson.nodeType === 'roleplay_cloze') continue;
       const session = buildLessonSessionQuestions(lesson, priorCompleted, UNITS, rng);
       const speakQs = session.filter((q) => q.type === 'speak');
 
@@ -2696,6 +2704,101 @@ test('every lesson, Hard Practice, Review, Legendary, and 15-question Entry Test
   }
 });
 
+test('all 35 units include dedicated Roleplay & Cloze (🎭) node with zero duplicate sentences, Audio-Only Roleplay Choice, and Drum-Picker Grammar Cloze', () => {
+  let seed = 777;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
 
+  for (let uIdx = 0; uIdx < UNITS.length; uIdx++) {
+    const unit = UNITS[uIdx];
+    const rcNode = unit.lessons.find((l) => l.nodeType === 'roleplay_cloze');
+    assert.ok(rcNode, `${unit.id} must contain a dedicated roleplay_cloze node`);
+    assert.equal(rcNode.id, `${unit.id}_rc`);
+    assert.equal(rcNode.icon, '🎭');
+    assert.equal(rcNode.title, 'സംഭാഷണവും വ്യാകരണവും');
 
+    // Positioned directly before Hard Practice (_n7)
+    const rcIdx = unit.lessons.findIndex((l) => l.id === `${unit.id}_rc`);
+    const hardIdx = unit.lessons.findIndex((l) => l.id === `${unit.id}_n7`);
+    assert.equal(rcIdx, hardIdx - 1, `${unit.id}_rc must sit directly before ${unit.id}_n7`);
 
+    const session = buildLessonSessionQuestions(rcNode, unlockLessonsUpToUnit([], uIdx), UNITS, rng);
+    assert.equal(session.length, 6, `${rcNode.id} session must deliver 6 questions`);
+
+    const seenArKeys = new Set<string>();
+    let rpCount = 0;
+    let drumCount = 0;
+
+    session.forEach((q, idx) => {
+      assert.equal(
+        shouldShowArabicPromptCard(q),
+        false,
+        `${rcNode.id}#${idx} must not render generic Arabic prompt card`
+      );
+      const arKey = getQuestionArabicSourceKey(q);
+      assert.ok(arKey.length > 0, `${rcNode.id}#${idx} must have non-empty Arabic key`);
+      assert.equal(seenArKeys.has(arKey), false, `${rcNode.id} duplicated Arabic sentence "${arKey}"`);
+      seenArKeys.add(arKey);
+      if (idx > 0) {
+        assert.notEqual(q.type, session[idx - 1].type, `${rcNode.id} must alternate roleplay_choice and drum_cloze`);
+      }
+
+      if (q.type === 'roleplay_choice') {
+        rpCount += 1;
+        assert.ok(q.options.length >= 2 && q.options.length <= 3, `${rcNode.id} roleplay_choice needs 2-3 options`);
+        assert.ok(q.options.some((o) => o.ar === q.answer), `${rcNode.id} roleplay_choice answer must exist in options`);
+        assert.ok(/[\u0621-\u064A]/.test(q.tariqAr), `${rcNode.id} Tariq line must be Arabic`);
+        assert.ok(q.tariqMl.trim().length > 0 && q.tariqTr.trim().length > 0);
+
+        const audioTexts = collectQuestionArabicTexts(q);
+        assert.ok(audioTexts.includes(q.tariqAr.trim()), `${rcNode.id} must preload Tariq spoken line`);
+        for (const opt of q.options) {
+          assert.ok(audioTexts.includes(opt.ar.trim()), `${rcNode.id} must preload response option`);
+        }
+
+        // Evaluation
+        assert.equal(evaluateQuestionAnswer(q, q.answer, []).correct, true);
+        const wrongOpt = q.options.find((o) => o.ar !== q.answer)!;
+        assert.equal(evaluateQuestionAnswer(q, wrongOpt.ar, []).correct, false);
+      } else if (q.type === 'drum_cloze') {
+        drumCount += 1;
+        assert.ok(q.sentence.includes('______'), `${rcNode.id} drum_cloze must include blank ______`);
+        assert.ok(q.options.length >= 3 && q.options.length <= 4, `${rcNode.id} drum_cloze needs 3-4 wheel options`);
+        assert.ok(q.options.includes(q.answer), `${rcNode.id} drum_cloze answer must be in options`);
+        assert.ok(q.grammarTipMl.trim().length > 0, `${rcNode.id} drum_cloze needs Malayalam grammar tip`);
+        assert.ok(q.meaningMl.trim().length > 0, `${rcNode.id} drum_cloze needs Malayalam meaning`);
+
+        const audioTexts = collectQuestionArabicTexts(q);
+        assert.ok(audioTexts.includes(buildFilledSentence(q.sentence, q.answer)));
+
+        // Evaluation
+        assert.equal(evaluateQuestionAnswer(q, q.answer, []).correct, true);
+        const wrongChoice = q.options.find((o) => o !== q.answer)!;
+        assert.equal(evaluateQuestionAnswer(q, wrongChoice, []).correct, false);
+      } else {
+        assert.fail(`${rcNode.id} unexpected question type: ${q.type}`);
+      }
+    });
+
+    assert.equal(rpCount, 3, `${rcNode.id} must have 3 roleplay_choice questions`);
+    assert.equal(drumCount, 3, `${rcNode.id} must have 3 drum_cloze questions`);
+  }
+
+  // Speech recognition option matcher matches unvocalized Arabic cleanly and rejects unrelated speech
+  const u18Rc = UNITS[17].lessons.find((l) => l.id === 'u18_rc')!;
+  const rpSample = u18Rc.questions.find((q) => q.type === 'roleplay_choice')!;
+  assert.equal(rpSample.type, 'roleplay_choice');
+  const correctOption = rpSample.options.find((o) => o.ar === rpSample.answer)!;
+  const unvocalizedSpoken = normalizeArabicSpeech(correctOption.ar);
+  const matched = matchRoleplaySpeechToOption(unvocalizedSpoken, rpSample.options);
+  assert.ok(matched, 'Unvocalized spoken Arabic must match its corresponding roleplay card');
+  assert.equal(matched.option.ar, correctOption.ar);
+  assert.equal(matchRoleplaySpeechToOption('تفاحة برتقال موزة سيارة', rpSample.options), null);
+
+  // Mistake review re-queues missed roleplay_choice and drum_cloze cleanly in lesson mode
+  const drumSample = u18Rc.questions.find((q) => q.type === 'drum_cloze')!;
+  assert.equal(enqueueMistakeForReview([rpSample], rpSample, 'lesson').length, 2);
+  assert.equal(enqueueMistakeForReview([drumSample], drumSample, 'lesson').length, 2);
+});

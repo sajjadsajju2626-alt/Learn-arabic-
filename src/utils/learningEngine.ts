@@ -7,6 +7,7 @@ import type {
   Lesson,
   LessonQuestion,
   PairsQuestion,
+  RoleplayChoiceOption,
   SessionMode,
   SessionResult,
   SessionVariant,
@@ -378,6 +379,42 @@ export function evaluateSpeechMatch(
   };
 }
 
+export interface RoleplaySpeechMatchResult {
+  option: RoleplayChoiceOption;
+  evaluation: SpeechEvaluationResult;
+}
+
+/**
+ * Matches a spoken Arabic transcript against 2-3 Roleplay Choice response cards.
+ * Returns the closest card meeting the speech match threshold (default 0.55).
+ */
+export function matchRoleplaySpeechToOption(
+  spokenTranscript: string,
+  options: readonly RoleplayChoiceOption[],
+  threshold = 0.55
+): RoleplaySpeechMatchResult | null {
+  const cleaned = normalizeArabicSpeech(spokenTranscript);
+  if (!cleaned || options.length === 0) return null;
+
+  let bestOption: RoleplayChoiceOption | null = null;
+  let bestEval: SpeechEvaluationResult | null = null;
+
+  for (const opt of options) {
+    const ev = evaluateSpeechMatch(spokenTranscript, opt.ar, threshold);
+    if (
+      !bestEval ||
+      ev.ratio > bestEval.ratio ||
+      (ev.ratio === bestEval.ratio && ev.matchedCount > bestEval.matchedCount)
+    ) {
+      bestOption = opt;
+      bestEval = ev;
+    }
+  }
+
+  if (!bestOption || !bestEval || !bestEval.matched) return null;
+  return { option: bestOption, evaluation: bestEval };
+}
+
 export function isPodcastQuestion(question: LessonQuestion): boolean {
   return (
     question.type === 'radio_tf' ||
@@ -578,9 +615,13 @@ export function enqueueMistakeForReview(
     (cloned.type === 'mcq' ||
       cloned.type === 'listen' ||
       cloned.type === 'fill_blank' ||
+      cloned.type === 'drum_cloze' ||
       cloned.type === 'radio_mcq') &&
     Array.isArray(cloned.options)
   ) {
+    cloned.options = shuffleArray(cloned.options, rng);
+  }
+  if (cloned.type === 'roleplay_choice' && Array.isArray(cloned.options)) {
     cloned.options = shuffleArray(cloned.options, rng);
   }
   if (cloned.type === 'radio_select3' && Array.isArray(cloned.words)) {
@@ -617,10 +658,21 @@ export function evaluateQuestionAnswer(
     };
   }
 
-  if (question.type === 'fill_blank') {
+  if (question.type === 'fill_blank' || question.type === 'drum_cloze') {
     return {
       correct: selectedOption === question.answer,
       expectedDisplay: buildFilledSentence(question.sentence, question.answer),
+    };
+  }
+  if (question.type === 'roleplay_choice') {
+    const isExact = selectedOption === question.answer;
+    const isNormMatch =
+      !isExact &&
+      Boolean(selectedOption) &&
+      normalizeWordBankText(selectedOption!) === normalizeWordBankText(question.answer);
+    return {
+      correct: isExact || isNormMatch,
+      expectedDisplay: question.answer,
     };
   }
   if (question.type === 'wordbank') {
@@ -892,10 +944,16 @@ export function fisherYatesShuffle<T>(
  *   (`!isArabicWords`), never when building an Arabic sentence from Malayalam.
  */
 export function shouldShowArabicPromptCard(question: LessonQuestion): boolean {
-  if (!('arabic' in question) || !question.arabic) {
+  if (
+    question.type === 'dictation' ||
+    question.type === 'speak' ||
+    question.type === 'roleplay_choice' ||
+    question.type === 'drum_cloze' ||
+    isPodcastQuestion(question)
+  ) {
     return false;
   }
-  if (question.type === 'dictation' || question.type === 'speak' || isPodcastQuestion(question)) {
+  if (!('arabic' in question) || !question.arabic) {
     return false;
   }
   if (question.type === 'listen') {
@@ -939,9 +997,16 @@ export function prepareSessionQuestions(
       (q.type === 'mcq' ||
         q.type === 'listen' ||
         q.type === 'fill_blank' ||
+        q.type === 'drum_cloze' ||
         q.type === 'radio_mcq') &&
       Array.isArray(q.options)
     ) {
+      return {
+        ...q,
+        options: shuffleArray(q.options, rng),
+      };
+    }
+    if (q.type === 'roleplay_choice' && Array.isArray(q.options)) {
       return {
         ...q,
         options: shuffleArray(q.options, rng),
@@ -966,6 +1031,9 @@ export const ALL_QUESTION_TYPES: readonly LessonQuestion['type'][] = [
 ] as const;
 
 export function resolveLessonTargetCount(lesson: Pick<Lesson, 'nodeType'>): number {
+  if (lesson.nodeType === 'roleplay_cloze') {
+    return 6;
+  }
   if (lesson.nodeType === 'trophy' || lesson.nodeType === 'listening' || lesson.nodeType === 'hard') {
     return 12;
   }
@@ -1009,8 +1077,11 @@ export function getQuestionArabicSourceKey(
     const k = normalizeArabicSentenceKey(q.targetArabic);
     if (k) return k;
   }
-  if (q.type === 'fill_blank') {
+  if (q.type === 'fill_blank' || q.type === 'drum_cloze') {
     return normalizeArabicSentenceKey(buildFilledSentence(q.sentence, q.answer));
+  }
+  if (q.type === 'roleplay_choice') {
+    return normalizeArabicSentenceKey(q.tariqAr);
   }
   if (q.type === 'listen' || q.type === 'dictation' || q.type === 'speak') {
     return normalizeArabicSentenceKey(q.arabic);
@@ -1174,6 +1245,12 @@ export function getQuestionFingerprint(q: LessonQuestion): string {
   }
   if (q.type === 'fill_blank') {
     return `fill_blank|${norm(q.sentence)}|${norm(q.answer)}`;
+  }
+  if (q.type === 'drum_cloze') {
+    return `drum_cloze|${norm(q.sentence)}|${norm(q.answer)}`;
+  }
+  if (q.type === 'roleplay_choice') {
+    return `roleplay_choice|${norm(q.tariqAr)}|${norm(q.answer)}`;
   }
   if (q.type === 'dictation') {
     return `dictation|${normalizeArabicDictation(q.arabic)}`;
@@ -1548,6 +1625,11 @@ export function buildLessonSessionQuestions(
     tryAccept(handcrafted, q, false);
   }
 
+  // Dedicated Roleplay & Cloze node: strictly return its alternating roleplay_choice & drum_cloze set (zero duplicates)
+  if (lesson.nodeType === 'roleplay_cloze') {
+    return prepareSessionQuestions(handcrafted, rng);
+  }
+
   // 2. Spaced-Repetition pool: up to 2 review questions from earlier completed units
   //    Starting from Unit 6 onward, sample strictly from Units 5..N-1; in Unit 5, review Units 2-4 (skipping Unit 1).
   //    Never allow basic Alphabet/Harakat questions from Unit 5 onward.
@@ -1566,7 +1648,14 @@ export function buildLessonSessionQuestions(
       const hasCompletedInUnit = earlierUnit.lessons.some((l) => completedSet.has(l.id));
       if (!hasCompletedInUnit) continue;
       for (const l of earlierUnit.lessons) {
-        if (l.nodeType === 'chest' || l.nodeType === 'video_call' || l.questions.length === 0) continue;
+        if (
+          l.nodeType === 'chest' ||
+          l.nodeType === 'video_call' ||
+          l.nodeType === 'roleplay_cloze' ||
+          l.questions.length === 0
+        ) {
+          continue;
+        }
         for (const q of l.questions) {
           if (disallowBasicAlphabet && isBasicAlphabetOrHarakatQuestion(q)) continue;
           earlierPool.push(q);
@@ -1590,7 +1679,14 @@ export function buildLessonSessionQuestions(
   const siblingHandcrafted: LessonQuestion[] = [];
   if (unit) {
     for (const sibling of unit.lessons) {
-      if (sibling.id === lesson.id || sibling.nodeType === 'chest' || sibling.nodeType === 'video_call') continue;
+      if (
+        sibling.id === lesson.id ||
+        sibling.nodeType === 'chest' ||
+        sibling.nodeType === 'video_call' ||
+        sibling.nodeType === 'roleplay_cloze'
+      ) {
+        continue;
+      }
       for (const q of sibling.questions) {
         if (disallowBasicAlphabet && isBasicAlphabetOrHarakatQuestion(q)) continue;
         siblingHandcrafted.push(q);
@@ -1617,7 +1713,9 @@ export function buildLessonSessionQuestions(
   for (const { u } of otherUnits.slice(0, 6)) {
     const unitFallbackHandcrafted: LessonQuestion[] = [];
     for (const l of u.lessons) {
-      if (l.nodeType === 'chest' || l.nodeType === 'video_call') continue;
+      if (l.nodeType === 'chest' || l.nodeType === 'video_call' || l.nodeType === 'roleplay_cloze') {
+        continue;
+      }
       for (const q of l.questions) {
         if (q.type === 'speak' && !(unit && unit.number >= SPEAK_MIN_UNIT_NUMBER)) continue;
         if (disallowBasicAlphabet && isBasicAlphabetOrHarakatQuestion(q)) continue;
@@ -1753,6 +1851,8 @@ export function buildLessonSessionQuestions(
     radio_mcq: 0,
     dictation: 0,
     speak: 0,
+    roleplay_choice: 0,
+    drum_cloze: 0,
   };
   for (const q of [...handcrafted, ...spacedRepetition, ...reinforcements]) {
     typeCounts[q.type] += 1;
@@ -2061,6 +2161,7 @@ export function buildUnitJumpQuestions(
       if (
         lesson.nodeType === 'chest' ||
         lesson.nodeType === 'video_call' ||
+        lesson.nodeType === 'roleplay_cloze' ||
         lesson.questions.length === 0
       ) {
         continue;

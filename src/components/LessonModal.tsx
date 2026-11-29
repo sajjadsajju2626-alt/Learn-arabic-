@@ -29,6 +29,7 @@ import {
   getUnitNumberFromLessonId,
   isPairsQuestion,
   isPodcastQuestion,
+  matchRoleplaySpeechToOption,
   MAX_HEARTS,
   MISTAKE_REVIEW_BANNER_TEXT,
   normalizeWordBankText,
@@ -142,6 +143,10 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   >('idle');
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const speakSettledRef = useRef(false);
+  const [roleplayQuietMode, setRoleplayQuietMode] = useState(false);
+  const [roleplayRevealedHints, setRoleplayRevealedHints] = useState<Record<number, boolean>>({});
+  const [drumActiveIndex, setDrumActiveIndex] = useState(0);
+  const drumScrollRef = useRef<HTMLDivElement | null>(null);
   const [audioState, setAudioState] = useState<ArabicAudioState>(() => getArabicAudioState());
 
   const question = questionQueue[currentIndex];
@@ -153,6 +158,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const isPairs = isPairsQuestion(question);
   const isDictation = question.type === 'dictation';
   const isSpeak = question.type === 'speak';
+  const isRoleplayChoice = question.type === 'roleplay_choice';
+  const isDrumCloze = question.type === 'drum_cloze';
   const showArabicPromptCard = shouldShowArabicPromptCard(question);
   const shouldGateTranslit =
     showArabicPromptCard &&
@@ -234,13 +241,43 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     return { left, right };
   }, [question, currentIndex]);
 
-  // Preload all Arabic audio clips in this question (prompt, options, word bank, pairs, podcast)
+  const shuffledRoleplayOptions = useMemo(() => {
+    if (question.type !== 'roleplay_choice') return [];
+    return fisherYatesShuffle(question.options);
+  }, [question, currentIndex]);
+
+  const shuffledDrumOptions = useMemo(() => {
+    if (question.type !== 'drum_cloze') return [];
+    return fisherYatesShuffle(question.options);
+  }, [question, currentIndex]);
+
+  // Preload all Arabic audio clips in this question (prompt, options, word bank, pairs, podcast, roleplay, cloze)
   useEffect(() => {
     preloadArabicAudioBatch(collectQuestionArabicTexts(question));
   }, [question]);
 
-  // Auto-pronounce Arabic prompt for standard Arabic prompt cards, Podcast, Dictation, AND Speaking exercises
+  // Initialize drum-picker selection to centered item on each drum_cloze question
   useEffect(() => {
+    if (isDrumCloze && shuffledDrumOptions.length > 0) {
+      setDrumActiveIndex(0);
+      setSelectedOption(shuffledDrumOptions[0]);
+      if (drumScrollRef.current) {
+        drumScrollRef.current.scrollTop = 0;
+      }
+    }
+  }, [currentIndex, isDrumCloze, shuffledDrumOptions]);
+
+  // Auto-pronounce Arabic prompt for standard Arabic prompt cards, Podcast, Dictation, Speaking, AND Roleplay Choice
+  useEffect(() => {
+    if (question.type === 'roleplay_choice') {
+      const timer = window.setTimeout(() => {
+        speakArabic(question.tariqAr, soundEnabled, 1.0, 'roleplay-tariq');
+      }, 150);
+      return () => {
+        window.clearTimeout(timer);
+        stopArabicAudio();
+      };
+    }
     if (
       (showArabicPromptCard || isPodcast || isDictation || isSpeak) &&
       'arabic' in question &&
@@ -265,9 +302,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     return undefined;
   }, [currentIndex, question, showArabicPromptCard, isPodcast, isDictation, isSpeak, soundEnabled]);
 
-  // Detect SpeechRecognition support upfront when a Speaking question loads
+  // Detect SpeechRecognition support upfront when a Speaking or Roleplay Choice question loads
   useEffect(() => {
-    if (isSpeak) {
+    if (isSpeak || isRoleplayChoice) {
       speakSettledRef.current = false;
       if (!getSpeechRecognitionCtor()) {
         setSpeechStatus('unsupported');
@@ -276,11 +313,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
       }
     }
     return () => {
-      if (isSpeak) {
+      if (isSpeak || isRoleplayChoice) {
         stopSpeechRecognition();
       }
     };
-  }, [currentIndex, isSpeak]);
+  }, [currentIndex, isSpeak, isRoleplayChoice]);
 
   const deductHeart = () => {
     const next = Math.max(0, hearts - 1);
@@ -316,8 +353,178 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setSelectedLeft(null);
     setSelectedRight(null);
     setWrongPairFlash(null);
+    setRoleplayQuietMode(false);
+    setRoleplayRevealedHints({});
+    setDrumActiveIndex(0);
     setFeedback(null);
     setHintRevealed(false);
+  };
+
+  const evaluateRoleplayAnswer = (chosenArabic: string) => {
+    if (question.type !== 'roleplay_choice' || feedback) return;
+    stopSpeechRecognition();
+    setSelectedOption(chosenArabic);
+    const evaluation = evaluateQuestionAnswer(question, chosenArabic, []);
+    if (evaluation.correct) {
+      setScore((s) => s + 1);
+      playTone('correct', soundEnabled);
+      window.setTimeout(() => {
+        speakArabic(chosenArabic, soundEnabled, 1.0, 'roleplay-answer');
+      }, 160);
+      setFeedback({
+        isCorrect: true,
+        detail: question.explanationMl || 'കൃത്യമായ മറുപടി! താരിഖിന്റെ ചോദ്യത്തിന് അനുയോജ്യമായി മറുപടി നൽകി.',
+      });
+    } else {
+      playTone('wrong', soundEnabled);
+      deductHeart();
+      if (session.mode === 'lesson') {
+        const activeUnitNumber = getUnitNumberFromLessonId(session.lessonId) ?? undefined;
+        setQuestionQueue((prev) =>
+          enqueueMistakeForReview(prev, question, session.mode, Math.random, activeUnitNumber)
+        );
+      }
+      setFeedback({
+        isCorrect: false,
+        detail: `${question.explanationMl ? `${question.explanationMl} · ` : ''}ശരിയായ മറുപടി: ${evaluation.expectedDisplay}`,
+      });
+    }
+  };
+
+  const handleToggleRoleplayMic = () => {
+    if (question.type !== 'roleplay_choice' || feedback) return;
+    if (isListening) {
+      playTone('tap', soundEnabled);
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        stopSpeechRecognition();
+      }
+      return;
+    }
+
+    const SpeechRec = getSpeechRecognitionCtor();
+    if (!SpeechRec) {
+      setSpeechStatus('unsupported');
+      return;
+    }
+
+    stopArabicAudio();
+    playTone('tap', soundEnabled);
+    speakSettledRef.current = false;
+    setSpeechStatus('idle');
+    setSpokenTranscript('');
+
+    try {
+      const recognition = new SpeechRec();
+      recognition.lang = 'ar-SA';
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      recognition.maxAlternatives = 3;
+      recognitionRef.current = recognition;
+
+      let latestTranscript = '';
+      let matchedOptionAr: string | null = null;
+
+      recognition.onstart = () => {
+        setIsListening(true);
+      };
+
+      recognition.onresult = (event) => {
+        if (speakSettledRef.current) return;
+        const primaryParts: string[] = [];
+        const altCandidates: string[] = [];
+        let hasFinal = false;
+
+        for (let i = 0; i < event.results.length; i++) {
+          const res = event.results[i];
+          if (res?.isFinal) hasFinal = true;
+          if (res && res.length > 0 && res[0]?.transcript) {
+            primaryParts.push(res[0].transcript.trim());
+          }
+        }
+        const combinedPrimary = primaryParts.join(' ').trim();
+        if (combinedPrimary) altCandidates.push(combinedPrimary);
+
+        const lastRes = event.results[event.results.length - 1];
+        if (lastRes && lastRes.length > 1) {
+          const prefix = primaryParts.slice(0, -1).join(' ').trim();
+          for (let a = 1; a < lastRes.length; a++) {
+            const altText = `${prefix} ${lastRes[a]?.transcript ?? ''}`.trim();
+            if (altText) altCandidates.push(altText);
+          }
+        }
+
+        let bestMatch = matchRoleplaySpeechToOption(combinedPrimary, shuffledRoleplayOptions, 0.55);
+        let bestText = combinedPrimary;
+        for (const cand of altCandidates) {
+          const m = matchRoleplaySpeechToOption(cand, shuffledRoleplayOptions, 0.55);
+          if (m && (!bestMatch || m.evaluation.ratio > bestMatch.evaluation.ratio)) {
+            bestMatch = m;
+            bestText = cand;
+          }
+        }
+
+        latestTranscript = bestText;
+        setSpokenTranscript(bestText);
+
+        if (bestMatch) {
+          matchedOptionAr = bestMatch.option.ar;
+          setSelectedOption(bestMatch.option.ar);
+          if (hasFinal || bestMatch.evaluation.ratio >= 0.72) {
+            speakSettledRef.current = true;
+            evaluateRoleplayAnswer(bestMatch.option.ar);
+          }
+        }
+      };
+
+      recognition.onerror = (event) => {
+        const code = event?.error ?? '';
+        stopSpeechRecognition();
+        if (speakSettledRef.current) return;
+        if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+          setSpeechStatus('denied');
+        } else if (code === 'no-speech') {
+          setSpeechStatus('no-speech');
+        } else if (code !== 'aborted') {
+          setSpeechStatus('retry');
+        }
+      };
+
+      recognition.onend = () => {
+        recognitionRef.current = null;
+        setIsListening(false);
+        if (speakSettledRef.current) return;
+        if (matchedOptionAr) {
+          speakSettledRef.current = true;
+          evaluateRoleplayAnswer(matchedOptionAr);
+        } else if (latestTranscript) {
+          setSpeechStatus('retry');
+        }
+      };
+
+      recognition.start();
+    } catch {
+      stopSpeechRecognition();
+      setSpeechStatus('unsupported');
+    }
+  };
+
+  const selectDrumOptionByIndex = (idx: number, speakWord = true) => {
+    if (question.type !== 'drum_cloze' || feedback) return;
+    const clamped = Math.max(0, Math.min(shuffledDrumOptions.length - 1, idx));
+    setDrumActiveIndex(clamped);
+    const opt = shuffledDrumOptions[clamped];
+    if (opt) {
+      setSelectedOption(opt);
+      if (speakWord) {
+        playTone('tap', soundEnabled);
+        speakArabic(opt, soundEnabled, 1.0, 'drum-option');
+      }
+    }
+    if (drumScrollRef.current) {
+      drumScrollRef.current.scrollTo({ top: clamped * 56, behavior: 'smooth' });
+    }
   };
 
   const handleToggleSpeakMic = () => {
@@ -581,19 +788,26 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     (question.type === 'mcq' ||
     question.type === 'listen' ||
     question.type === 'fill_blank' ||
+    question.type === 'drum_cloze' ||
     question.type === 'radio_tf' ||
     question.type === 'radio_mcq'
       ? selectedOption !== null
-      : question.type === 'wordbank'
-        ? wordBankSelected.length > 0
-        : question.type === 'radio_select3'
-          ? podcastSelectedWords.length === 3
-          : question.type === 'dictation'
-            ? dictationInput.trim().length > 0
-            : false);
+      : question.type === 'roleplay_choice'
+        ? selectedOption !== null
+        : question.type === 'wordbank'
+          ? wordBankSelected.length > 0
+          : question.type === 'radio_select3'
+            ? podcastSelectedWords.length === 3
+            : question.type === 'dictation'
+              ? dictationInput.trim().length > 0
+              : false);
 
   const handleCheck = () => {
     if (!canCheck) return;
+    if (question.type === 'roleplay_choice' && selectedOption) {
+      evaluateRoleplayAnswer(selectedOption);
+      return;
+    }
     const evaluation = evaluateQuestionAnswer(
       question,
       question.type === 'dictation' ? dictationInput : selectedOption,
@@ -607,7 +821,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     if (evaluation.correct) {
       setScore((s) => s + 1);
       playTone('correct', soundEnabled);
-      if (question.type === 'fill_blank') {
+      if (question.type === 'fill_blank' || question.type === 'drum_cloze') {
         const filled = buildFilledSentence(question.sentence, question.answer);
         window.setTimeout(() => {
           speakArabic(filled, soundEnabled, 1.0, 'lesson-filled');
@@ -2147,6 +2361,572 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                       </div>
                     )}
                   </div>
+                </div>
+              );
+            })()}
+
+            {/* Exercise Type A — Audio-Only Roleplay Choice ("താരിഖിനോട് മറുപടി പറയുക / Respond to Tariq") */}
+            {question.type === 'roleplay_choice' && (() => {
+              const tariqNormalBusy = audioState.sourceId === 'roleplay-tariq';
+              const tariqNormalLoading = tariqNormalBusy && audioState.status === 'loading';
+              const tariqNormalPlaying = tariqNormalBusy && audioState.status === 'playing';
+              const tariqSlowBusy = audioState.sourceId === 'roleplay-tariq-slow';
+              const tariqSlowLoading = tariqSlowBusy && audioState.status === 'loading';
+              const tariqSlowPlaying = tariqSlowBusy && audioState.status === 'playing';
+              const isTariqSpeaking = tariqNormalPlaying || tariqSlowPlaying;
+              const isMicUnavailable = speechStatus === 'unsupported' || speechStatus === 'denied';
+
+              return (
+                <div data-testid="roleplay-choice-exercise" className="space-y-5">
+                  {/* Animated Tariq Avatar + Audio-Only Speaker Capsule (Transcript hidden until answered) */}
+                  <div className="rounded-3xl border-2 border-b-4 border-indigo-200 dark:border-indigo-800/80 bg-gradient-to-br from-indigo-50/80 via-white to-sky-50/80 dark:from-indigo-950/50 dark:via-slate-900 dark:to-sky-950/40 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-3.5 sm:gap-4">
+                      <div className="relative shrink-0">
+                        {isTariqSpeaking && (
+                          <div
+                            aria-hidden="true"
+                            className="animate-mic-ring pointer-events-none absolute -inset-1.5 rounded-2xl border-4 border-indigo-400 dark:border-indigo-500"
+                          />
+                        )}
+                        <div
+                          aria-hidden="true"
+                          className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-indigo-100 to-sky-100 dark:from-indigo-900/80 dark:to-sky-900/80 border-2 border-b-4 border-indigo-300 dark:border-indigo-700 flex items-center justify-center text-4xl sm:text-5xl shadow-xs select-none transition-transform ${
+                            isTariqSpeaking ? 'scale-105' : ''
+                          }`}
+                        >
+                          👳‍♂️
+                        </div>
+                      </div>
+
+                      <div className="flex-1 min-w-0 space-y-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">
+                            താരിഖ് (طَارِق) പറയുന്നു
+                          </span>
+                          {isTariqSpeaking && (
+                            <span
+                              className="inline-flex items-center gap-0.5 h-4"
+                              aria-hidden="true"
+                            >
+                              {[0, 0.14, 0.28, 0.12].map((d, i) => (
+                                <span
+                                  key={i}
+                                  style={{ animationDelay: `${d}s` }}
+                                  className="animate-sound-wave w-1 h-3.5 rounded-full bg-indigo-500 dark:bg-indigo-400"
+                                />
+                              ))}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            data-testid="roleplay-play-normal"
+                            aria-label="താരിഖ് പറയുന്നത് കേൾക്കുക"
+                            onClick={() => {
+                              stopSpeechRecognition();
+                              speakArabic(question.tariqAr, soundEnabled, 1.0, 'roleplay-tariq');
+                            }}
+                            className={`btn-3d h-11 sm:h-12 px-4 sm:px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 border-b-4 border-indigo-800 text-white font-extrabold text-sm flex items-center gap-2 whitespace-nowrap transition ${
+                              tariqNormalPlaying ? 'ring-4 ring-indigo-200 dark:ring-indigo-900' : ''
+                            }`}
+                          >
+                            {tariqNormalLoading ? (
+                              <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Volume2 className="w-5 h-5" aria-hidden="true" />
+                            )}
+                            <span>കേൾക്കുക</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid="roleplay-play-slow"
+                            aria-label="പതുക്കെ കേൾക്കുക (0.65x)"
+                            title="പതുക്കെ കേൾക്കുക (0.65x)"
+                            onClick={() => {
+                              stopSpeechRecognition();
+                              speakArabic(question.tariqAr, soundEnabled, 0.65, 'roleplay-tariq-slow');
+                            }}
+                            className={`btn-3d h-11 sm:h-12 px-3 sm:px-3.5 rounded-2xl border-2 border-b-4 font-extrabold text-sm flex items-center gap-1.5 whitespace-nowrap transition ${
+                              tariqSlowBusy
+                                ? 'bg-indigo-100 dark:bg-indigo-950/70 border-indigo-500 text-indigo-700 dark:text-indigo-300'
+                                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            {tariqSlowLoading ? (
+                              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Turtle className="w-5 h-5" aria-hidden="true" />
+                            )}
+                            <span className="font-latin tabular-nums">0.65x</span>
+                          </button>
+                        </div>
+
+                        {!feedback && (
+                          <p
+                            data-testid="roleplay-hidden-hint"
+                            className="text-xs font-bold text-slate-600 dark:text-slate-300"
+                          >
+                            🎧 ശ്രദ്ധിച്ച് കേൾക്കുക · മറുപടി നൽകിയ ശേഷം താരിഖിന്റെ വാക്കുകൾ കാണാം
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Revealed Tariq Transcript ONLY after answering */}
+                    {feedback && (
+                      <div
+                        data-testid="roleplay-tariq-reveal"
+                        className="rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900/90 p-3.5 sm:p-4 animate-pop space-y-1 text-right"
+                      >
+                        <div className="text-[11px] font-extrabold text-indigo-700 dark:text-indigo-300 text-left">
+                          ✓ താരിഖ് പറഞ്ഞത് (Revealed Transcript)
+                        </div>
+                        <div
+                          dir="rtl"
+                          lang="ar"
+                          className="font-arabic text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 leading-relaxed"
+                        >
+                          {question.tariqAr}
+                        </div>
+                        {!hideTranslit && question.tariqTr && (
+                          <div dir="ltr" className="text-xs font-bold text-[#0369A1] dark:text-sky-300 text-left">
+                            {question.tariqTr}
+                          </div>
+                        )}
+                        <div dir="ltr" className="text-xs sm:text-sm font-extrabold text-slate-700 dark:text-slate-200 text-left">
+                          {question.tariqMl}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Mode Switcher Bar: Voice Mode vs Quiet Tap-to-Select Mode */}
+                  {!feedback && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
+                        {roleplayQuietMode
+                          ? '👆 അനുയോജ്യമായ മറുപടി തൊട്ട് തിരഞ്ഞെടുക്കുക'
+                          : '🎤 ശരിയായ മറുപടി ഉറക്കെ പറയുക (അല്ലെങ്കിൽ താഴെ മോഡ് മാറ്റുക)'}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="roleplay-cant-speak-btn"
+                        onClick={() => {
+                          playTone('tap', soundEnabled);
+                          stopSpeechRecognition();
+                          setRoleplayQuietMode((q) => !q);
+                        }}
+                        className="btn-3d px-3 py-1.5 rounded-xl border-2 border-b-[3px] border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-extrabold text-xs whitespace-nowrap transition"
+                      >
+                        {roleplayQuietMode
+                          ? '🎤 സംസാരിച്ച് മറുപടി നൽകാം'
+                          : "🔇 ഇപ്പോൾ സംസാരിക്കാൻ കഴിയില്ല (Can't speak now)"}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Voice Mode Mic Bar */}
+                  {!feedback && !roleplayQuietMode && (
+                    <div className="space-y-2.5">
+                      <div className="relative w-full flex items-center justify-center">
+                        {isListening && (
+                          <div
+                            aria-hidden="true"
+                            className="animate-mic-ring pointer-events-none absolute inset-0 rounded-2xl border-4 border-[#1CB0F6]"
+                          />
+                        )}
+                        <button
+                          type="button"
+                          data-testid="roleplay-mic-btn"
+                          disabled={isMicUnavailable}
+                          aria-pressed={isListening}
+                          onClick={handleToggleRoleplayMic}
+                          className={`btn-3d relative w-full min-h-[56px] px-5 py-3 rounded-2xl border-b-4 font-extrabold text-sm sm:text-base flex items-center justify-center gap-2.5 transition ${
+                            isMicUnavailable
+                              ? 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed'
+                              : isListening
+                                ? 'bg-[#0284C7] border-[#0369A1] text-white shadow-md ring-4 ring-sky-200 dark:ring-sky-900'
+                                : 'bg-[#1CB0F6] hover:bg-[#0EA5E9] border-[#1177A8] text-white'
+                          }`}
+                        >
+                          {isListening ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 h-6" aria-hidden="true">
+                                {[0, 0.14, 0.28, 0.16].map((d, i) => (
+                                  <span
+                                    key={i}
+                                    style={{ animationDelay: `${d}s` }}
+                                    className="animate-sound-wave w-1.5 h-5 rounded-full bg-white"
+                                  />
+                                ))}
+                              </span>
+                              <span className="whitespace-nowrap">കേൾക്കുന്നു... മറുപടി പറയൂ</span>
+                            </>
+                          ) : isMicUnavailable ? (
+                            <>
+                              <MicOff className="w-5 h-5 shrink-0" aria-hidden="true" />
+                              <span className="whitespace-nowrap">മൈക്ക് ലഭ്യമല്ല · ടാപ്പ് മോഡ് ഉപയോഗിക്കൂ</span>
+                            </>
+                          ) : (
+                            <>
+                              <Mic className="w-5 h-5 shrink-0" aria-hidden="true" />
+                              <span className="whitespace-nowrap">
+                                {speechStatus === 'retry' || speechStatus === 'no-speech'
+                                  ? '🎤 വീണ്ടും മറുപടി പറയുക'
+                                  : '🎤 തിരഞ്ഞെടുത്ത മറുപടി സംസാരിക്കുക'}
+                              </span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      {(isListening || spokenTranscript) && (
+                        <div
+                          data-testid="roleplay-live-transcript"
+                          className="rounded-2xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40 px-4 py-2.5 text-center"
+                        >
+                          <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            നിങ്ങൾ പറഞ്ഞത് (Recognized Arabic)
+                          </div>
+                          <div dir="rtl" lang="ar" className="font-arabic text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
+                            {spokenTranscript || '...'}
+                          </div>
+                        </div>
+                      )}
+
+                      {(speechStatus === 'retry' || speechStatus === 'no-speech') && (
+                        <div
+                          role="status"
+                          className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 px-3.5 py-2 text-center text-xs font-bold text-amber-900 dark:text-amber-200"
+                        >
+                          {speechStatus === 'no-speech'
+                            ? 'ശബ്ദം കേട്ടില്ല — മൈക്ക് അമർത്തി വീണ്ടും പറയൂ, അല്ലെങ്കിൽ "ഇപ്പോൾ സംസാരിക്കാൻ കഴിയില്ല" തിരഞ്ഞെടുക്കൂ.'
+                            : 'താഴെയുള്ള മറുപടികളിലൊന്ന് വ്യക്തമായി പറയൂ — അല്ലെങ്കിൽ ടാപ്പ് മോഡിലേക്ക് മാറാം.'}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 2–3 Full-Sentence Vocalized Arabic Response Cards */}
+                  <div data-testid="roleplay-options" className="space-y-3">
+                    {shuffledRoleplayOptions.map((opt, idx) => {
+                      const isSelected = selectedOption === opt.ar;
+                      const isCorrectOpt = opt.ar === question.answer;
+                      const showMlHint = Boolean(feedback) || Boolean(roleplayRevealedHints[idx]);
+
+                      let cardStyle =
+                        'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800';
+                      if (feedback) {
+                        if (isCorrectOpt) {
+                          cardStyle =
+                            'border-[#4AA802] dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100';
+                        } else if (isSelected) {
+                          cardStyle =
+                            'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
+                        }
+                      } else if (isSelected) {
+                        cardStyle =
+                          'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-100';
+                      }
+
+                      return (
+                        <div
+                          key={opt.ar}
+                          className={`rounded-2xl border-2 border-b-4 transition ${cardStyle}`}
+                        >
+                          <button
+                            type="button"
+                            data-testid={`roleplay-option-${idx}`}
+                            data-option-ar={opt.ar}
+                            disabled={Boolean(feedback)}
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              playTone('tap', soundEnabled);
+                              if (!roleplayQuietMode && !isMicUnavailable) {
+                                // In Voice Mode, tapping a card selects it AND previews audio (user can still press CHECK or speak)
+                                setSelectedOption(opt.ar);
+                                speakArabic(opt.ar, soundEnabled, 1.0, `roleplay-opt-${idx}`);
+                              } else {
+                                setSelectedOption(opt.ar);
+                                speakArabic(opt.ar, soundEnabled, 1.0, `roleplay-opt-${idx}`);
+                              }
+                            }}
+                            className="w-full p-4 text-right flex items-center justify-between gap-3"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`w-9 h-9 rounded-xl border-2 flex items-center justify-center shrink-0 ${
+                                feedback
+                                  ? isCorrectOpt
+                                    ? 'border-emerald-600 bg-emerald-600 text-white'
+                                    : isSelected
+                                      ? 'border-rose-600 bg-rose-600 text-white'
+                                      : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-400'
+                                  : isSelected
+                                    ? 'border-[#0284C7] bg-[#0284C7] text-white'
+                                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[#0284C7] dark:text-sky-400'
+                              }`}
+                            >
+                              {feedback ? (
+                                isCorrectOpt ? (
+                                  <Check className="w-5 h-5 stroke-[3]" />
+                                ) : isSelected ? (
+                                  <X className="w-5 h-5 stroke-[3]" />
+                                ) : (
+                                  <Mic className="w-4 h-4" />
+                                )
+                              ) : roleplayQuietMode ? (
+                                <span className="text-xs font-extrabold tabular-nums">{idx + 1}</span>
+                              ) : (
+                                <Mic className="w-4 h-4" />
+                              )}
+                            </span>
+
+                            <div className="flex-1 min-w-0">
+                              <div
+                                dir="rtl"
+                                lang="ar"
+                                className="font-arabic text-2xl sm:text-[26px] font-bold leading-relaxed"
+                              >
+                                {opt.ar}
+                              </div>
+                              {showMlHint && (
+                                <div dir="ltr" className="mt-1 space-y-0.5 text-left">
+                                  {!hideTranslit && opt.tr && (
+                                    <div className="text-xs font-bold text-[#0369A1] dark:text-sky-300">
+                                      {opt.tr}
+                                    </div>
+                                  )}
+                                  <div className="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300">
+                                    {opt.ml}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </button>
+
+                          {!feedback && (
+                            <div className="px-4 pb-2.5 pt-0 flex items-center justify-end gap-2 border-t border-black/5 dark:border-white/5">
+                              <button
+                                type="button"
+                                data-testid={`roleplay-hint-btn-${idx}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  playTone('tap', soundEnabled);
+                                  setRoleplayRevealedHints((prev) => ({
+                                    ...prev,
+                                    [idx]: !prev[idx],
+                                  }));
+                                }}
+                                className="text-[11px] font-extrabold text-indigo-700 dark:text-indigo-300 hover:underline py-1"
+                              >
+                                {showMlHint ? 'അർത്ഥം മറയ്ക്കുക' : '💡 അർത്ഥം കാണുക (Hint)'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Exercise Type B — Drum-Picker Grammar Cloze ("വിട്ടഭാഗം പൂരിപ്പിക്കുക / Fill in the Blanks") */}
+            {question.type === 'drum_cloze' && (() => {
+              const parts = question.sentence.split(/_+/);
+              const beforeBlank = parts[0] ?? '';
+              const afterBlank = parts[1] ?? '';
+              const liveWord = selectedOption ?? shuffledDrumOptions[drumActiveIndex] ?? '';
+              const liveTr = liveWord ? question.optionTranslits?.[liveWord] : null;
+
+              const slotTone = feedback
+                ? feedback.isCorrect
+                  ? 'border-[#4AA802] dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-[#2E7D00] dark:text-emerald-300'
+                  : 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
+                : 'border-[#0284C7] dark:border-sky-400 bg-sky-50/90 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-200';
+
+              return (
+                <div data-testid="drum-cloze-exercise" className="space-y-5">
+                  {/* Character Avatar + Grammar Tip Speech Bubble */}
+                  <div className="flex items-start gap-3 sm:gap-4">
+                    <div
+                      aria-hidden="true"
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-amber-50 to-indigo-50 dark:from-amber-950/60 dark:to-indigo-950/60 border-2 border-b-4 border-indigo-200 dark:border-indigo-800 flex items-center justify-center text-4xl sm:text-5xl shrink-0 shadow-xs select-none"
+                    >
+                      {question.avatar ?? '🧕'}
+                    </div>
+
+                    <div
+                      data-testid="drum-cloze-tip"
+                      className="relative flex-1 bg-indigo-50/80 dark:bg-indigo-950/50 border-2 border-b-4 border-indigo-200 dark:border-indigo-800 rounded-2xl px-4 py-3.5 shadow-xs"
+                    >
+                      <div
+                        aria-hidden="true"
+                        className="absolute -left-2.5 top-5 w-4 h-4 bg-indigo-50 dark:bg-indigo-950 border-l-2 border-b-2 border-indigo-200 dark:border-indigo-800 rotate-45"
+                      />
+                      <div className="text-[11px] font-extrabold text-indigo-700 dark:text-indigo-300">
+                        💡 വ്യാകരണ സൂചന (Grammar Tip)
+                      </div>
+                      <p className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 mt-1 leading-relaxed">
+                        {question.grammarTipMl}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Center Arabic Sentence Card with Live-Updating Underlined Blank */}
+                  <div className="rounded-3xl border-2 border-b-4 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-3">
+                    <div
+                      dir="rtl"
+                      lang="ar"
+                      className="font-arabic text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 leading-[2.2] flex flex-wrap items-baseline justify-center gap-x-2.5 gap-y-2 text-center"
+                    >
+                      {beforeBlank.trim() && <span>{beforeBlank.trim()}</span>}
+                      <span
+                        data-testid="drum-cloze-slot"
+                        className={`inline-flex flex-col items-center justify-center align-middle min-w-[104px] sm:min-w-[124px] px-3.5 py-1 rounded-xl border-b-4 transition-all ${slotTone}`}
+                      >
+                        <span className="font-arabic text-2xl sm:text-3xl leading-snug">
+                          {liveWord || '______'}
+                        </span>
+                        {!hideTranslit && liveTr && (
+                          <span dir="ltr" className="font-sans text-[11px] font-extrabold leading-tight opacity-90">
+                            {liveTr}
+                          </span>
+                        )}
+                      </span>
+                      {afterBlank.trim() && <span>{afterBlank.trim()}</span>}
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                      <p className="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300">
+                        {question.meaningMl}
+                      </p>
+                      {feedback && (
+                        <button
+                          type="button"
+                          aria-label="പൂർണ്ണ വാക്യം കേൾക്കുക"
+                          onClick={() =>
+                            speakArabic(
+                              buildFilledSentence(question.sentence, question.answer),
+                              soundEnabled,
+                              1.0,
+                              'lesson-filled'
+                            )
+                          }
+                          className="btn-3d w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 border-b-2 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0"
+                        >
+                          <Volume2 className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Tactile Vertical Scroll-Wheel / Drum Picker */}
+                  <div className="flex items-center justify-center gap-3">
+                    <div className="flex flex-col gap-2">
+                      <button
+                        type="button"
+                        data-testid="drum-cloze-prev"
+                        aria-label="മുകളിലെ ഓപ്ഷൻ"
+                        disabled={Boolean(feedback) || drumActiveIndex <= 0}
+                        onClick={() => selectDrumOptionByIndex(drumActiveIndex - 1)}
+                        className="btn-3d w-11 h-11 rounded-xl border-2 border-b-4 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40 flex items-center justify-center"
+                      >
+                        <ChevronUp className="w-5 h-5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="drum-cloze-next"
+                        aria-label="താഴെയുള്ള ഓപ്ഷൻ"
+                        disabled={Boolean(feedback) || drumActiveIndex >= shuffledDrumOptions.length - 1}
+                        onClick={() => selectDrumOptionByIndex(drumActiveIndex + 1)}
+                        className="btn-3d w-11 h-11 rounded-xl border-2 border-b-4 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40 flex items-center justify-center"
+                      >
+                        <ChevronDown className="w-5 h-5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="relative flex-1 max-w-[300px] h-[180px] rounded-3xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900 overflow-hidden shadow-inner">
+                      {/* Top & Bottom Depth Fade Masks */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-slate-50 via-slate-50/80 to-transparent dark:from-slate-900 dark:via-slate-900/80 z-20"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-slate-50 via-slate-50/80 to-transparent dark:from-slate-900 dark:via-slate-900/80 z-20"
+                      />
+
+                      {/* Center Rounded Highlight Window */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 h-[56px] rounded-2xl border-2 border-[#0284C7] dark:border-sky-400 bg-white/90 dark:bg-slate-800/90 shadow-xs z-10"
+                      />
+
+                      {/* Scrollable Snap Wheel */}
+                      <div
+                        ref={drumScrollRef}
+                        data-testid="drum-cloze-wheel"
+                        role="listbox"
+                        aria-label="ശരിയായ അറബി വാക്ക് തിരഞ്ഞെടുക്കുക"
+                        onScroll={(e) => {
+                          if (feedback) return;
+                          const el = e.currentTarget;
+                          const idx = Math.max(
+                            0,
+                            Math.min(shuffledDrumOptions.length - 1, Math.round(el.scrollTop / 56))
+                          );
+                          if (idx !== drumActiveIndex) {
+                            setDrumActiveIndex(idx);
+                            const nextOpt = shuffledDrumOptions[idx];
+                            if (nextOpt) setSelectedOption(nextOpt);
+                          }
+                        }}
+                        className="drum-picker-scroll relative z-10 h-full overflow-y-auto"
+                      >
+                        <div className="h-[62px]" aria-hidden="true" />
+                        {shuffledDrumOptions.map((opt, idx) => {
+                          const isCentered = idx === drumActiveIndex;
+                          const optTr = question.optionTranslits?.[opt];
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              role="option"
+                              aria-selected={isCentered}
+                              data-testid={`drum-option-${idx}`}
+                              data-option-ar={opt}
+                              disabled={Boolean(feedback)}
+                              onClick={() => selectDrumOptionByIndex(idx)}
+                              className={`snap-center w-full h-[56px] px-4 flex items-center justify-center gap-2 transition-all duration-150 ${
+                                isCentered
+                                  ? 'scale-105 opacity-100 text-[#0369A1] dark:text-sky-200 font-extrabold'
+                                  : 'scale-90 opacity-45 text-slate-600 dark:text-slate-400 font-bold hover:opacity-75'
+                              }`}
+                            >
+                              <span dir="rtl" lang="ar" className="font-arabic text-2xl sm:text-3xl leading-none">
+                                {opt}
+                              </span>
+                              {!hideTranslit && optTr && isCentered && (
+                                <span dir="ltr" className="text-[11px] font-bold text-[#0369A1] dark:text-sky-300">
+                                  ({optTr})
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                        <div className="h-[62px]" aria-hidden="true" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-center text-xs font-bold text-slate-500 dark:text-slate-400">
+                    ↕️ ചക്രം മുകളിലേക്കോ താഴേക്കോ ഉരുട്ടി (അല്ലെങ്കിൽ തൊട്ട്) ശരിയായ പദം തിരഞ്ഞെടുക്കുക
+                  </p>
                 </div>
               );
             })()}

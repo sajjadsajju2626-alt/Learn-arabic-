@@ -49,6 +49,19 @@ const S_CURVE_OFFSETS_9 = [
   'translate-x-0',
 ];
 
+const S_CURVE_OFFSETS_10 = [
+  'translate-x-0',
+  '-translate-x-8 sm:-translate-x-12',
+  '-translate-x-12 sm:-translate-x-18',
+  '-translate-x-8 sm:-translate-x-12',
+  'translate-x-2 sm:translate-x-3',
+  'translate-x-10 sm:translate-x-14',
+  'translate-x-12 sm:translate-x-18',
+  'translate-x-8 sm:translate-x-12',
+  'translate-x-4 sm:translate-x-6',
+  'translate-x-0',
+];
+
 export const LearningPathTab: React.FC<LearningPathTabProps> = ({
   completedLessons,
   legendaryLessons = [],
@@ -316,8 +329,14 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                 const isTrophy = lesson.nodeType === 'trophy';
                 const isStory = lesson.nodeType === 'story';
                 const isVideoCall = lesson.nodeType === 'video_call';
+                const isRoleplayCloze = lesson.nodeType === 'roleplay_cloze';
                 const isPopoverOpen = activePopoverId === lesson.id;
-                const curve = unit.lessons.length >= 9 ? S_CURVE_OFFSETS_9 : S_CURVE_OFFSETS_8;
+                const curve =
+                  unit.lessons.length >= 10
+                    ? S_CURVE_OFFSETS_10
+                    : unit.lessons.length >= 9
+                      ? S_CURVE_OFFSETS_9
+                      : S_CURVE_OFFSETS_8;
                 const offsetClass = curve[nIdx % curve.length];
 
                 return (
@@ -337,18 +356,22 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                             ? 'text-amber-600 dark:text-amber-400'
                             : isVideoCall
                               ? 'text-[#0284C7] dark:text-sky-400'
-                              : isStory
-                                ? 'text-violet-700 dark:text-violet-300'
-                                : 'text-[#357A00] dark:text-emerald-400'
+                              : isRoleplayCloze
+                                ? 'text-indigo-700 dark:text-indigo-300'
+                                : isStory
+                                  ? 'text-violet-700 dark:text-violet-300'
+                                  : 'text-[#357A00] dark:text-emerald-400'
                         }`}
                       >
                         {isChest
                           ? 'തുറക്കുക!'
                           : isVideoCall
                             ? '📹 വീഡിയോ കോൾ'
-                            : isStory
-                              ? '📖 കഥ വായിക്കാം'
-                              : 'തുടങ്ങുക'}
+                            : isRoleplayCloze
+                              ? '🎭 റോൾപ്ലേ & വ്യാകരണം'
+                              : isStory
+                                ? '📖 കഥ വായിക്കാം'
+                                : 'തുടങ്ങുക'}
                       </div>
                     )}
 
@@ -365,7 +388,9 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                                 ? 'നിധിപ്പെട്ടി തുറക്കുക'
                                 : isVideoCall
                                   ? 'വീഡിയോ കോൾ തുടങ്ങുക'
-                                  : 'ഇപ്പോൾ തുടങ്ങുക'
+                                  : isRoleplayCloze
+                                    ? 'സംഭാഷണവും വ്യാകരണവും തുടങ്ങുക'
+                                    : 'ഇപ്പോൾ തുടങ്ങുക'
                               : 'ലോക്ക് ചെയ്തിരിക്കുന്നു'
                       }`}
                       onClick={() => {
@@ -397,7 +422,9 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                               : isCurrent
                                 ? isVideoCall
                                   ? 'bg-gradient-to-b from-[#0EA5E9] to-[#0284C7] border-[#0369A1] text-white ring-8 ring-sky-200/85 dark:ring-sky-900/60'
-                                  : `${unit.theme.bg} ${unit.theme.border} text-white ring-8 ${unit.theme.ring}`
+                                  : isRoleplayCloze
+                                    ? 'bg-gradient-to-b from-violet-500 to-indigo-600 border-indigo-800 text-white ring-8 ring-indigo-200/85 dark:ring-indigo-900/60'
+                                    : `${unit.theme.bg} ${unit.theme.border} text-white ring-8 ${unit.theme.ring}`
                                 : 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed'
                       }`}
                     >
@@ -410,6 +437,8 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                           <span aria-hidden="true">🏆</span>
                         ) : isVideoCall ? (
                           <span aria-hidden="true">📹</span>
+                        ) : isRoleplayCloze ? (
+                          <span aria-hidden="true">🎭</span>
                         ) : isStory ? (
                           <span aria-hidden="true">📖</span>
                         ) : (
@@ -419,6 +448,8 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                         <span aria-hidden="true">{lesson.icon}</span>
                       ) : isVideoCall ? (
                         <span aria-hidden="true" className="opacity-55 text-2xl">📹</span>
+                      ) : isRoleplayCloze ? (
+                        <span aria-hidden="true" className="opacity-55 text-2xl">🎭</span>
                       ) : (
                         <Lock className="w-7 h-7 text-slate-400 dark:text-slate-500" aria-hidden="true" />
                       )}
