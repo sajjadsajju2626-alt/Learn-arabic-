@@ -21,10 +21,18 @@ import {
   sanitizeGeminiVideoCallPayload,
 } from './videoCallPrompt';
 import {
-  OFFLINE_ERROR_ML,
   canUseServerGeminiEndpoint,
   requestDynamicVideoCallReply,
 } from './videoCallConversation';
+import {
+  COMPLETED_VIDEO_CALLS_STORAGE_KEY,
+  OFFLINE_VIDEO_CALL_SCENARIOS,
+  buildInstantOfflineVideoCallReply,
+  markOfflineVideoCallCompleted,
+  readCompletedOfflineVideoCallIds,
+  selectNextOfflineVideoCallScenario,
+  type StorageLike,
+} from '../data/offlineVideoCallScenarios';
 import { UNIT_VIDEO_CALLS } from '../data/unitVideoCalls';
 
 test('resolveServerGeminiApiKey reads process.env.GEMINI_API_KEY automatically with ultra-fast 4s / 120-token / 0.7-temp defaults', () => {
@@ -257,27 +265,149 @@ test('requestDynamicVideoCallReply sends live user input and full history to /ap
     (err: unknown) => err instanceof Error && err.message === VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML
   );
 
-  // Offline check
-  await assert.rejects(
-    () =>
-      requestDynamicVideoCallReply(
-        {
-          userSpokenText: 'مَرْحَبًا يَا طَارِقُ',
-          scenario,
-          turnIndex: 0,
-          history: [],
-        },
-        {
-          online: false,
-          fetchImpl: mockServerFetch,
-          location: { protocol: 'https:', hostname: 'ais-pre-example.run.app' },
-        }
-      ),
-    (err: unknown) => err instanceof Error && err.message === OFFLINE_ERROR_ML
+  // Offline / GitHub Pages / Android APK check: ZERO fetch calls, instant context-matched reply
+  let fetchCalledOffline = 0;
+  const forbiddenFetch = (async () => {
+    fetchCalledOffline += 1;
+    throw new Error('fetch must NOT be called in offline / GitHub Pages / APK mode');
+  }) as typeof fetch;
+
+  const offlineReply = await requestDynamicVideoCallReply(
+    {
+      userSpokenText: scenario.turns[0].suggestedReplies[0].ar,
+      scenario,
+      turnIndex: 0,
+      history: [],
+    },
+    {
+      online: false,
+      fetchImpl: forbiddenFetch,
+      location: { protocol: 'https:', hostname: 'ais-pre-example.run.app' },
+    }
   );
+  assert.equal(fetchCalledOffline, 0);
+  assert.equal(offlineReply.source, 'offline_scenario');
+  assert.ok(/[\u064B-\u0652]/.test(offlineReply.replyArabic));
+  assert.equal(offlineReply.nextHints.length, 3);
+
+  const ghPagesReply = await requestDynamicVideoCallReply(
+    {
+      userSpokenText: scenario.turns[0].suggestedReplies[0].ar,
+      scenario,
+      turnIndex: 0,
+      history: [],
+    },
+    {
+      online: true,
+      fetchImpl: forbiddenFetch,
+      location: { protocol: 'https:', hostname: 'myuser.github.io' },
+    }
+  );
+  assert.equal(fetchCalledOffline, 0);
+  assert.equal(ghPagesReply.source, 'offline_scenario');
 
   assert.equal(isGeminiModelNotFoundError(404, 'not found'), true);
   assert.equal(isGeminiRetryableOrBusyError(503, 'High demand'), true);
   assert.equal(canUseServerGeminiEndpoint({ protocol: 'https:', hostname: 'ais-pre-example.run.app' }, true), true);
   assert.equal(canUseServerGeminiEndpoint({ protocol: 'https:', hostname: 'user.github.io' }, true), false);
+  assert.equal(canUseServerGeminiEndpoint({ protocol: 'file:', hostname: '' }, true), false);
+  assert.equal(canUseServerGeminiEndpoint({ protocol: 'capacitor:', hostname: 'localhost' }, true), false);
+  assert.equal(canUseServerGeminiEndpoint({ protocol: 'https:', hostname: 'appassets.androidplatform.net' }, true), false);
+});
+
+test('35 unique offline Video Call scenarios have full Harakat, Malayalam translations, tailored card reactions, and non-repeating completed_video_calls rotation', () => {
+  assert.equal(OFFLINE_VIDEO_CALL_SCENARIOS.length, 35);
+  assert.equal(COMPLETED_VIDEO_CALLS_STORAGE_KEY, 'completed_video_calls');
+
+  const ids = new Set<string>();
+  const topics = new Set<string>();
+
+  for (const sc of OFFLINE_VIDEO_CALL_SCENARIOS) {
+    ids.add(sc.id);
+    topics.add(sc.topicMl);
+    assert.equal(sc.turns.length, 5, `${sc.id} must have exactly 5 turns`);
+    assert.ok(/[\u064B-\u0652]/.test(sc.closingAr), `${sc.id} closingAr must have Harakat`);
+    assert.ok(sc.closingMl.trim().length > 0, `${sc.id} closingMl must be non-empty`);
+
+    for (let tIdx = 0; tIdx < sc.turns.length; tIdx += 1) {
+      const turn = sc.turns[tIdx];
+      assert.ok(/[\u064B-\u0652]/.test(turn.characterAr), `${sc.id} turn ${tIdx} characterAr must have Harakat`);
+      assert.ok(turn.characterMl.trim().length > 0, `${sc.id} turn ${tIdx} characterMl must be non-empty`);
+      assert.equal(turn.suggestedReplies.length, 3, `${sc.id} turn ${tIdx} must have 3 reply cards`);
+
+      const reactions = new Set<string>();
+      for (const card of turn.suggestedReplies) {
+        assert.ok(/[\u064B-\u0652]/.test(card.ar), `${sc.id} turn ${tIdx} card.ar must have Harakat`);
+        assert.ok(card.ml.trim().length > 0, `${sc.id} turn ${tIdx} card.ml must be non-empty`);
+        assert.ok(card.reactionAr && /[\u064B-\u0652]/.test(card.reactionAr), `${sc.id} turn ${tIdx} reactionAr must have Harakat`);
+        assert.ok(card.reactionMl && card.reactionMl.trim().length > 0, `${sc.id} turn ${tIdx} reactionMl must be non-empty`);
+        reactions.add(card.reactionAr);
+      }
+      assert.equal(reactions.size, 3, `${sc.id} turn ${tIdx} should have distinct context reactions per card`);
+    }
+  }
+
+  assert.equal(ids.size, 35, 'All 35 scenario IDs must be unique');
+  assert.equal(topics.size, 35, 'All 35 Malayalam topics must be unique');
+
+  // Verify card-specific context-matched replies & Turn 5 farewell
+  const baseScenario = UNIT_VIDEO_CALLS.u15;
+  assert.ok(baseScenario);
+  const mem = new Map<string, string>();
+  const storage: StorageLike = {
+    getItem: (k) => mem.get(k) ?? null,
+    setItem: (k, v) => {
+      mem.set(k, v);
+    },
+  };
+
+  const firstScenario = selectNextOfflineVideoCallScenario(baseScenario, storage);
+  assert.equal(firstScenario.offlineScenarioId, 'vc_sc_1');
+  const card0 = firstScenario.turns[0].suggestedReplies[0];
+  const card2 = firstScenario.turns[0].suggestedReplies[2];
+  const replyFromCard0 = buildInstantOfflineVideoCallReply({
+    userSpokenText: card0.ar,
+    scenario: firstScenario,
+    turnIndex: 0,
+  });
+  const replyFromCard2 = buildInstantOfflineVideoCallReply({
+    userSpokenText: card2.ar,
+    scenario: firstScenario,
+    turnIndex: 0,
+  });
+  assert.notEqual(replyFromCard0.replyArabic, replyFromCard2.replyArabic);
+  assert.ok(replyFromCard0.replyArabic.includes(card0.reactionAr!));
+  assert.ok(replyFromCard2.replyArabic.includes(card2.reactionAr!));
+  assert.ok(replyFromCard0.replyArabic.includes(firstScenario.turns[1].characterAr));
+  assert.ok(replyFromCard0.replyMalayalam.includes(card0.reactionMl!));
+  assert.equal(replyFromCard0.nextHints.length, 3);
+  assert.equal(replyFromCard0.nextHints[0].ar, firstScenario.turns[1].suggestedReplies[0].ar);
+  assert.equal(replyFromCard0.isFinalTurn, false);
+
+  const turn5Reply = buildInstantOfflineVideoCallReply({
+    userSpokenText: firstScenario.turns[4].suggestedReplies[1].ar,
+    scenario: firstScenario,
+    turnIndex: 4,
+  });
+  assert.equal(turn5Reply.isFinalTurn, true);
+  assert.equal(turn5Reply.nextHints.length, 0);
+  assert.ok(turn5Reply.replyArabic.includes(firstScenario.closingAr!));
+  assert.ok(turn5Reply.replyMalayalam.includes(firstScenario.closingMl!));
+
+  // Verify full 35-call rotation without repeats + clean wrap-around on call #36
+  const seenOrder: string[] = [];
+  for (let i = 0; i < 35; i += 1) {
+    const picked = selectNextOfflineVideoCallScenario(baseScenario, storage);
+    assert.ok(picked.offlineScenarioId);
+    assert.equal(seenOrder.includes(picked.offlineScenarioId), false, `Scenario ${picked.offlineScenarioId} repeated before completing all 35`);
+    seenOrder.push(picked.offlineScenarioId);
+    markOfflineVideoCallCompleted(picked.offlineScenarioId, storage);
+  }
+  assert.equal(seenOrder.length, 35);
+  assert.equal(readCompletedOfflineVideoCallIds(storage).length, 35);
+
+  // Call #36 cleanly resets and starts a fresh cycle from vc_sc_1
+  const call36 = selectNextOfflineVideoCallScenario(baseScenario, storage);
+  assert.equal(call36.offlineScenarioId, 'vc_sc_1');
+  assert.equal(readCompletedOfflineVideoCallIds(storage).length, 0);
 });

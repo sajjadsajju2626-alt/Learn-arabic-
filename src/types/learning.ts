@@ -243,6 +243,10 @@ export interface VideoCallReplySuggestion {
   ar: string;
   tr: string;
   ml: string;
+  /** Context-matched vocalized Arabic reaction from Tariq when this option is tapped offline */
+  reactionAr?: string;
+  /** Malayalam translation of Tariq's context-matched reaction */
+  reactionMl?: string;
 }
 
 export interface VideoCallTurn {
@@ -270,6 +274,14 @@ export interface VideoCallScenario {
   sceneSettingMl: string;
   backdropImage: string;
   turns: VideoCallTurn[];
+  /** Optional offline scenario identifier tracked in localStorage ('completed_video_calls') */
+  offlineScenarioId?: string;
+  /** Optional vocalized Arabic farewell spoken after Turn 5 in offline mode */
+  closingAr?: string;
+  /** Optional Malayalam transliteration of Turn 5 farewell */
+  closingTr?: string;
+  /** Optional Malayalam translation of Turn 5 farewell */
+  closingMl?: string;
 }
 
 export interface StoryCharacter {

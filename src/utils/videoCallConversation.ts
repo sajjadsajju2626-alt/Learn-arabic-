@@ -1,4 +1,5 @@
 import type { VideoCallReplySuggestion, VideoCallScenario } from '../types/learning';
+import { buildInstantOfflineVideoCallReply } from '../data/offlineVideoCallScenarios';
 import { countSpokenArabicWords } from './learningEngine';
 import {
   GEMINI_VIDEO_CALL_TIMEOUT_MS,
@@ -20,7 +21,7 @@ export interface DynamicVideoCallResponse {
   nextHints: VideoCallReplySuggestion[];
   xpEarned: number;
   isFinalTurn: boolean;
-  source: 'gemini_server';
+  source: 'gemini_server' | 'offline_scenario';
   model?: string;
 }
 
@@ -37,6 +38,7 @@ export interface DynamicVideoCallOptions {
   fetchImpl?: typeof fetch;
   location?: { protocol?: string; hostname?: string };
   online?: boolean;
+  forceOffline?: boolean;
 }
 
 export const OFFLINE_ERROR_ML =
@@ -64,9 +66,21 @@ export function stripQuotedEcho(text: string): string {
   return sanitizeReplyArabic(String(text ?? ''));
 }
 
+const STATIC_OR_APK_HOST_SUFFIXES = [
+  '.github.io',
+  '.pages.dev',
+  '.netlify.app',
+  '.vercel.app',
+  '.surge.sh',
+  '.web.app',
+  '.firebaseapp.com',
+];
+
 /**
  * Checks whether the runtime host can reach the server-side Gemini endpoint
- * (automatically works on AI Studio Share Link, Cloud Run, localhost, and WebView APKs loading the Share Link).
+ * (true on Google AI Studio Share Link, Cloud Run, localhost Express server when online;
+ * false on GitHub Pages, Android APK WebViews / file:// / capacitor:// / appassets.androidplatform.net,
+ * other static hosts, or offline browsers).
  */
 export function canUseServerGeminiEndpoint(
   loc?: { protocol?: string; hostname?: string },
@@ -82,7 +96,8 @@ export function canUseServerGeminiEndpoint(
   const proto = String(target.protocol || '').toLowerCase();
   const host = String(target.hostname || '').toLowerCase();
   if (proto !== 'http:' && proto !== 'https:') return false;
-  if (!host || host.endsWith('.github.io')) return false;
+  if (!host || host === 'appassets.androidplatform.net') return false;
+  if (STATIC_OR_APK_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))) return false;
   return true;
 }
 
@@ -122,10 +137,11 @@ async function fetchJsonWithTimeout(
 }
 
 /**
- * Sends the user's live spoken/typed Arabic text and recent conversation history
- * to our server-side `/api/video-call-reply` route (which automatically uses
- * Google AI Studio's injected `process.env.GEMINI_API_KEY` with `gemini-2.5-flash`)
- * under a strict 4-second timeout.
+ * On GitHub Pages / Android APK / offline hosts where server-side `GEMINI_API_KEY`
+ * is not available, immediately returns Tariq's context-matched vocalized Arabic reply
+ * from the 35-scenario offline bank with ZERO network calls.
+ * On Google AI Studio (where `/api/video-call-reply` is served with `process.env.GEMINI_API_KEY`),
+ * keeps the exact live Gemini conversation flow intact.
  */
 export async function requestDynamicVideoCallReply(
   req: DynamicVideoCallRequest,
@@ -155,24 +171,26 @@ export async function requestDynamicVideoCallReply(
     throw new Error('സംസാരിച്ച അറബി വാചകം ശൂന്യമാണ്. ദയവായി വീണ്ടും സംസാരിക്കുക.');
   }
 
+  // Instant Offline Tap-to-Reply Mode on GitHub Pages / Android APK / static / offline:
+  // skip all network fetch() calls completely.
+  if (options.forceOffline || !canUseServerGeminiEndpoint(options.location, options.online)) {
+    return buildInstantOfflineVideoCallReply({
+      userSpokenText: validated.userSpokenText,
+      scenario: req.scenario,
+      turnIndex: validated.turnIndex,
+    });
+  }
+
   const isFinalTurn = validated.turnIndex + 1 >= validated.totalTurns;
   const spokenWords = Math.max(1, countSpokenArabicWords(validated.userSpokenText));
   const expectedTurnXp = Math.min(16, Math.max(2, spokenWords * 2));
 
   if (!doFetch) {
-    throw new Error(VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML);
-  }
-
-  const isOffline =
-    typeof options.online === 'boolean'
-      ? !options.online
-      : typeof navigator !== 'undefined' && navigator.onLine === false;
-  if (isOffline) {
-    throw new Error(OFFLINE_ERROR_ML);
-  }
-
-  if (!canUseServerGeminiEndpoint(options.location, options.online)) {
-    throw new Error(VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML);
+    return buildInstantOfflineVideoCallReply({
+      userSpokenText: validated.userSpokenText,
+      scenario: req.scenario,
+      turnIndex: validated.turnIndex,
+    });
   }
 
   let res: { ok: boolean; status: number; data: unknown };
@@ -206,6 +224,16 @@ export async function requestDynamicVideoCallReply(
 
   const data =
     res.data && typeof res.data === 'object' ? (res.data as Record<string, unknown>) : null;
+
+  // If the server explicitly has no GEMINI_API_KEY or endpoint does not exist (static host),
+  // gracefully deliver the instant offline scenario reply with zero error banners.
+  if (res.status === 404 || res.status === 405 || data?.error === 'NO_SERVER_KEY') {
+    return buildInstantOfflineVideoCallReply({
+      userSpokenText: validated.userSpokenText,
+      scenario: req.scenario,
+      turnIndex: validated.turnIndex,
+    });
+  }
 
   if (res.ok && data && data.available === true) {
     const cleanArabic = stripQuotedEcho(
@@ -248,7 +276,7 @@ export async function requestDynamicVideoCallReply(
   }
 
   const serverError =
-    data && typeof data.error === 'string' && data.error.trim() && data.error !== 'NO_SERVER_KEY'
+    data && typeof data.error === 'string' && data.error.trim()
       ? data.error.trim()
       : '';
   throw new Error(serverError || VIDEO_CALL_BUSY_FRIENDLY_ERROR_ML);

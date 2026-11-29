@@ -18,6 +18,12 @@ import {
 } from '../utils/learningEngine';
 import { playTone, preloadArabicAudioBatch, speakArabic, stopArabicAudio } from '../utils/audio';
 import {
+  buildInstantOfflineVideoCallReply,
+  markOfflineVideoCallCompleted,
+  selectNextOfflineVideoCallScenario,
+} from '../data/offlineVideoCallScenarios';
+import {
+  canUseServerGeminiEndpoint,
   mergeSpeechTranscripts,
   requestDynamicVideoCallReply,
   type VideoCallChatEntry,
@@ -137,17 +143,23 @@ function playSoftRingChime(soundEnabled: boolean): void {
 
 export const VideoCallModal: React.FC<VideoCallModalProps> = ({
   lessonId,
-  scenario,
+  scenario: baseScenario,
   soundEnabled,
   learnerName,
   onComplete,
   onClose,
 }) => {
+  const [isOfflineTapMode] = useState<boolean>(() => !canUseServerGeminiEndpoint());
+  const [scenario] = useState<VideoCallScenario>(() =>
+    !canUseServerGeminiEndpoint()
+      ? selectNextOfflineVideoCallScenario(baseScenario)
+      : baseScenario
+  );
   const initialTurn = scenario.turns[0];
   const [stage, setStage] = useState<CallStage>('ringing');
   const [turnIndex, setTurnIndex] = useState(0);
-  const [showSubtitles, setShowSubtitles] = useState(false);
-  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [showSubtitles, setShowSubtitles] = useState(() => !canUseServerGeminiEndpoint());
+  const [showSuggestions, setShowSuggestions] = useState(() => !canUseServerGeminiEndpoint());
   const [backdropFailed, setBackdropFailed] = useState(false);
   const [isCharacterSpeaking, setIsCharacterSpeaking] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -302,8 +314,6 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
       const turnXp = Math.min(16, Math.max(2, words * 2));
 
       playTone('correct', soundEnabled);
-      setIsAdvancing(true);
-      setIsThinking(true);
       setLiveTranscript('');
       transcriptRef.current = '';
       setMicNote(null);
@@ -314,6 +324,72 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
       const updatedHistory = [...prevHistory, userEntry];
       historyRef.current = updatedHistory;
 
+      setTurnRecords((prev) => [
+        ...prev,
+        {
+          turnIndex,
+          characterAr: activePrompt.ar,
+          userReplyAr: cleaned,
+          wordCount: words,
+        },
+      ]);
+
+      // Instant Offline Tap-to-Reply Mode on GitHub Pages / Android APK / offline:
+      // Zero network fetch() calls, zero spinner wait, immediate context-matched Tariq reply.
+      if (isOfflineTapMode || !canUseServerGeminiEndpoint()) {
+        const offlineReply = buildInstantOfflineVideoCallReply({
+          userSpokenText: cleaned,
+          scenario,
+          turnIndex,
+        });
+
+        historyRef.current = [
+          ...updatedHistory,
+          { speaker: 'character', text: offlineReply.replyArabic },
+        ];
+
+        setActivePrompt({
+          ar: offlineReply.replyArabic,
+          tr: offlineReply.replyTransliteration,
+          ml: offlineReply.replyMalayalam,
+        });
+        setActiveHints(offlineReply.nextHints);
+        setChatMessages((prev) => [
+          ...prev.slice(-3),
+          {
+            id: userBubbleId,
+            speaker: 'user',
+            ar: cleaned,
+            wordCount: words,
+            xpEarned: turnXp,
+          },
+          {
+            id: `char-${turnIndex + 1}-${Date.now()}`,
+            speaker: 'character',
+            ar: offlineReply.replyArabic,
+            tr: offlineReply.replyTransliteration,
+            ml: offlineReply.replyMalayalam,
+          },
+        ]);
+        speakCharacterLine(offlineReply.replyArabic);
+
+        if (!offlineReply.isFinalTurn) {
+          setTurnIndex((idx) => Math.min(totalTurns - 1, idx + 1));
+        } else {
+          setIsAdvancing(true);
+          markOfflineVideoCallCompleted(scenario.offlineScenarioId);
+          advanceTimerRef.current = window.setTimeout(() => {
+            if (!mountedRef.current) return;
+            playTone('complete', soundEnabled);
+            setStage('summary');
+            setIsAdvancing(false);
+          }, 2200);
+        }
+        return;
+      }
+
+      setIsAdvancing(true);
+      setIsThinking(true);
       setChatMessages((prev) => [
         ...prev.slice(-4),
         {
@@ -322,16 +398,6 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
           ar: cleaned,
           wordCount: words,
           xpEarned: turnXp,
-        },
-      ]);
-
-      setTurnRecords((prev) => [
-        ...prev,
-        {
-          turnIndex,
-          characterAr: activePrompt.ar,
-          userReplyAr: cleaned,
-          wordCount: words,
         },
       ]);
 
@@ -373,6 +439,9 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
           setTurnIndex((idx) => Math.min(totalTurns - 1, idx + 1));
           setIsAdvancing(false);
         } else {
+          if (dynamicReply.source === 'offline_scenario') {
+            markOfflineVideoCallCompleted(scenario.offlineScenarioId);
+          }
           advanceTimerRef.current = window.setTimeout(() => {
             if (!mountedRef.current) return;
             playTone('complete', soundEnabled);
@@ -395,6 +464,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
     },
     [
       isAdvancing,
+      isOfflineTapMode,
       stopRecognition,
       soundEnabled,
       turnIndex,
