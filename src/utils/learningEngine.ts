@@ -1,4 +1,9 @@
 import { COMMUNITY_LEARNERS, UNITS } from '../data/curriculum';
+import {
+  READ_RESPOND_CORE_MIN_UNIT,
+  READ_RESPOND_GRADUAL_MIN_UNIT,
+  getUnitReadRespondQuestions,
+} from '../data/unitReadRespond';
 import type {
   AppTab,
   ArabicLetter,
@@ -20,6 +25,7 @@ import type {
   VowelMode,
 } from '../types/learning';
 
+export { READ_RESPOND_CORE_MIN_UNIT, READ_RESPOND_GRADUAL_MIN_UNIT };
 export const MAX_HEARTS = 5;
 export const LESSON_XP_REWARD = 15;
 export const STORY_XP_REWARD = 15;
@@ -616,6 +622,7 @@ export function enqueueMistakeForReview(
       cloned.type === 'listen' ||
       cloned.type === 'fill_blank' ||
       cloned.type === 'drum_cloze' ||
+      cloned.type === 'read_respond' ||
       cloned.type === 'radio_mcq') &&
     Array.isArray(cloned.options)
   ) {
@@ -635,7 +642,12 @@ export function evaluateQuestionAnswer(
   selectedOption: string | null,
   wordBankWords: string[]
 ): { correct: boolean; expectedDisplay: string } {
-  if (question.type === 'mcq' || question.type === 'listen' || question.type === 'radio_mcq') {
+  if (
+    question.type === 'mcq' ||
+    question.type === 'listen' ||
+    question.type === 'radio_mcq' ||
+    question.type === 'read_respond'
+  ) {
     return {
       correct: selectedOption === question.answer,
       expectedDisplay: question.answer,
@@ -949,6 +961,7 @@ export function shouldShowArabicPromptCard(question: LessonQuestion): boolean {
     question.type === 'speak' ||
     question.type === 'roleplay_choice' ||
     question.type === 'drum_cloze' ||
+    question.type === 'read_respond' ||
     isPodcastQuestion(question)
   ) {
     return false;
@@ -998,6 +1011,7 @@ export function prepareSessionQuestions(
         q.type === 'listen' ||
         q.type === 'fill_blank' ||
         q.type === 'drum_cloze' ||
+        q.type === 'read_respond' ||
         q.type === 'radio_mcq') &&
       Array.isArray(q.options)
     ) {
@@ -1082,6 +1096,9 @@ export function getQuestionArabicSourceKey(
   }
   if (q.type === 'roleplay_choice') {
     return normalizeArabicSentenceKey(q.tariqAr);
+  }
+  if (q.type === 'read_respond') {
+    return normalizeArabicSentenceKey(q.paragraphAr);
   }
   if (q.type === 'listen' || q.type === 'dictation' || q.type === 'speak') {
     return normalizeArabicSentenceKey(q.arabic);
@@ -1251,6 +1268,9 @@ export function getQuestionFingerprint(q: LessonQuestion): string {
   }
   if (q.type === 'roleplay_choice') {
     return `roleplay_choice|${norm(q.tariqAr)}|${norm(q.answer)}`;
+  }
+  if (q.type === 'read_respond') {
+    return `read_respond|${norm(q.paragraphAr)}|${norm(q.answer)}`;
   }
   if (q.type === 'dictation') {
     return `dictation|${normalizeArabicDictation(q.arabic)}`;
@@ -1443,6 +1463,15 @@ function generateDynamicUnitQuestions(
         avatar: idx % 2 === 0 ? '🧕' : '👳‍♂️',
       });
     });
+  }
+
+  // 5. Duolingo-style "Read and respond" multi-sentence paragraph comprehension —
+  //    Gradual in Units 11-15 (2 short sentences) and core in Units 16-35 (2-3 line rich paragraphs)
+  if (unit.number >= READ_RESPOND_GRADUAL_MIN_UNIT) {
+    const readRespondPool = shuffleArray(getUnitReadRespondQuestions(unit.id), rng);
+    for (const item of readRespondPool) {
+      generated.push(item);
+    }
   }
 
   return generated;
@@ -1834,6 +1863,70 @@ export function buildLessonSessionQuestions(
     }
   }
 
+  // 4e. Mix Duolingo-style "Read and respond" paragraph comprehension exercises:
+  //     Gradual in Units 11-15 (1 per session) and Core in Units 16-35 (2 per session, 1 in listening)
+  const allowReadRespond = Boolean(unit && unit.number >= READ_RESPOND_GRADUAL_MIN_UNIT);
+  const desiredReadRespondCount = !allowReadRespond
+    ? 0
+    : unit && unit.number >= READ_RESPOND_CORE_MIN_UNIT
+      ? lesson.nodeType === 'listening'
+        ? 1
+        : 2
+      : 1;
+
+  if (allowReadRespond && desiredReadRespondCount > 0) {
+    const countReadRespond = () =>
+      [...handcrafted, ...spacedRepetition, ...reinforcements].filter(
+        (q) => q.type === 'read_respond'
+      ).length;
+
+    while (countReadRespond() < desiredReadRespondCount) {
+      if (currentTotal() >= maxSessionCount) {
+        const allSoFar = [...handcrafted, ...spacedRepetition, ...reinforcements];
+        const countsByType: Record<string, number> = {};
+        for (const item of allSoFar) {
+          countsByType[item.type] = (countsByType[item.type] ?? 0) + 1;
+        }
+        const removableIdx = reinforcements.findIndex((r) => {
+          if (r.type === 'read_respond') return false;
+          if (r.type === 'speak') return countsByType.speak > 1;
+          if (r.type === 'dictation') return countsByType.dictation > desiredDictationCount;
+          if (isPodcastQuestion(r)) return allSoFar.filter(isPodcastQuestion).length > 1;
+          return (countsByType[r.type] ?? 0) > 1;
+        });
+        if (removableIdx >= 0) {
+          const [removed] = reinforcements.splice(removableIdx, 1);
+          releaseAccepted(removed);
+        } else {
+          let swappedHandcrafted = false;
+          for (let i = handcrafted.length - 1; i >= 1; i--) {
+            const item = handcrafted[i];
+            if (item.type === 'read_respond' || item.type === 'speak' || isPodcastQuestion(item)) {
+              continue;
+            }
+            if ((countsByType[item.type] ?? 0) > 1) {
+              const [removed] = handcrafted.splice(i, 1);
+              releaseAccepted(removed);
+              swappedHandcrafted = true;
+              break;
+            }
+          }
+          if (!swappedHandcrafted) break;
+        }
+      }
+
+      let addedReadRespond = false;
+      for (const cand of allCandidates) {
+        if (cand.type !== 'read_respond') continue;
+        if (tryAccept(reinforcements, cand, false)) {
+          addedReadRespond = true;
+          break;
+        }
+      }
+      if (!addedReadRespond) break;
+    }
+  }
+
   if (currentTotal() > effectiveTargetCount) {
     effectiveTargetCount = Math.min(maxSessionCount, currentTotal());
   }
@@ -1853,26 +1946,29 @@ export function buildLessonSessionQuestions(
     speak: 0,
     roleplay_choice: 0,
     drum_cloze: 0,
+    read_respond: 0,
   };
   for (const q of [...handcrafted, ...spacedRepetition, ...reinforcements]) {
     typeCounts[q.type] += 1;
   }
 
-  const fillTypes: readonly LessonQuestion['type'][] = allowSpeak
-    ? [...ALL_QUESTION_TYPES, 'dictation', 'speak']
-    : [...ALL_QUESTION_TYPES, 'dictation'];
+  const fillTypes: LessonQuestion['type'][] = [...ALL_QUESTION_TYPES, 'dictation'];
+  if (allowSpeak) fillTypes.push('speak');
+  if (allowReadRespond) fillTypes.push('read_respond');
   while (currentTotal() < effectiveTargetCount) {
     const prioritizedTypes = [...fillTypes].sort((a, b) => {
       const penA =
         (a === 'pairs' && typeCounts.pairs >= 2) ||
         (a === 'dictation' && typeCounts.dictation >= 2) ||
-        (a === 'speak' && typeCounts.speak >= 2)
+        (a === 'speak' && typeCounts.speak >= 2) ||
+        (a === 'read_respond' && typeCounts.read_respond >= Math.max(1, desiredReadRespondCount))
           ? 10
           : 0;
       const penB =
         (b === 'pairs' && typeCounts.pairs >= 2) ||
         (b === 'dictation' && typeCounts.dictation >= 2) ||
-        (b === 'speak' && typeCounts.speak >= 2)
+        (b === 'speak' && typeCounts.speak >= 2) ||
+        (b === 'read_respond' && typeCounts.read_respond >= Math.max(1, desiredReadRespondCount))
           ? 10
           : 0;
       return typeCounts[a] + penA - (typeCounts[b] + penB);
@@ -1882,6 +1978,9 @@ export function buildLessonSessionQuestions(
     for (const t of prioritizedTypes) {
       if (t === 'speak' && typeCounts.speak >= 2) continue;
       if (t === 'dictation' && typeCounts.dictation >= 2) continue;
+      if (t === 'read_respond' && typeCounts.read_respond >= Math.max(1, desiredReadRespondCount)) {
+        continue;
+      }
       for (const cand of allCandidates) {
         if (cand.type !== t) continue;
         if (tryAccept(reinforcements, cand, false)) {
@@ -1997,13 +2096,14 @@ export function buildLegendarySessionQuestions(
   const difficultyRank = (q: LessonQuestion): number => {
     if (q.type === 'dictation') return 0;
     if (q.type === 'speak') return 1;
-    if (q.type === 'wordbank' && q.isArabicWords) return 2;
-    if (q.type === 'fill_blank') return 3;
-    if (q.type === 'listen') return 4;
-    if (q.type === 'mcq' && q.isArabicOption) return 5;
-    if (q.type === 'wordbank') return 6;
-    if (q.type === 'mcq') return 7;
-    return 8;
+    if (q.type === 'read_respond') return 2;
+    if (q.type === 'wordbank' && q.isArabicWords) return 3;
+    if (q.type === 'fill_blank') return 4;
+    if (q.type === 'listen') return 5;
+    if (q.type === 'mcq' && q.isArabicOption) return 6;
+    if (q.type === 'wordbank') return 7;
+    if (q.type === 'mcq') return 8;
+    return 9;
   };
 
   const ranked = [...combined].sort((a, b) => difficultyRank(a) - difficultyRank(b));
@@ -2012,7 +2112,7 @@ export function buildLegendarySessionQuestions(
   const picked: LessonQuestion[] = [];
   const counts: Record<string, number> = {};
   const maxForType = (t: LessonQuestion['type']): number => {
-    if (t === 'dictation' || t === 'speak') return 2;
+    if (t === 'dictation' || t === 'speak' || t === 'read_respond') return 2;
     return 3;
   };
   const tryPick = (q: LessonQuestion, enforceTypeCap: boolean): boolean => {
@@ -2107,7 +2207,7 @@ export function collectStoryArabicTexts(story: UnitStory): string[] {
 type JumpBucket = 'multiple_choice' | 'translation_tiles' | 'audio_listening' | 'matching_pairs';
 
 function classifyJumpQuestionBucket(q: LessonQuestion): JumpBucket | null {
-  if (q.type === 'mcq' || q.type === 'fill_blank') return 'multiple_choice';
+  if (q.type === 'mcq' || q.type === 'fill_blank' || q.type === 'read_respond') return 'multiple_choice';
   if (q.type === 'wordbank') return 'translation_tiles';
   if (
     q.type === 'listen' ||

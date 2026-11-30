@@ -385,6 +385,9 @@ export function collectQuestionArabicTexts(question: LessonQuestion): string[] {
     add(question.tariqAr);
     question.options.forEach((opt) => add(opt.ar));
   }
+  if (question.type === 'read_respond') {
+    add(question.paragraphAr);
+  }
   if (question.type === 'radio_select3') {
     question.words.forEach(add);
   }

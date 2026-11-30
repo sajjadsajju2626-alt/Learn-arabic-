@@ -211,6 +211,40 @@ export interface DrumClozeQuestion {
   isSpacedRepetition?: boolean;
 }
 
+export interface ReadRespondWordHint {
+  /** Vocalized Arabic word matching a token inside paragraphAr */
+  ar: string;
+  /** Malayalam meaning shown when tapping the dotted-underlined Arabic word */
+  ml: string;
+  /** Optional Malayalam transliteration */
+  tr?: string;
+}
+
+export interface ReadRespondQuestion {
+  type: 'read_respond';
+  prompt: string;
+  /** Character avatar speaking/narrating the paragraph */
+  avatar: '👳‍♂️' | '🧕' | '👨‍🏫' | '👩‍🏫' | '🧔' | '🦉';
+  /** Speaker name shown beside the avatar (e.g. 'താരിഖ് · طَارِق') */
+  speakerNameMl: string;
+  /** 2–3 line vocalized Arabic paragraph with full Harakat */
+  paragraphAr: string;
+  /** Full Malayalam translation revealed after checking the answer */
+  paragraphMl: string;
+  /** Word-by-word Malayalam tap hints for dotted-underlined words */
+  wordHints: ReadRespondWordHint[];
+  /** Comprehension prompt in Malayalam */
+  questionMl: string;
+  /** Comprehension prompt in vocalized Arabic */
+  questionAr?: string;
+  /** 3 clear Malayalam/Arabic summary options testing overall comprehension */
+  options: string[];
+  /** Exact correct summary option */
+  answer: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
 export type LessonQuestion =
   | McqQuestion
   | ListenQuestion
@@ -224,7 +258,8 @@ export type LessonQuestion =
   | DictationQuestion
   | SpeakQuestion
   | RoleplayChoiceQuestion
-  | DrumClozeQuestion;
+  | DrumClozeQuestion
+  | ReadRespondQuestion;
 
 export type NodeKind =
   | 'lesson'

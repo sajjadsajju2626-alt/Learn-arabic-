@@ -49,6 +49,7 @@ import {
   subscribeArabicAudioState,
   type ArabicAudioState,
 } from '../utils/audio';
+import { tokenizeParagraphWithHints } from '../data/unitReadRespond';
 
 interface LessonModalProps {
   session: SessionConfig;
@@ -147,6 +148,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const [roleplayRevealedHints, setRoleplayRevealedHints] = useState<Record<number, boolean>>({});
   const [drumActiveIndex, setDrumActiveIndex] = useState(0);
   const drumScrollRef = useRef<HTMLDivElement | null>(null);
+  const [activeReadHintIdx, setActiveReadHintIdx] = useState<number | null>(null);
   const [audioState, setAudioState] = useState<ArabicAudioState>(() => getArabicAudioState());
 
   const question = questionQueue[currentIndex];
@@ -160,6 +162,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const isSpeak = question.type === 'speak';
   const isRoleplayChoice = question.type === 'roleplay_choice';
   const isDrumCloze = question.type === 'drum_cloze';
+  const isReadRespond = question.type === 'read_respond';
   const showArabicPromptCard = shouldShowArabicPromptCard(question);
   const shouldGateTranslit =
     showArabicPromptCard &&
@@ -251,6 +254,16 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     return fisherYatesShuffle(question.options);
   }, [question, currentIndex]);
 
+  const shuffledReadRespondOptions = useMemo(() => {
+    if (question.type !== 'read_respond') return [];
+    return fisherYatesShuffle(question.options);
+  }, [question, currentIndex]);
+
+  const readRespondTokens = useMemo(() => {
+    if (question.type !== 'read_respond') return [];
+    return tokenizeParagraphWithHints(question.paragraphAr, question.wordHints);
+  }, [question]);
+
   // Preload all Arabic audio clips in this question (prompt, options, word bank, pairs, podcast, roleplay, cloze)
   useEffect(() => {
     preloadArabicAudioBatch(collectQuestionArabicTexts(question));
@@ -267,12 +280,21 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     }
   }, [currentIndex, isDrumCloze, shuffledDrumOptions]);
 
-  // Auto-pronounce Arabic prompt for standard Arabic prompt cards, Podcast, Dictation, Speaking, AND Roleplay Choice
+  // Auto-pronounce Arabic prompt for standard Arabic prompt cards, Podcast, Dictation, Speaking, Roleplay Choice, and Read & Respond
   useEffect(() => {
     if (question.type === 'roleplay_choice') {
       const timer = window.setTimeout(() => {
         speakArabic(question.tariqAr, soundEnabled, 1.0, 'roleplay-tariq');
       }, 150);
+      return () => {
+        window.clearTimeout(timer);
+        stopArabicAudio();
+      };
+    }
+    if (question.type === 'read_respond') {
+      const timer = window.setTimeout(() => {
+        speakArabic(question.paragraphAr, soundEnabled, 1.0, 'read-respond-normal');
+      }, 160);
       return () => {
         window.clearTimeout(timer);
         stopArabicAudio();
@@ -300,7 +322,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     }
     stopArabicAudio();
     return undefined;
-  }, [currentIndex, question, showArabicPromptCard, isPodcast, isDictation, isSpeak, soundEnabled]);
+  }, [currentIndex, question, showArabicPromptCard, isPodcast, isDictation, isSpeak, isReadRespond, soundEnabled]);
 
   // Detect SpeechRecognition support upfront when a Speaking or Roleplay Choice question loads
   useEffect(() => {
@@ -356,6 +378,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setRoleplayQuietMode(false);
     setRoleplayRevealedHints({});
     setDrumActiveIndex(0);
+    setActiveReadHintIdx(null);
     setFeedback(null);
     setHintRevealed(false);
   };
@@ -789,6 +812,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     question.type === 'listen' ||
     question.type === 'fill_blank' ||
     question.type === 'drum_cloze' ||
+    question.type === 'read_respond' ||
     question.type === 'radio_tf' ||
     question.type === 'radio_mcq'
       ? selectedOption !== null
@@ -2927,6 +2951,298 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   <p className="text-center text-xs font-bold text-slate-500 dark:text-slate-400">
                     ↕️ ചക്രം മുകളിലേക്കോ താഴേക്കോ ഉരുട്ടി (അല്ലെങ്കിൽ തൊട്ട്) ശരിയായ പദം തിരഞ്ഞെടുക്കുക
                   </p>
+                </div>
+              );
+            })()}
+
+            {/* Duolingo-style "Read and respond" (വായിച്ച് ഉത്തരം കണ്ടെത്തുക) Paragraph Comprehension */}
+            {question.type === 'read_respond' && (() => {
+              const normalBusy = audioState.sourceId === 'read-respond-normal';
+              const normalLoading = normalBusy && audioState.status === 'loading';
+              const normalPlaying = normalBusy && audioState.status === 'playing';
+              const slowBusy = audioState.sourceId === 'read-respond-slow';
+              const slowLoading = slowBusy && audioState.status === 'loading';
+              const slowPlaying = slowBusy && audioState.status === 'playing';
+              const activeToken =
+                activeReadHintIdx !== null ? readRespondTokens[activeReadHintIdx] : null;
+
+              return (
+                <div data-testid="read-respond-exercise" className="space-y-5">
+                  {/* Character Avatar + Speech Bubble with 2–3 Line Vocalized Arabic Paragraph */}
+                  <div className="flex items-start gap-3 sm:gap-4">
+                    <div className="flex flex-col items-center gap-1.5 shrink-0">
+                      <div
+                        aria-hidden="true"
+                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-sky-50 to-emerald-50 dark:from-sky-950/70 dark:to-emerald-950/70 border-2 border-b-4 border-sky-200 dark:border-sky-800 flex items-center justify-center text-4xl sm:text-5xl shadow-xs select-none"
+                      >
+                        {question.avatar || '👳‍♂️'}
+                      </div>
+                      <span className="text-[11px] font-extrabold text-slate-600 dark:text-slate-300 text-center max-w-[84px] leading-tight">
+                        {question.speakerNameMl}
+                      </span>
+                    </div>
+
+                    <div
+                      data-testid="read-respond-bubble"
+                      className="relative flex-1 min-w-0 bg-white dark:bg-slate-900 border-2 border-b-4 border-slate-200 dark:border-slate-700 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3.5"
+                    >
+                      {/* Speech bubble pointer */}
+                      <div
+                        aria-hidden="true"
+                        className="absolute -left-2.5 top-6 w-4 h-4 bg-white dark:bg-slate-900 border-l-2 border-b-2 border-slate-200 dark:border-slate-700 rotate-45"
+                      />
+
+                      {/* Audio Controls + Word-Tap Hint Cue */}
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            data-testid="read-respond-audio-normal"
+                            aria-label="ഖണ്ഡിക കേൾക്കുക"
+                            data-audio-state={normalBusy ? audioState.status : 'idle'}
+                            onClick={() =>
+                              speakArabic(
+                                question.paragraphAr,
+                                soundEnabled,
+                                1.0,
+                                'read-respond-normal'
+                              )
+                            }
+                            className={`btn-3d h-11 px-3.5 rounded-xl bg-[#0284C7] border-b-4 border-[#0369A1] text-white font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 transition ${
+                              normalBusy ? 'ring-4 ring-sky-300/70 dark:ring-sky-800/80' : ''
+                            } ${normalPlaying ? 'animate-pulse' : ''}`}
+                          >
+                            {normalLoading ? (
+                              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Volume2 className="w-4 h-4" aria-hidden="true" />
+                            )}
+                            <span>കേൾക്കുക</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid="read-respond-audio-slow"
+                            aria-label="പതുക്കെ കേൾക്കുക"
+                            title="പതുക്കെ കേൾക്കുക"
+                            data-audio-state={slowBusy ? audioState.status : 'idle'}
+                            onClick={() =>
+                              speakArabic(
+                                question.paragraphAr,
+                                soundEnabled,
+                                0.65,
+                                'read-respond-slow'
+                              )
+                            }
+                            className={`btn-3d w-11 h-11 rounded-xl border-2 border-b-4 flex items-center justify-center transition ${
+                              slowBusy
+                                ? 'bg-sky-50 dark:bg-sky-950/70 border-[#0284C7] dark:border-sky-400 text-[#0369A1] dark:text-sky-300 ring-4 ring-sky-200 dark:ring-sky-900'
+                                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
+                            } ${slowPlaying ? 'animate-pulse' : ''}`}
+                          >
+                            {slowLoading ? (
+                              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Turtle className="w-4 h-4" aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
+
+                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                          വാക്കിൽ തൊട്ടാൽ അർത്ഥം കാണാം
+                        </span>
+                      </div>
+
+                      {/* Vocalized 2–3 Line Arabic Paragraph with Dotted Tap-for-Meaning Words */}
+                      <p
+                        dir="rtl"
+                        lang="ar"
+                        data-testid="read-respond-paragraph"
+                        className="font-arabic text-[22px] sm:text-[26px] font-bold text-slate-900 dark:text-slate-100 leading-[2.3] text-right"
+                      >
+                        {readRespondTokens.map((tok, idx) => {
+                          const isActive = activeReadHintIdx === idx;
+                          return (
+                            <React.Fragment key={idx}>
+                              {idx > 0 ? ' ' : ''}
+                              {tok.leadingPunct}
+                              {tok.hint ? (
+                                <button
+                                  type="button"
+                                  data-testid={`read-respond-word-${idx}`}
+                                  data-word-hint={tok.hint.ml}
+                                  aria-expanded={isActive}
+                                  onClick={() => {
+                                    playTone('tap', soundEnabled);
+                                    const nextIdx = isActive ? null : idx;
+                                    setActiveReadHintIdx(nextIdx);
+                                    if (nextIdx !== null) {
+                                      speakArabic(tok.text, soundEnabled, 0.95, 'read-respond-word');
+                                    }
+                                  }}
+                                  className={`inline font-arabic font-bold rounded-lg px-0.5 transition-colors border-b-2 border-dotted cursor-pointer ${
+                                    isActive
+                                      ? 'bg-sky-100 dark:bg-sky-900/70 text-[#0369A1] dark:text-sky-200 border-[#0284C7] dark:border-sky-400'
+                                      : 'border-sky-500/75 dark:border-sky-400/75 hover:bg-sky-50 dark:hover:bg-sky-950/60 text-slate-900 dark:text-slate-100'
+                                  }`}
+                                >
+                                  {tok.text}
+                                </button>
+                              ) : (
+                                <span>{tok.text}</span>
+                              )}
+                              {tok.trailingPunct}
+                            </React.Fragment>
+                          );
+                        })}
+                      </p>
+
+                      {/* Tapped Word Malayalam Meaning Popover Bar */}
+                      {activeToken?.hint && (
+                        <div
+                          data-testid="read-respond-word-popover"
+                          role="status"
+                          aria-live="polite"
+                          className="rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/90 dark:bg-sky-950/70 px-3.5 py-2.5 flex items-center justify-between gap-3 animate-pop"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+                            <button
+                              type="button"
+                              aria-label="വാക്ക് വീണ്ടും കേൾക്കുക"
+                              onClick={() =>
+                                speakArabic(activeToken.text, soundEnabled, 0.95, 'read-respond-word')
+                              }
+                              className="w-8 h-8 rounded-lg bg-[#0284C7] text-white flex items-center justify-center shrink-0 hover:bg-[#0369A1] transition"
+                            >
+                              <Volume2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                            <span
+                              dir="rtl"
+                              lang="ar"
+                              className="font-arabic text-xl font-bold text-slate-900 dark:text-slate-100"
+                            >
+                              {activeToken.hint.ar}
+                            </span>
+                            <span aria-hidden="true" className="text-slate-400 dark:text-slate-500 font-bold">
+                              ·
+                            </span>
+                            <span className="text-sm font-extrabold text-[#0369A1] dark:text-sky-200">
+                              {activeToken.hint.ml}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label="അർത്ഥം അടയ്ക്കുക"
+                            onClick={() => setActiveReadHintIdx(null)}
+                            className="w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-sky-100 dark:hover:bg-sky-900/60 flex items-center justify-center shrink-0"
+                          >
+                            <X className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Full Paragraph Malayalam Meaning Reveal After Answering */}
+                      {feedback && (
+                        <div
+                          data-testid="read-respond-translation"
+                          className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1 animate-pop"
+                        >
+                          <div className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                            പൂർണ്ണ മലയാളം അർത്ഥം
+                          </div>
+                          <p className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 leading-relaxed">
+                            {question.paragraphMl}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Comprehension Question in Malayalam & Vocalized Arabic */}
+                  <div className="space-y-1 pt-1">
+                    <h3
+                      data-testid="read-respond-question-ml"
+                      className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug"
+                    >
+                      {question.questionMl}
+                    </h3>
+                    <p
+                      dir="rtl"
+                      lang="ar"
+                      data-testid="read-respond-question-ar"
+                      className="font-arabic text-xl sm:text-2xl font-bold text-[#0369A1] dark:text-sky-300 text-right leading-relaxed"
+                    >
+                      {question.questionAr}
+                    </p>
+                  </div>
+
+                  {/* 3 Summary Comprehension Options */}
+                  <div data-testid="read-respond-options" className="space-y-3">
+                    {shuffledReadRespondOptions.map((opt, idx) => {
+                      const isSelected = selectedOption === opt;
+                      const isCorrectOpt = opt === question.answer;
+
+                      let btnStyle =
+                        'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800';
+                      let badgeStyle =
+                        'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+
+                      if (feedback) {
+                        if (isCorrectOpt) {
+                          btnStyle =
+                            'border-[#4AA802] dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100';
+                          badgeStyle = 'border-emerald-600 bg-emerald-600 text-white';
+                        } else if (isSelected) {
+                          btnStyle =
+                            'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
+                          badgeStyle = 'border-rose-600 bg-rose-600 text-white';
+                        } else {
+                          btnStyle =
+                            'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-400 dark:text-slate-500';
+                          badgeStyle =
+                            'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500';
+                        }
+                      } else if (isSelected) {
+                        btnStyle =
+                          'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-100';
+                        badgeStyle = 'border-[#0284C7] bg-[#0284C7] text-white';
+                      }
+
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          data-testid={`read-respond-option-${idx}`}
+                          data-option-text={opt}
+                          disabled={Boolean(feedback)}
+                          aria-pressed={isSelected}
+                          onClick={() => {
+                            playTone('tap', soundEnabled);
+                            setSelectedOption(opt);
+                          }}
+                          className={`btn-3d w-full min-h-[56px] p-4 rounded-2xl border-2 border-b-4 text-left font-bold text-sm sm:text-base flex items-center gap-3.5 transition ${btnStyle}`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`w-8 h-8 rounded-xl border-2 text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums ${badgeStyle}`}
+                          >
+                            {feedback ? (
+                              isCorrectOpt ? (
+                                <Check className="w-4 h-4 stroke-[3]" />
+                              ) : isSelected ? (
+                                <X className="w-4 h-4 stroke-[3]" />
+                              ) : (
+                                idx + 1
+                              )
+                            ) : (
+                              idx + 1
+                            )}
+                          </span>
+                          <span className="flex-1 leading-snug">{opt}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })()}

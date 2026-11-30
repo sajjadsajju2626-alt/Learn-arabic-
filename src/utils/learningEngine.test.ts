@@ -8,6 +8,13 @@ import {
   VIDEO_CALL_NODE_TITLE_ML,
 } from '../data/unitVideoCalls';
 import {
+  getUnitReadRespondQuestions,
+  READ_RESPOND_CORE_MIN_UNIT,
+  READ_RESPOND_GRADUAL_MIN_UNIT,
+  tokenizeParagraphWithHints,
+  UNIT_READ_RESPOND_QUESTIONS,
+} from '../data/unitReadRespond';
+import {
   buildFutureConjugation,
   buildPassiveConjugation,
   computeVerbUnitMastery,
@@ -2801,4 +2808,143 @@ test('all 35 units include dedicated Roleplay & Cloze (🎭) node with zero dupl
   const drumSample = u18Rc.questions.find((q) => q.type === 'drum_cloze')!;
   assert.equal(enqueueMistakeForReview([rpSample], rpSample, 'lesson').length, 2);
   assert.equal(enqueueMistakeForReview([drumSample], drumSample, 'lesson').length, 2);
+});
+
+test('Read and Respond bank covers Units 11-35 with 75 unique vocalized paragraphs, dotted word hints, and 3 summary options', () => {
+  assert.equal(READ_RESPOND_GRADUAL_MIN_UNIT, 11);
+  assert.equal(READ_RESPOND_CORE_MIN_UNIT, 16);
+
+  const unitIds = Object.keys(UNIT_READ_RESPOND_QUESTIONS);
+  assert.equal(unitIds.length, 25, 'Units 11-35 must all have Read & Respond banks');
+
+  const globalParagraphKeys = new Set<string>();
+  let totalParagraphs = 0;
+
+  for (let num = 11; num <= 35; num++) {
+    const unitId = `u${num}`;
+    const qs = getUnitReadRespondQuestions(unitId);
+    assert.equal(qs.length, 3, `${unitId} must have 3 unique Read & Respond paragraphs`);
+
+    for (const q of qs) {
+      totalParagraphs += 1;
+      assert.equal(q.type, 'read_respond');
+      assert.ok(q.avatar.trim().length > 0, `${unitId} needs character avatar`);
+      assert.ok(q.speakerNameMl.trim().length > 0, `${unitId} needs speakerNameMl`);
+      assert.ok(/[\u064B-\u0652]/.test(q.paragraphAr), `${unitId} paragraphAr must include Harakat`);
+      assert.ok(q.questionAr && /[\u064B-\u0652]/.test(q.questionAr), `${unitId} questionAr must include Harakat`);
+      assert.ok(q.paragraphMl.trim().length > 10, `${unitId} needs full Malayalam paragraph translation`);
+      assert.ok(q.questionMl.trim().length > 5, `${unitId} needs Malayalam comprehension question`);
+      assert.equal(q.options.length, 3, `${unitId} must provide exactly 3 summary options`);
+      assert.equal(new Set(q.options).size, 3, `${unitId} summary options must be distinct`);
+      assert.ok(q.options.includes(q.answer), `${unitId} exact answer must be in options`);
+
+      const sentenceCount = q.paragraphAr
+        .split(/[.؟!]+/)
+        .map((s) => s.trim())
+        .filter(Boolean).length;
+      if (num <= 15) {
+        assert.ok(
+          sentenceCount >= 2 && sentenceCount <= 3,
+          `${unitId} gradual paragraph should have 2 short sentences (got ${sentenceCount})`
+        );
+      } else {
+        assert.ok(
+          sentenceCount >= 2 && sentenceCount <= 4,
+          `${unitId} core paragraph should have 2-3 rich sentences (got ${sentenceCount})`
+        );
+      }
+
+      // Dotted word-by-word Malayalam tap hints must match tokens inside the paragraph
+      assert.ok(q.wordHints.length >= 4, `${unitId} must include at least 4 wordHints`);
+      const tokens = tokenizeParagraphWithHints(q.paragraphAr, q.wordHints);
+      const tappableCount = tokens.filter((t) => Boolean(t.hint)).length;
+      assert.ok(
+        tappableCount >= 3,
+        `${unitId} paragraph "${q.paragraphAr}" matched only ${tappableCount} dotted word hints`
+      );
+
+      // Zero duplicate paragraphs globally
+      const arKey = getQuestionArabicSourceKey(q);
+      assert.ok(arKey.length > 0);
+      assert.equal(globalParagraphKeys.has(arKey), false, `Duplicate Read & Respond paragraph in ${unitId}`);
+      globalParagraphKeys.add(arKey);
+
+      // Uses dedicated speech-bubble UI, preloads paragraph TTS, evaluates accurately
+      assert.equal(shouldShowArabicPromptCard(q), false);
+      assert.ok(collectQuestionArabicTexts(q).includes(q.paragraphAr.trim()));
+      assert.equal(evaluateQuestionAnswer(q, q.answer, []).correct, true);
+      const wrongOpt = q.options.find((o) => o !== q.answer)!;
+      assert.equal(evaluateQuestionAnswer(q, wrongOpt, []).correct, false);
+    }
+  }
+
+  assert.equal(totalParagraphs, 75);
+});
+
+test('Read and Respond exercises start gradually in Units 11-15 (1/session), become core in Units 16-35 (2/session), never appear in Units 1-10, and never duplicate paragraphs', () => {
+  let seed = 2026;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+
+  // Units 1-10: zero read_respond questions
+  for (let uIdx = 0; uIdx < 10; uIdx++) {
+    const unit = UNITS[uIdx];
+    const lesson = unit.lessons.find((l) => l.nodeType === 'lesson')!;
+    const qs = buildLessonSessionQuestions(lesson, unlockLessonsUpToUnit([], uIdx), UNITS, rng);
+    assert.equal(
+      qs.some((q) => q.type === 'read_respond'),
+      false,
+      `Unit ${unit.number} must not include read_respond`
+    );
+  }
+
+  // Units 11-15: gradual introduction (1 per regular lesson, zero duplicates)
+  for (let uIdx = 10; uIdx < 15; uIdx++) {
+    const unit = UNITS[uIdx];
+    const lesson = unit.lessons.find((l) => l.nodeType === 'lesson')!;
+    const qs = buildLessonSessionQuestions(lesson, unlockLessonsUpToUnit([], uIdx), UNITS, rng);
+    const rr = qs.filter((q) => q.type === 'read_respond');
+    assert.equal(rr.length, 1, `Unit ${unit.number} lesson should include 1 gradual read_respond exercise`);
+  }
+
+  // Units 16-35: core exercise type (2 per regular/hard/trophy lesson, 1 per listening, zero duplicate paragraphs)
+  for (let uIdx = 15; uIdx < UNITS.length; uIdx++) {
+    const unit = UNITS[uIdx];
+    const unlocked = unlockLessonsUpToUnit([], uIdx);
+    const lesson = unit.lessons.find((l) => l.nodeType === 'lesson')!;
+    const qs = buildLessonSessionQuestions(lesson, unlocked, UNITS, rng);
+    const rr = qs.filter((q) => q.type === 'read_respond');
+    assert.equal(rr.length, 2, `Unit ${unit.number} core lesson should include 2 read_respond exercises`);
+
+    // Zero duplicate paragraphs and never adjacent
+    const rrKeys = new Set(rr.map((q) => getQuestionArabicSourceKey(q)));
+    assert.equal(rrKeys.size, rr.length, `Unit ${unit.number} duplicated a read_respond paragraph`);
+    for (let i = 1; i < qs.length; i++) {
+      if (qs[i].type === 'read_respond') {
+        assert.notEqual(
+          qs[i - 1].type,
+          'read_respond',
+          `Unit ${unit.number} placed two read_respond exercises back-to-back`
+        );
+      }
+    }
+
+    const listeningNode = unit.lessons.find((l) => l.nodeType === 'listening')!;
+    const listenQs = buildLessonSessionQuestions(listeningNode, unlocked, UNITS, rng);
+    const listenRr = listenQs.filter((q) => q.type === 'read_respond');
+    assert.equal(listenRr.length, 1, `Unit ${unit.number} listening node should include 1 read_respond exercise`);
+  }
+
+  // Mistake review & option shuffling preserve answer integrity
+  const sampleRr = getUnitReadRespondQuestions('u16')[0];
+  const prepared = prepareSessionQuestions([sampleRr], rng);
+  assert.equal(prepared[0].type, 'read_respond');
+  if (prepared[0].type === 'read_respond') {
+    assert.ok(prepared[0].options.includes(prepared[0].answer));
+  }
+  const requeued = enqueueMistakeForReview([sampleRr], sampleRr, 'lesson', rng, 16);
+  assert.equal(requeued.length, 2);
+  assert.equal(requeued[1].isReview, true);
 });
