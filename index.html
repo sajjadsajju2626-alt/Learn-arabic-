@@ -357,109 +357,144 @@
             <div id="alphabet-grid" dir="rtl" class="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-7 gap-2.5"></div>
           </section>
 
-          <!-- TAB 2B: GRAMMAR CHEAT SHEET (VERB CONJUGATIONS) -->
+          <!-- TAB 2B: GRAMMAR CHEAT SHEET (VERB CONJUGATIONS, PREPOSITIONS & PRONOUNS) -->
           <section id="tab-grammar" data-testid="grammar-cheat-sheet" aria-label="വ്യാകരണ സഹായി — ക്രിയാരൂപ പട്ടിക" class="hidden space-y-6">
-            <div class="space-y-1.5">
-              <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 leading-tight">വ്യാകരണ സഹായി — ക്രിയാരൂപങ്ങൾ</h1>
-              <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span>ഭൂതകാലം (<span class="font-arabic font-bold">الْمَاضِي</span>)</span>
-                <span aria-hidden="true">·</span>
-                <span>വർത്തമാനകാലം (<span class="font-arabic font-bold">الْمُضَارِع</span>)</span>
-                <span aria-hidden="true">·</span>
-                <span>ഭാവികാലം (<span class="font-arabic font-bold">الْمُسْتَقْبَل</span>)</span>
-                <span aria-hidden="true">·</span>
-                <span>ആജ്ഞ (<span class="font-arabic font-bold">الْأَمْر</span>)</span>
-                <span aria-hidden="true">·</span>
-                <span>കർമ്മണി (<span class="font-arabic font-bold">الْمَجْهُول</span>)</span>
-                <span aria-hidden="true">·</span>
-                <span class="text-slate-500 dark:text-slate-400">യൂണിറ്റ് 9, 18, 21–33</span>
-              </p>
-            </div>
-
-            <!-- Filter & Verb Selector Deck -->
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
-              <div class="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
-                <div id="grammar-unit-group" role="group" aria-label="യൂണിറ്റ് ഫിൽട്ടർ" class="grid grid-cols-3 w-full sm:w-auto sm:inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
-                  <button type="button" data-unit-group="all" aria-pressed="true" class="grammar-group-btn px-2 sm:px-3 py-2 text-[11px] sm:text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap text-center bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm">എല്ലാം (10)</button>
-                  <button type="button" data-unit-group="core" aria-pressed="false" class="grammar-group-btn px-2 sm:px-3 py-2 text-[11px] sm:text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap text-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">യൂണിറ്റ് 9 &amp; 18</button>
-                  <button type="button" data-unit-group="advanced" aria-pressed="false" class="grammar-group-btn px-2 sm:px-3 py-2 text-[11px] sm:text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap text-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">യൂണിറ്റ് 21–33</button>
-                </div>
-
-                <div class="relative flex-1 sm:max-w-xs">
-                  <input id="grammar-search-input" type="search" placeholder="ക്രിയ തിരയുക (ഉദാ: പോകുക, ذهب)" aria-label="ക്രിയ തിരയുക" class="w-full px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#0284C7] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-slate-900 transition-colors" />
-                </div>
+            <div class="space-y-4">
+              <div class="space-y-1.5">
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 leading-tight">വ്യാകരണ സഹായി — അറബി വ്യാകരണം</h1>
+                <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>ക്രിയാരൂപങ്ങൾ (<span class="font-arabic font-bold">الْأَفْعَال</span>)</span>
+                  <span aria-hidden="true">·</span>
+                  <span>നിരോധനം (<span class="font-arabic font-bold">النَّهْي</span>)</span>
+                  <span aria-hidden="true">·</span>
+                  <span>ദ്വിവചനം (<span class="font-arabic font-bold">الْمُثَنَّى</span>)</span>
+                  <span aria-hidden="true">·</span>
+                  <span>അവ്യയങ്ങൾ (<span class="font-arabic font-bold">حُرُوفُ الْجَرِّ</span>)</span>
+                  <span aria-hidden="true">·</span>
+                  <span>സർവ്വനാമങ്ങൾ (<span class="font-arabic font-bold">الضَّمَائِر</span>)</span>
+                </p>
               </div>
 
-              <div id="grammar-verb-selector" role="listbox" aria-label="ക്രിയ തിരഞ്ഞെടുക്കുക" class="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1"></div>
+              <!-- Grammar Sub-Tabs -->
+              <div role="tablist" aria-label="വ്യാകരണ വിഭാഗങ്ങൾ" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1.5 bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-2xl">
+                <button type="button" role="tab" data-grammar-subtab="verbs" aria-selected="true" class="grammar-subtab-btn min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-colors flex items-center justify-center gap-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm border border-slate-200/80 dark:border-slate-700">
+                  <span>📖 ക്രിയാരൂപങ്ങൾ (Verbs)</span>
+                </button>
+                <button type="button" role="tab" data-grammar-subtab="prepositions" aria-selected="false" class="grammar-subtab-btn min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-colors flex items-center justify-center gap-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                  <span dir="rtl" lang="ar" class="font-arabic text-base font-bold text-[#0284C7] dark:text-sky-400 leading-none">فِي</span>
+                  <span>അവ്യയങ്ങളും സർവ്വനാമങ്ങളും (Prepositions &amp; Pronouns)</span>
+                </button>
+              </div>
             </div>
 
-            <!-- Active Verb Spotlight + CSS Grid Conjugation Matrix -->
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-              <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 space-y-4">
-                <div id="grammar-verb-spotlight" class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"></div>
-
-                <!-- Controls Row -->
-                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <div id="grammar-tense-filter" role="group" aria-label="കാലം തിരഞ്ഞെടുക്കുക" class="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-x-auto max-w-full">
-                    <button type="button" data-tense-filter="all" aria-pressed="true" class="grammar-tense-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap shrink-0 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm">എല്ലാം (5)</button>
-                    <button type="button" data-tense-filter="past" aria-pressed="false" class="grammar-tense-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">ഭൂതകാലം</button>
-                    <button type="button" data-tense-filter="present" aria-pressed="false" class="grammar-tense-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">വർത്തമാനകാലം</button>
-                    <button type="button" data-tense-filter="future" aria-pressed="false" class="grammar-tense-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">ഭാവികാലം</button>
-                    <button type="button" data-tense-filter="imperative" aria-pressed="false" class="grammar-tense-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">ആജ്ഞ</button>
-                    <button type="button" data-tense-filter="passive" aria-pressed="false" class="grammar-tense-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">കർമ്മണി</button>
+            <!-- SUB-TAB 1: VERBS PANEL -->
+            <div id="grammar-verbs-panel" class="space-y-6">
+              <!-- Filter & Verb Selector Deck -->
+              <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+                  <div id="grammar-unit-group" role="group" aria-label="യൂണിറ്റ് ഫിൽട്ടർ" class="grid grid-cols-3 w-full sm:w-auto sm:inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                    <button type="button" data-unit-group="all" aria-pressed="true" class="grammar-group-btn px-2 sm:px-3 py-2 text-[11px] sm:text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap text-center bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm">എല്ലാം (10)</button>
+                    <button type="button" data-unit-group="core" aria-pressed="false" class="grammar-group-btn px-2 sm:px-3 py-2 text-[11px] sm:text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap text-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">യൂണിറ്റ് 9 &amp; 18</button>
+                    <button type="button" data-unit-group="advanced" aria-pressed="false" class="grammar-group-btn px-2 sm:px-3 py-2 text-[11px] sm:text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap text-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">യൂണിറ്റ് 21–33</button>
                   </div>
 
-                  <div class="flex flex-wrap items-center gap-2.5">
-                    <div id="grammar-future-toggle" role="group" aria-label="ഭാവികാല സൂചകം" class="inline-flex items-center gap-1 p-1 bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 rounded-xl">
-                      <button type="button" data-future-marker="sa" aria-pressed="true" class="grammar-future-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap bg-[#0284C7] text-white"><span class="font-arabic text-sm">سَـ</span> സമീപം</button>
-                      <button type="button" data-future-marker="sawfa" aria-pressed="false" class="grammar-future-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap text-[#0369A1] dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60"><span class="font-arabic text-sm">سَوْفَ</span> ദീർഘം</button>
-                    </div>
-
-                    <div id="grammar-passive-toggle" role="group" aria-label="കർമ്മണി കാലം" class="inline-flex items-center gap-1 p-1 bg-violet-50 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800 rounded-xl">
-                      <button type="button" data-passive-tense="past" aria-pressed="true" class="grammar-passive-btn px-2.5 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap bg-[#6D28D9] text-white"><span class="font-arabic text-sm">فُعِلَ</span> ഭൂതം</button>
-                      <button type="button" data-passive-tense="present" aria-pressed="false" class="grammar-passive-btn px-2.5 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap text-[#5B21B6] dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/60"><span class="font-arabic text-sm">يُفْعَلُ</span> വർത്തമാനം</button>
-                    </div>
-
-                    <button id="grammar-affix-toggle" type="button" aria-pressed="true" class="px-3 py-2 text-xs font-extrabold rounded-xl border transition-colors whitespace-nowrap bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100">പ്രത്യയ അടയാളം: ഓൺ</button>
+                  <div class="relative flex-1 sm:max-w-xs">
+                    <input id="grammar-search-input" type="search" placeholder="ക്രിയ തിരയുക (ഉദാ: പോകുക, ذهب)" aria-label="ക്രിയ തിരയുക" class="w-full px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#0284C7] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-slate-900 transition-colors" />
                   </div>
                 </div>
+
+                <div id="grammar-verb-selector" role="listbox" aria-label="ക്രിയ തിരഞ്ഞെടുക്കുക" class="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1"></div>
               </div>
 
-              <!-- Conjugation CSS Grid -->
-              <div class="overflow-x-auto">
-                <div id="grammar-conjugation-grid" data-testid="conjugation-grid" class="min-w-[660px] divide-y divide-slate-200 dark:divide-slate-800"></div>
-              </div>
+              <!-- Active Verb Spotlight + Derived Nouns + CSS Grid Conjugation Matrix -->
+              <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 space-y-4">
+                  <div id="grammar-verb-spotlight" class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"></div>
 
-              <!-- 5-Form Live Example Sentence Strip -->
-              <div class="border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4 sm:p-5 space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <h3 id="grammar-examples-heading" class="text-xs font-extrabold text-slate-700 dark:text-slate-200">ഉദാഹരണ വാക്യങ്ങൾ</h3>
-                  <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">കേൾക്കാൻ വാക്യത്തിൽ തൊടുക</span>
+                  <!-- Derived Noun Forms 3-Box Summary Row -->
+                  <div id="grammar-derived-nouns" data-testid="derived-nouns-row" aria-label="നാമരൂപങ്ങൾ — ഇസ്മുൽ ഫാഇൽ, മഫ്ഊൽ, മസ്ദർ" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1"></div>
+
+                  <!-- Controls Row -->
+                  <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div id="grammar-tense-filter" role="group" aria-label="കാലം തിരഞ്ഞെടുക്കുക" class="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-x-auto max-w-full">
+                      <button type="button" data-tense-filter="all" aria-pressed="true" class="grammar-tense-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap shrink-0 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm">എല്ലാം (5)</button>
+                      <button type="button" data-tense-filter="past" aria-pressed="false" class="grammar-tense-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">ഭൂതകാലം</button>
+                      <button type="button" data-tense-filter="present" aria-pressed="false" class="grammar-tense-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">വർത്തമാനകാലം</button>
+                      <button type="button" data-tense-filter="future" aria-pressed="false" class="grammar-tense-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">ഭാവികാലം</button>
+                      <button type="button" data-tense-filter="imperative" aria-pressed="false" class="grammar-tense-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">ആജ്ഞ</button>
+                      <button type="button" data-tense-filter="passive" aria-pressed="false" class="grammar-tense-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">കർമ്മണി</button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                      <div id="grammar-future-toggle" role="group" aria-label="ഭാവികാല സൂചകം" class="inline-flex items-center gap-1 p-1 bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 rounded-xl">
+                        <button type="button" data-future-marker="sa" aria-pressed="true" class="grammar-future-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap bg-[#0284C7] text-white"><span class="font-arabic text-sm">سَـ</span> സമീപം</button>
+                        <button type="button" data-future-marker="sawfa" aria-pressed="false" class="grammar-future-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap text-[#0369A1] dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60"><span class="font-arabic text-sm">سَوْفَ</span> ദീർഘം</button>
+                      </div>
+
+                      <div id="grammar-passive-toggle" role="group" aria-label="കർമ്മണി കാലം" class="inline-flex items-center gap-1 p-1 bg-violet-50 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800 rounded-xl">
+                        <button type="button" data-passive-tense="past" aria-pressed="true" class="grammar-passive-btn px-2.5 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap bg-[#6D28D9] text-white"><span class="font-arabic text-sm">فُعِلَ</span> ഭൂതം</button>
+                        <button type="button" data-passive-tense="present" aria-pressed="false" class="grammar-passive-btn px-2.5 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap text-[#5B21B6] dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/60"><span class="font-arabic text-sm">يُفْعَلُ</span> വർത്തമാനം</button>
+                      </div>
+
+                      <button id="grammar-affix-toggle" type="button" aria-pressed="true" class="px-3 py-2 text-xs font-extrabold rounded-xl border transition-colors whitespace-nowrap bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100">പ്രത്യയ അടയാളം: ഓൺ</button>
+
+                      <button id="grammar-dual-toggle" type="button" aria-pressed="false" class="px-3 py-2 text-xs font-extrabold rounded-xl border transition-colors whitespace-nowrap bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700">ദ്വിവചനം (Dual): ഓഫ്</button>
+                    </div>
+                  </div>
                 </div>
-                <div id="grammar-examples-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
-              </div>
-            </div>
 
-            <!-- Tense & Voice Formulas Reference -->
-            <div class="space-y-3">
-              <div class="flex items-baseline justify-between gap-2">
-                <h2 class="text-base font-extrabold text-slate-900 dark:text-slate-100">കാല-പ്രയോഗ നിയമങ്ങളും നിഷേധരൂപങ്ങളും</h2>
-                <span class="text-xs text-slate-500 dark:text-slate-400 font-latin">Tense, Imperative &amp; Passive Patterns</span>
-              </div>
-              <div id="grammar-formulas-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-            </div>
-
-            <!-- Live Verb Unit Mastery Visualization -->
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
-              <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">ക്രിയ-വ്യാകരണ യൂണിറ്റ് പുരോഗതി</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">ഭൂത, വർത്തമാന, ഭാവി, കർമ്മണി, നസ്ബ്, ജസ്മ് യൂണിറ്റുകളിലെ നിങ്ങളുടെ പുരോഗതി</p>
+                <!-- Conjugation CSS Grid -->
+                <div class="overflow-x-auto">
+                  <div id="grammar-conjugation-grid" data-testid="conjugation-grid" class="min-w-[660px] divide-y divide-slate-200 dark:divide-slate-800"></div>
                 </div>
-                <span id="grammar-mastery-summary" class="text-xs font-extrabold text-slate-600 dark:text-slate-300 font-latin tabular-nums">0 / 0 ഘട്ടങ്ങൾ</span>
+
+                <!-- Imperative & Prohibition Side-by-Side Strip -->
+                <div id="grammar-prohibition-strip" class="border-t border-slate-200 dark:border-slate-800 p-4 sm:p-5 bg-white dark:bg-slate-900"></div>
+
+                <!-- 5-Form Live Example Sentence Strip -->
+                <div class="border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4 sm:p-5 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 id="grammar-examples-heading" class="text-xs font-extrabold text-slate-700 dark:text-slate-200">ഉദാഹരണ വാക്യങ്ങൾ</h3>
+                    <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">കേൾക്കാൻ വാക്യത്തിൽ തൊടുക</span>
+                  </div>
+                  <div id="grammar-examples-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                </div>
               </div>
-              <div id="grammar-mastery-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3"></div>
+
+              <!-- Tense, Imperative, Prohibition & Voice Formulas Reference -->
+              <div class="space-y-3">
+                <div class="flex items-baseline justify-between gap-2">
+                  <h2 class="text-base font-extrabold text-slate-900 dark:text-slate-100">കാല-പ്രയോഗ നിയമങ്ങളും നിരോധനരൂപങ്ങളും</h2>
+                  <span class="text-xs text-slate-500 dark:text-slate-400 font-latin">Tense, Imperative, Prohibition &amp; Passive</span>
+                </div>
+                <div id="grammar-formulas-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+              </div>
+
+              <!-- Live Verb Unit Mastery Visualization -->
+              <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">ക്രിയ-വ്യാകരണ യൂണിറ്റ് പുരോഗതി</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">ഭൂത, വർത്തമാന, ഭാവി, കർമ്മണി, നസ്ബ്, ജസ്മ് യൂണിറ്റുകളിലെ നിങ്ങളുടെ പുരോഗതി</p>
+                  </div>
+                  <span id="grammar-mastery-summary" class="text-xs font-extrabold text-slate-600 dark:text-slate-300 font-latin tabular-nums">0 / 0 ഘട്ടങ്ങൾ</span>
+                </div>
+                <div id="grammar-mastery-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3"></div>
+              </div>
+
+              <!-- 5-Question Quick Verb Drill CTA -->
+              <div class="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/70 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="space-y-1">
+                  <div id="grammar-drill-verb-label" class="text-xs font-extrabold text-[#065F46] dark:text-emerald-300"></div>
+                  <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">5 ചോദ്യങ്ങളുള്ള ക്രിയാരൂപ ദ്രുത പരിശീലനം (+10 XP)</h2>
+                  <p class="text-xs text-slate-600 dark:text-slate-300">ഭൂത-വർത്തമാനകാലം, ഭാവി ശ്രവണം, നിരോധനരൂപം, വാക്യപൂരണം, നാമരൂപങ്ങൾ എന്നിവ ഉടൻ പരിശീലിക്കാം.</p>
+                </div>
+                <button id="grammar-quick-drill-btn" type="button" class="btn-3d inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#58CC02] border-b-4 border-[#46A302] hover:bg-[#4EB702] text-white font-extrabold text-xs sm:text-sm whitespace-nowrap shrink-0">⚡ ഈ ക്രിയ പരിശീലിക്കാം (5-Question Quick Drill)</button>
+              </div>
             </div>
+
+            <!-- SUB-TAB 2: PREPOSITIONS & ATTACHED PRONOUNS PANEL -->
+            <div id="grammar-prepositions-panel" class="hidden space-y-6"></div>
           </section>
 
           <!-- TAB 3: LEADERBOARD -->
@@ -9144,10 +9179,13 @@
           sub = "അവിസ്മരണീയം! ഹിന്റുകളില്ലാതെ 10 ചോദ്യങ്ങളും വിജയിച്ച് സ്വർണ്ണ-പർപ്പിൾ കിരീടം സ്വന്തമാക്കി!";
           emoji = "👑";
         } else if (activeSession.variant === "review") {
-          xp = REVIEW_XP_REWARD;
-          title = "റിവ്യൂ പൂർത്തിയായി! ⭐";
-          sub = "മികച്ച ആവർത്തന പരിശീലനം! ഓർമ്മശക്തി കൂടുതൽ ഉറച്ചു.";
-          emoji = "🔄";
+          const isVerbDrill = !activeSession.lessonId;
+          xp = activeSession.xpReward || REVIEW_XP_REWARD;
+          title = isVerbDrill ? "ക്രിയ പരിശീലനം പൂർത്തിയായി! ⚡" : "റിവ്യൂ പൂർത്തിയായി! ⭐";
+          sub = isVerbDrill
+            ? "5 ചോദ്യങ്ങളുള്ള ക്രിയാരൂപ ദ്രുത പരിശീലനം വിജയകരമായി പൂർത്തിയാക്കി!"
+            : "മികച്ച ആവർത്തന പരിശീലനം! ഓർമ്മശക്തി കൂടുതൽ ഉറച്ചു.";
+          emoji = isVerbDrill ? "⚡" : "🔄";
         } else if (activeSession.variant === "story") {
           xp = STORY_XP_REWARD;
           title = "കഥ പൂർത്തിയായി! 📖";
@@ -10610,12 +10648,94 @@
       { key: "hum", ar: "هُمْ", tr: "ഹും", ml: "അവർ", en: "They (m.)", pastAffix: "ـُوا", presentAffix: "يَـ ... ـُونَ", passivePastAffix: "ـُوا (فُعِلـ)", passivePresentAffix: "يُـ ... ـُونَ" }
     ];
 
+    const GRAMMAR_DUAL_PRONOUNS = [
+      { key: "antuma", ar: "أَنْتُمَا", tr: "അൻതുമാ", ml: "നിങ്ങൾ രണ്ടുപേർ", en: "You two", pastAffix: "ـتُمَا", presentAffix: "تَـ ... ـَانِ", imperativeAffix: "ـَا (ദ്വിവചനം)", passivePastAffix: "ـتُمَا (فُعِلْـ)", passivePresentAffix: "تُـ ... ـَانِ" },
+      { key: "huma", ar: "هُمَا", tr: "ഹുമാ", ml: "അവർ രണ്ടുപേർ", en: "They two", pastAffix: "ـَا", presentAffix: "يَـ ... ـَانِ", passivePastAffix: "ـَا (فُعِلَـ)", passivePresentAffix: "يُـ ... ـَانِ" }
+    ];
+
     const GRAMMAR_TENSE_FORMULAS = [
       { key: "past", titleMl: "ഭൂതകാലം", titleAr: "الْمَاضِي", titleEn: "Past", tone: "text-[#92400E] dark:text-amber-300", markerSummaryAr: "ـتُ · ـنَا · ـتَ · ـتِ · ـتْ · ـُوا", formulaMl: "ക്രിയയുടെ അവസാനമാണ് കർത്താവിനെ കാണിക്കുന്ന പ്രത്യയം (Suffix) ചേർക്കുന്നത്.", negationAr: "مَا ذَهَبَ / لَمْ يَذْهَبْ", negationMl: "നിഷേധം: مَا + ഭൂതകാലം അല്ലെങ്കിൽ لَمْ + ജസ്മ് (ـْ)", unitsLabel: "യൂണിറ്റ് 9 · 18 · 33" },
       { key: "present", titleMl: "വർത്തമാനകാലം", titleAr: "الْمُضَارِع", titleEn: "Present", tone: "text-[#065F46] dark:text-emerald-300", markerSummaryAr: "أَ · نَ · يَ · تَ (أَنَيْتَ)", formulaMl: "ക്രിയയുടെ തുടക്കത്തിൽ أَ / نَ / تَ / يَ എന്നീ അക്ഷരങ്ങൾ (Prefix) ചേർക്കുന്നു.", negationAr: "لَا يَذْهَبُ", negationMl: "നിഷേധം: لَا + വർത്തമാനകാലം (അവസാനം ളമ്മ് ـُ)", unitsLabel: "യൂണിറ്റ് 9 · 18 · 28" },
       { key: "future", titleMl: "ഭാവികാലം", titleAr: "الْمُسْتَقْبَل", titleEn: "Future", tone: "text-[#075985] dark:text-sky-300", markerSummaryAr: "سَـ (സമീപം) · سَوْفَ (ദീർഘം)", formulaMl: "വർത്തമാനകാല ക്രിയയ്ക്ക് മുമ്പ് سَـ (ഉടൻ) അല്ലെങ്കിൽ سَوْفَ (പിന്നീട്) ചേർക്കുന്നു.", negationAr: "لَنْ يَذْهَبَ", negationMl: "നിഷേധം: لَنْ + നസ്ബ് (അവസാനം ഫത്ഹ് ـَ)", unitsLabel: "യൂണിറ്റ് 21 · 32" },
       { key: "imperative", titleMl: "ആജ്ഞാരൂപം", titleAr: "الْأَمْر", titleEn: "Imperative", tone: "text-[#9F1239] dark:text-rose-300", markerSummaryAr: "اِفْعَلْ / اُفْعُلْ · اِفْعَلِي · اِفْعَلُوا", formulaMl: "രണ്ടാം പുരുഷൻ (أَنْتَ / أَنْتِ) വർത്തമാനകാലത്തിൽ നിന്ന് تَـ നീക്കി അവസാനം സുകൂൻ (ـْ) നൽകുന്നു.", negationAr: "لَا تَذْهَبْ / لَا تَذْهَبِي", negationMl: "വിലക്ക് (النَّهْي): لَا + ജസ്മ് (അവസാനം സുകൂൻ ـْ)", unitsLabel: "യൂണിറ്റ് 22 · 33" },
+      { key: "prohibition", titleMl: "നിരോധനരൂപം", titleAr: "النَّهْي", titleEn: "Prohibition", tone: "text-[#9F1239] dark:text-rose-300", borderTone: "border-rose-200 dark:border-rose-900/70", markerSummaryAr: "لَا تَفْعَلْ · لَا تَفْعَلِي · لَا تَفْعَلُوا", formulaMl: "രണ്ടാം പുരുഷ വർത്തമാനകാല ക്രിയയ്ക്ക് മുമ്പ് لَا ചേർത്ത് ജസ്മ് (ഏകവചനത്തിൽ സുകൂൻ ـْ, സ്ത്രീലിംഗത്തിലും ബഹുവചനത്തിലും ن നീക്കൽ) നൽകുന്നു.", negationAr: "لَا تَذْهَبْ · لَا تَذْهَبِي · لَا تَذْهَبُوا", negationMl: "പോകരുത് (പു.) · പോകരുത് (സ്ത്രീ.) · നിങ്ങൾ പോകരുത്", unitsLabel: "യൂണിറ്റ് 22 · 33" },
       { key: "passive", titleMl: "കർമ്മണി പ്രയോഗം", titleAr: "الْمَجْهُول", titleEn: "Passive Voice", tone: "text-[#5B21B6] dark:text-violet-300", markerSummaryAr: "فُعِلَ (ഭൂതം) · يُفْعَلُ (വർത്തമാനം)", formulaMl: "ഭൂതകാലത്തിൽ ആദ്യം ളമ്മ് + അവസാനത്തിന് മുമ്പ് കസ്റ് (فُعِلَ); വർത്തമാനത്തിൽ ആദ്യം ളമ്മ് + ഫത്ഹ് (يُفْعَلُ).", negationAr: "مَا كُتِبَ / لَا يُكْتَبُ", negationMl: "കർത്താവിന് പകരം കർമ്മം (نَائِبُ الْفَاعِلِ) റഫ്അ് (ـُ) സ്വീകരിക്കുന്നു.", unitsLabel: "യൂണിറ്റ് 28" }
+    ];
+
+    const GRAMMAR_PREPOSITIONS = [
+      { id: "fi", ar: "فِي", tr: "ഫീ", ml: "ൽ / ഉള്ളിൽ", en: "In / Inside", usageMl: "സ്ഥലമോ സമയമോ സൂചിപ്പിക്കാൻ ഉപയോഗിക്കുന്നു; തുടർന്നു വരുന്ന നാമത്തിന് കസ്റ് (ـِ) നൽകുന്നു.", exampleAr: "الْكِتَابُ فِي الْحَقِيبَةِ", exampleTr: "അൽ-കിതാബു ഫിൽ ഹഖീബതി", exampleMl: "പുസ്തകം ബാഗിനുള്ളിലാണ്" },
+      { id: "ala", ar: "عَلَى", tr: "അലാ", ml: "മുകളിൽ / മേൽ", en: "On / Upon", usageMl: "ഒരു വസ്തുവിന്റെ ഉപരിതലത്തിലോ മുകളിലോ ഉള്ള സ്ഥാനം കാണിക്കാൻ ഉപയോഗിക്കുന്നു.", exampleAr: "الْقَلَمُ عَلَى الْمَكْتَبِ", exampleTr: "അൽ-ഖലമു അലൽ മക്തബി", exampleMl: "പേന മേശയുടെ മുകളിലാണ്" },
+      { id: "ila", ar: "إِلَى", tr: "ഇലാ", ml: "ലേക്ക്", en: "To / Towards", usageMl: "ലക്ഷ്യസ്ഥാനത്തേക്കോ ദിശയിലേക്കോ ഉള്ള യാത്ര സൂചിപ്പിക്കുന്നു.", exampleAr: "ذَهَبَ طَارِقٌ إِلَى الْمَسْجِدِ", exampleTr: "ദഹബ ത്വാരിഖുൻ ഇലൽ മസ്ജിദി", exampleMl: "താരിഖ് പള്ളിയിലേക്ക് പോയി" },
+      { id: "min", ar: "مِنْ", tr: "മിൻ", ml: "ൽ നിന്ന്", en: "From", usageMl: "ആരംഭ സ്ഥാനം അല്ലെങ്കിൽ ഉറവിടം കാണിക്കാൻ ഉപയോഗിക്കുന്നു (അലിഫ്-ലാമിന് മുമ്പ് مِنَ).", exampleAr: "خَرَجْتُ مِنَ الْبَيْتِ صَبَاحًا", exampleTr: "ഖറജ്തു മിനൽ ബയ്തി സബാഹൻ", exampleMl: "ഞാൻ രാവിലെ വീട്ടിൽ നിന്ന് പുറപ്പെട്ടു" },
+      { id: "an", ar: "عَنْ", tr: "അൻ", ml: "കുറിച്ച് / നിന്നും", en: "About / Away from", usageMl: "ഒരു വിഷയത്തെക്കുറിച്ച് സംസാരിക്കാനോ അകലം സൂചിപ്പിക്കാനോ ഉപയോഗിക്കുന്നു.", exampleAr: "سَأَلَ الطَّالِبُ عَنِ الدَّرْسِ", exampleTr: "സഅലത്ത്വാലിബു അനിദ്-ദർസി", exampleMl: "വിദ്യാർത്ഥി പാഠത്തെക്കുറിച്ച് ചോദിച്ചു" },
+      { id: "maa", ar: "مَعَ", tr: "മഅ", ml: "ഒപ്പം / കൂടെ", en: "With / Together", usageMl: "സഹവാസം അല്ലെങ്കിൽ കൂടെയുള്ള ആളെ കാണിക്കാൻ ഉപയോഗിക്കുന്ന ളർഫ് (അവ്യയം).", exampleAr: "أَجْلِسُ مَعَ صَدِيقِي فِي الْفَصْلِ", exampleTr: "അജ്‌ലിസു മഅ സദീഖീ ഫിൽ ഫസ്‌ലി", exampleMl: "ഞാൻ ക്ലാസ്സിൽ എന്റെ സുഹൃത്തിനോടൊപ്പം ഇരിക്കുന്നു" },
+      { id: "li", ar: "لِـ", tr: "ലി", ml: "ക്കായി / ന്റെ", en: "For / Belonging to", usageMl: "ഉടമസ്ഥത അല്ലെങ്കിൽ ഉദ്ദേശ്യം കാണിക്കാൻ നാമത്തോട് ചേർത്ത് എഴുതുന്നു (لِـ + الْـ = لِلْـ).", exampleAr: "هٰذَا الْكِتَابُ لِلْمُعَلِّمِ", exampleTr: "ഹാദൽ കിതാബു ലിൽ-മുഅല്ലിമി", exampleMl: "ഈ പുസ്തകം അധ്യാപകന്റേതാണ്" },
+      { id: "bi", ar: "بِـ", tr: "ബി", ml: "കൊണ്ട് / വഴി", en: "By / With (means)", usageMl: "ഉപകരണം, മാർഗ്ഗം അല്ലെങ്കിൽ രീതി സൂചിപ്പിക്കാൻ നാമത്തിന്റെ തുടക്കത്തിൽ ചേർക്കുന്നു.", exampleAr: "أَكْتُبُ الدَّرْسَ بِالْقَلَمِ", exampleTr: "അക്തുബുദ്-ദർസ ബിൽ-ഖലമി", exampleMl: "ഞാൻ പേന കൊണ്ട് പാഠം എഴുതുന്നു" }
+    ];
+
+    const GRAMMAR_ATTACHED_NOUNS = [
+      { id: "kitab", baseAr: "كِتَابٌ", baseTr: "കിതാബുൻ", meaningMl: "പുസ്തകം" },
+      { id: "bayt", baseAr: "بَيْتٌ", baseTr: "ബയ്തുൻ", meaningMl: "വീട്" },
+      { id: "qalam", baseAr: "قَلَمٌ", baseTr: "ഖലമുൻ", meaningMl: "പേന" }
+    ];
+
+    const GRAMMAR_ATTACHED_PRONOUNS = [
+      {
+        key: "ana", pronounAr: "أَنَا", suffixAr: "ـِي",
+        forms: {
+          kitab: { ar: "كِتَابِي", stem: "كِتَاب", suffix: "ِي", tr: "കിതാബീ", ml: "എന്റെ പുസ്തകം", exampleAr: "هٰذَا كِتَابِي الْجَدِيدُ", exampleTr: "ഹാദാ കിതാബിൽ ജദീദു", exampleMl: "ഇത് എന്റെ പുതിയ പുസ്തകമാണ്" },
+          bayt: { ar: "بَيْتِي", stem: "بَيْت", suffix: "ِي", tr: "ബയ്തീ", ml: "എന്റെ വീട്", exampleAr: "بَيْتِي قَرِيبٌ مِنَ الْمَسْجِدِ", exampleTr: "ബയ്തീ ഖരീബുൻ മിനൽ മസ്ജിദി", exampleMl: "എന്റെ വീട് പള്ളിക്ക് അടുത്താണ്" },
+          qalam: { ar: "قَلَمِي", stem: "قَلَم", suffix: "ِي", tr: "ഖലമീ", ml: "എന്റെ പേന", exampleAr: "أَكْتُبُ بِقَلَمِي الْأَزْرَقِ", exampleTr: "അക്തുബു ബി-ഖലമിൽ അസ്റഖി", exampleMl: "ഞാൻ എന്റെ നീല പേന കൊണ്ട് എഴുതുന്നു" }
+        }
+      },
+      {
+        key: "anta", pronounAr: "أَنْتَ", suffixAr: "ـكَ",
+        forms: {
+          kitab: { ar: "كِتَابُكَ", stem: "كِتَابُ", suffix: "كَ", tr: "കിതാബുക", ml: "നിന്റെ (പു.) പുസ്തകം", exampleAr: "أَيْنَ كِتَابُكَ يَا طَارِقُ؟", exampleTr: "അയ്ന കിതാബുക യാ ത്വാരിഖു?", exampleMl: "താരിഖ്, നിന്റെ പുസ്തകം എവിടെയാണ്?" },
+          bayt: { ar: "بَيْتُكَ", stem: "بَيْتُ", suffix: "كَ", tr: "ബയ്തുക", ml: "നിന്റെ (പു.) വീട്", exampleAr: "بَيْتُكَ جَمِيلٌ وَوَاسِعٌ", exampleTr: "ബയ്തുക ജമീലുൻ വ വാസിഉൻ", exampleMl: "നിന്റെ വീട് മനോഹരവും വിശാലവുമാണ്" },
+          qalam: { ar: "قَلَمُكَ", stem: "قَلَمُ", suffix: "كَ", tr: "ഖലമുക", ml: "നിന്റെ (പു.) പേന", exampleAr: "هَلْ هٰذَا قَلَمُكَ عَلَى الطَّاوِلَةِ؟", exampleTr: "ഹൽ ഹാദാ ഖലമുക അലത്ത്വാവിലതി?", exampleMl: "മേശപ്പുറത്തുള്ള ഇത് നിന്റെ പേനയാണോ?" }
+        }
+      },
+      {
+        key: "anti", pronounAr: "أَنْتِ", suffixAr: "ـكِ",
+        forms: {
+          kitab: { ar: "كِتَابُكِ", stem: "كِتَابُ", suffix: "كِ", tr: "കിതാബുകി", ml: "നിന്റെ (സ്ത്രീ.) പുസ്തകം", exampleAr: "كِتَابُكِ مُرَتَّبٌ يَا لَيْلَى", exampleTr: "കിതാബുകി മുറത്തബുൻ യാ ലയ്‌ലാ", exampleMl: "ലൈല, നിന്റെ പുസ്തകം വൃത്തിയുള്ളതാണ്" },
+          bayt: { ar: "بَيْتُكِ", stem: "بَيْتُ", suffix: "كِ", tr: "ബയ്തുകി", ml: "നിന്റെ (സ്ത്രീ.) വീട്", exampleAr: "هَلْ بَيْتُكِ قَرِيبٌ مِنَ الْمَدْرَسَةِ؟", exampleTr: "ഹൽ ബയ്തുകി ഖരീബുൻ മിനൽ മദ്റസതി?", exampleMl: "നിന്റെ വീട് സ്കൂളിന് അടുത്താണോ?" },
+          qalam: { ar: "قَلَمُكِ", stem: "قَلَمُ", suffix: "كِ", tr: "ഖലമുകി", ml: "നിന്റെ (സ്ത്രീ.) പേന", exampleAr: "خُذِي قَلَمَكِ مِنْ فَضْلِكِ", exampleTr: "ഖുദീ ഖലമകി മിൻ ഫദ്‌ലികി", exampleMl: "ദയവായി നിന്റെ പേന എടുക്കൂ" }
+        }
+      },
+      {
+        key: "huwa", pronounAr: "هُوَ", suffixAr: "ـهُ",
+        forms: {
+          kitab: { ar: "كِتَابُهُ", stem: "كِتَابُ", suffix: "هُ", tr: "കിതാബുഹു", ml: "അവന്റെ പുസ്തകം", exampleAr: "فَتَحَ خَالِدٌ كِتَابَهُ فِي الصَّفِّ", exampleTr: "ഫതഹ ഖാലിദുൻ കിതാബഹു ഫിസ്-സഫ്ഫി", exampleMl: "ഖാലിദ് ക്ലാസ്സിൽ അവന്റെ പുസ്തകം തുറന്നു" },
+          bayt: { ar: "بَيْتُهُ", stem: "بَيْتُ", suffix: "هُ", tr: "ബയ്തുഹു", ml: "അവന്റെ വീട്", exampleAr: "بَيْتُهُ فِي وَسَطِ الْمَدِينَةِ", exampleTr: "ബയ്തുഹു ഫീ വസത്വിൽ മദീനതി", exampleMl: "അവന്റെ വീട് നഗരമധ്യത്തിലാണ്" },
+          qalam: { ar: "قَلَمُهُ", stem: "قَلَمُ", suffix: "هُ", tr: "ഖലമുഹു", ml: "അവന്റെ പേന", exampleAr: "نَسِيَ الطَّالِبُ قَلَمَهُ فِي الْبَيْتِ", exampleTr: "നസിയത്ത്വാലിബു ഖലമഹു ഫിൽ ബയ്തി", exampleMl: "വിദ്യാർത്ഥി അവന്റെ പേന വീട്ടിൽ മറന്നു" }
+        }
+      },
+      {
+        key: "hiya", pronounAr: "هِيَ", suffixAr: "ـهَا",
+        forms: {
+          kitab: { ar: "كِتَابُهَا", stem: "كِتَابُ", suffix: "هَا", tr: "കിതാബുഹാ", ml: "അവളുടെ പുസ്തകം", exampleAr: "تَقْرَأُ فَاطِمَةُ كِتَابَهَا بِاهْتِمَامٍ", exampleTr: "തഖ്റഉ ഫാത്തിമത്തു കിതാബഹാ ബിഹ്‌തിമാമിൻ", exampleMl: "ഫാത്തിമ ശ്രദ്ധയോടെ അവളുടെ പുസ്തകം വായിക്കുന്നു" },
+          bayt: { ar: "بَيْتُهَا", stem: "بَيْتُ", suffix: "هَا", tr: "ബയ്തുഹാ", ml: "അവളുടെ വീട്", exampleAr: "بَيْتُهَا أَمَامَ الْحَدِيقَةِ", exampleTr: "ബയ്തുഹാ അമാമൽ ഹദീഖതി", exampleMl: "അവളുടെ വീട് പൂന്തോട്ടത്തിന് മുന്നിലാണ്" },
+          qalam: { ar: "قَلَمُهَا", stem: "قَلَمُ", suffix: "هَا", tr: "ഖലമുഹാ", ml: "അവളുടെ പേന", exampleAr: "كَتَبَتْ أَمِينَةُ بِقَلَمِهَا الْأَحْمَرِ", exampleTr: "കതബത് അമീനതു ബി-ഖലമിഹൽ അഹ്മരി", exampleMl: "അമീന അവളുടെ ചുവന്ന പേന കൊണ്ട് എഴുതി" }
+        }
+      },
+      {
+        key: "nahnu", pronounAr: "نَحْنُ", suffixAr: "ـنَا",
+        forms: {
+          kitab: { ar: "كِتَابُنَا", stem: "كِتَابُ", suffix: "نَا", tr: "കിതാബുനാ", ml: "നമ്മുടെ പുസ്തകം", exampleAr: "نَقْرَأُ كِتَابَنَا مَعًا كُلَّ يَوْمٍ", exampleTr: "നഖ്റഉ കിതാബനാ മഅൻ കുല്ല യൗമിൻ", exampleMl: "നാം എല്ലാ ദിവസവും ഒരുമിച്ച് നമ്മുടെ പുസ്തകം വായിക്കുന്നു" },
+          bayt: { ar: "بَيْتُنَا", stem: "بَيْتُ", suffix: "نَا", tr: "ബയ്തുനാ", ml: "നമ്മുടെ വീട്", exampleAr: "بَيْتُنَا مَفْتُوحٌ لِلضُّيُوفِ", exampleTr: "ബയ്തുനാ മഫ്തൂഹുൻ ലിള്ളുയൂഫി", exampleMl: "നമ്മുടെ വീട് അതിഥികൾക്കായി തുറന്നിരിക്കുന്നു" },
+          qalam: { ar: "قَلَمُنَا", stem: "قَلَمُ", suffix: "نَا", tr: "ഖലമുനാ", ml: "നമ്മുടെ പേന", exampleAr: "هٰذَا قَلَمُنَا لِكِتَابَةِ الْمُلَاحَظَاتِ", exampleTr: "ഹാദാ ഖലമുനാ ലി-കിതാബതിൽ മുലാഹളാതി", exampleMl: "കുറിപ്പുകൾ എഴുതാനുള്ള നമ്മുടെ പേനയാണിത്" }
+        }
+      },
+      {
+        key: "hum", pronounAr: "هُمْ", suffixAr: "ـهُمْ",
+        forms: {
+          kitab: { ar: "كِتَابُهُمْ", stem: "كِتَابُ", suffix: "هُمْ", tr: "കിതാബുഹും", ml: "അവരുടെ പുസ്തകം", exampleAr: "يَدْرُسُ الطُّلَّابُ كِتَابَهُمْ جَيِّدًا", exampleTr: "യദ്‌റുസുത്ത്വുല്ലാബു കിതാബഹും ജയ്യിദൻ", exampleMl: "വിദ്യാർത്ഥികൾ അവരുടെ പുസ്തകം നന്നായി പഠിക്കുന്നു" },
+          bayt: { ar: "بَيْتُهُمْ", stem: "بَيْتُ", suffix: "هُمْ", tr: "ബയ്തുഹും", ml: "അവരുടെ വീട്", exampleAr: "بَيْتُهُمْ بَعِيدٌ عَنِ السُّوقِ", exampleTr: "ബയ്തുഹും ബഈദുൻ അനിസ്-സൂഖി", exampleMl: "അവരുടെ വീട് മാർക്കറ്റിൽ നിന്ന് അകലെയാണ്" },
+          qalam: { ar: "قَلَمُهُمْ", stem: "قَلَمُ", suffix: "هُمْ", tr: "ഖലമുഹും", ml: "അവരുടെ പേന", exampleAr: "يَكْتُبُونَ الْإِجَابَةَ بِقَلَمِهِمْ", exampleTr: "യക്തുബൂനൽ ഇജാബത ബി-ഖലമിഹിം", exampleMl: "അവർ അവരുടെ പേന കൊണ്ട് ഉത്തരം എഴുതുന്നു" }
+        }
+      }
     ];
 
     const GRAMMAR_UNIT_MASTERY_META = [
@@ -10901,7 +11021,152 @@
       }
     ];
 
+    const GRAMMAR_VERB_EXTRAS = {
+      dhahaba: {
+        derivedNouns: { activeParticiple: { ar: "ذَاهِبٌ", tr: "ദാഹിബുൻ", ml: "പോകുന്നവൻ" }, passiveParticiple: { ar: "مَذْهُوبٌ", tr: "മദ്ഹൂബുൻ", ml: "പോകപ്പെട്ടത്" }, verbalNoun: { ar: "ذَهَابٌ", tr: "ദഹാബുൻ", ml: "പോക്ക് / യാത്ര" } },
+        imperativeAntuma: { ar: "اِذْهَبَا", tr: "ഇദ്ഹബാ", ml: "നിങ്ങൾ രണ്ടുപേർ പോകൂ", prefix: "اِ", stem: "ذْهَب", suffix: "َا" },
+        prohibition: {
+          anta: { ar: "لَا تَذْهَبْ", tr: "ലാ തദ്ഹബ്", ml: "പോകരുത് (പു.)", prefix: "لَا تَ", stem: "ذْهَب", suffix: "ْ" },
+          anti: { ar: "لَا تَذْهَبِي", tr: "ലാ തദ്ഹബീ", ml: "പോകരുത് (സ്ത്രീ.)", prefix: "لَا تَ", stem: "ذْهَب", suffix: "ِي" },
+          antum: { ar: "لَا تَذْهَبُوا", tr: "ലാ തദ്ഹബൂ", ml: "നിങ്ങൾ പോകരുത്", prefix: "لَا تَ", stem: "ذْهَب", suffix: "ُوا" }
+        },
+        dualRows: {
+          antuma: { past: { ar: "ذَهَبْتُمَا", tr: "ദഹബ്തുമാ", ml: "നിങ്ങൾ രണ്ടുപേർ പോയി", prefix: "", stem: "ذَهَبْ", suffix: "تُمَا" }, present: { ar: "تَذْهَبَانِ", tr: "തദ്ഹബാനി", ml: "നിങ്ങൾ രണ്ടുപേർ പോകുന്നു", prefix: "تَ", stem: "ذْهَب", suffix: "َانِ" }, futureMl: "നിങ്ങൾ രണ്ടുപേർ പോകും" },
+          huma: { past: { ar: "ذَهَبَا", tr: "ദഹബാ", ml: "അവർ രണ്ടുപേർ പോയി", prefix: "", stem: "ذَهَبَ", suffix: "ا" }, present: { ar: "يَذْهَبَانِ", tr: "യദ്ഹബാനി", ml: "അവർ രണ്ടുപേർ പോകുന്നു", prefix: "يَ", stem: "ذْهَب", suffix: "َانِ" }, futureMl: "അവർ രണ്ടുപേർ പോകും" }
+        }
+      },
+      kataba: {
+        derivedNouns: { activeParticiple: { ar: "كَاتِبٌ", tr: "കാതിബുൻ", ml: "എഴുതുന്നവൻ" }, passiveParticiple: { ar: "مَكْتُوبٌ", tr: "മക്തൂബുൻ", ml: "എഴുതപ്പെട്ടത്" }, verbalNoun: { ar: "كِتَابَةٌ", tr: "കിതാബതുൻ", ml: "എഴുത്ത്" } },
+        imperativeAntuma: { ar: "اُكْتُبَا", tr: "ഉക്തുബാ", ml: "നിങ്ങൾ രണ്ടുപേർ എഴുതൂ", prefix: "اُ", stem: "كْتُب", suffix: "َا" },
+        prohibition: {
+          anta: { ar: "لَا تَكْتُبْ", tr: "ലാ തക്തുബ്", ml: "എഴുതരുത് (പു.)", prefix: "لَا تَ", stem: "كْتُب", suffix: "ْ" },
+          anti: { ar: "لَا تَكْتُبِي", tr: "ലാ തക്തുബീ", ml: "എഴുതരുത് (സ്ത്രീ.)", prefix: "لَا تَ", stem: "كْتُب", suffix: "ِي" },
+          antum: { ar: "لَا تَكْتُبُوا", tr: "ലാ തക്തുബൂ", ml: "നിങ്ങൾ എഴുതരുത്", prefix: "لَا تَ", stem: "كْتُب", suffix: "ُوا" }
+        },
+        dualRows: {
+          antuma: { past: { ar: "كَتَبْتُمَا", tr: "കതബ്തുമാ", ml: "നിങ്ങൾ രണ്ടുപേർ എഴുതി", prefix: "", stem: "كَتَبْ", suffix: "تُمَا" }, present: { ar: "تَكْتُبَانِ", tr: "തക്തുബാനി", ml: "നിങ്ങൾ രണ്ടുപേർ എഴുതുന്നു", prefix: "تَ", stem: "كْتُب", suffix: "َانِ" }, futureMl: "നിങ്ങൾ രണ്ടുപേർ എഴുതും" },
+          huma: { past: { ar: "كَتَبَا", tr: "കതബാ", ml: "അവർ രണ്ടുപേർ എഴുതി", prefix: "", stem: "كَتَبَ", suffix: "ا" }, present: { ar: "يَكْتُبَانِ", tr: "യക്തുബാനി", ml: "അവർ രണ്ടുപേർ എഴുതുന്നു", prefix: "يَ", stem: "كْتُب", suffix: "َانِ" }, futureMl: "അവർ രണ്ടുപേർ എഴുതും" }
+        }
+      },
+      qaraa: {
+        derivedNouns: { activeParticiple: { ar: "قَارِئٌ", tr: "ഖാരിഉൻ", ml: "വായിക്കുന്നവൻ" }, passiveParticiple: { ar: "مَقْرُوءٌ", tr: "മഖ്റൂഉൻ", ml: "വായിക്കപ്പെട്ടത്" }, verbalNoun: { ar: "قِرَاءَةٌ", tr: "ഖിറാഅതുൻ", ml: "വായന" } },
+        imperativeAntuma: { ar: "اِقْرَآ", tr: "ഇഖ്റആ", ml: "നിങ്ങൾ രണ്ടുപേർ വായിക്കൂ", prefix: "اِ", stem: "قْرَ", suffix: "آ" },
+        prohibition: {
+          anta: { ar: "لَا تَقْرَأْ", tr: "ലാ തഖ്റഅ്", ml: "വായിക്കരുത് (പു.)", prefix: "لَا تَ", stem: "قْرَأ", suffix: "ْ" },
+          anti: { ar: "لَا تَقْرَئِي", tr: "ലാ തഖ്റഈ", ml: "വായിക്കരുത് (സ്ത്രീ.)", prefix: "لَا تَ", stem: "قْرَئ", suffix: "ِي" },
+          antum: { ar: "لَا تَقْرَؤُوا", tr: "ലാ തഖ്റഊ", ml: "നിങ്ങൾ വായിക്കരുത്", prefix: "لَا تَ", stem: "قْرَؤ", suffix: "ُوا" }
+        },
+        presentDualOverride: { stem: "قْرَ", suffix: "آنِ", tr: "ഖ്റആനി" },
+        dualRows: {
+          antuma: { past: { ar: "قَرَأْتُمَا", tr: "ഖറഅ്തുമാ", ml: "നിങ്ങൾ രണ്ടുപേർ വായിച്ചു", prefix: "", stem: "قَرَأْ", suffix: "تُمَا" }, present: { ar: "تَقْرَآنِ", tr: "തഖ്റആനി", ml: "നിങ്ങൾ രണ്ടുപേർ വായിക്കുന്നു", prefix: "تَ", stem: "قْرَ", suffix: "آنِ" }, futureMl: "നിങ്ങൾ രണ്ടുപേർ വായിക്കും" },
+          huma: { past: { ar: "قَرَأَا", tr: "ഖറഅആ", ml: "അവർ രണ്ടുപേർ വായിച്ചു", prefix: "", stem: "قَرَأَ", suffix: "ا" }, present: { ar: "يَقْرَآنِ", tr: "യഖ്റആനി", ml: "അവർ രണ്ടുപേർ വായിക്കുന്നു", prefix: "يَ", stem: "قْرَ", suffix: "آنِ" }, futureMl: "അവർ രണ്ടുപേർ വായിക്കും" }
+        }
+      },
+      shariba: {
+        derivedNouns: { activeParticiple: { ar: "شَارِبٌ", tr: "ശാരിബുൻ", ml: "കുടിക്കുന്നവൻ" }, passiveParticiple: { ar: "مَشْرُوبٌ", tr: "മശ്റൂബുൻ", ml: "കുടിക്കപ്പെട്ടത് / പാനീയം" }, verbalNoun: { ar: "شُرْبٌ", tr: "ശുർബുൻ", ml: "കുടി / പാനം" } },
+        imperativeAntuma: { ar: "اِشْرَبَا", tr: "ഇശ്റബാ", ml: "നിങ്ങൾ രണ്ടുപേർ കുടിക്കൂ", prefix: "اِ", stem: "شْرَب", suffix: "َا" },
+        prohibition: {
+          anta: { ar: "لَا تَشْرَبْ", tr: "ലാ തശ്റബ്", ml: "കുടിക്കരുത് (പു.)", prefix: "لَا تَ", stem: "شْرَب", suffix: "ْ" },
+          anti: { ar: "لَا تَشْرَبِي", tr: "ലാ തശ്റബീ", ml: "കുടിക്കരുത് (സ്ത്രീ.)", prefix: "لَا تَ", stem: "شْرَب", suffix: "ِي" },
+          antum: { ar: "لَا تَشْرَبُوا", tr: "ലാ തശ്റബൂ", ml: "നിങ്ങൾ കുടിക്കരുത്", prefix: "لَا تَ", stem: "شْرَب", suffix: "ُوا" }
+        },
+        dualRows: {
+          antuma: { past: { ar: "شَرِبْتُمَا", tr: "ശരിബ്തുമാ", ml: "നിങ്ങൾ രണ്ടുപേർ കുടിച്ചു", prefix: "", stem: "شَرِبْ", suffix: "تُمَا" }, present: { ar: "تَشْرَبَانِ", tr: "തശ്റബാനി", ml: "നിങ്ങൾ രണ്ടുപേർ കുടിക്കുന്നു", prefix: "تَ", stem: "شْرَب", suffix: "َانِ" }, futureMl: "നിങ്ങൾ രണ്ടുപേർ കുടിക്കും" },
+          huma: { past: { ar: "شَرِبَا", tr: "ശരിബാ", ml: "അവർ രണ്ടുപേർ കുടിച്ചു", prefix: "", stem: "شَرِبَ", suffix: "ا" }, present: { ar: "يَشْرَبَانِ", tr: "യശ്റബാനി", ml: "അവർ രണ്ടുപേർ കുടിക്കുന്നു", prefix: "يَ", stem: "شْرَب", suffix: "َانِ" }, futureMl: "അവർ രണ്ടുപേർ കുടിക്കും" }
+        }
+      },
+      akala: {
+        derivedNouns: { activeParticiple: { ar: "آكِلٌ", tr: "ആകിലുൻ", ml: "കഴിക്കുന്നവൻ" }, passiveParticiple: { ar: "مَأْكُولٌ", tr: "മഅ്കൂലുൻ", ml: "കഴിക്കപ്പെട്ടത് / ഭക്ഷണം" }, verbalNoun: { ar: "أَكْلٌ", tr: "അക്‌ലുൻ", ml: "തീറ്റ / ഭക്ഷിക്കൽ" } },
+        imperativeAntuma: { ar: "كُلَا", tr: "കുലാ", ml: "നിങ്ങൾ രണ്ടുപേർ കഴിക്കൂ", prefix: "", stem: "كُل", suffix: "َا" },
+        prohibition: {
+          anta: { ar: "لَا تَأْكُلْ", tr: "ലാ തഅ്കുൽ", ml: "കഴിക്കരുത് (പു.)", prefix: "لَا تَ", stem: "أْكُل", suffix: "ْ" },
+          anti: { ar: "لَا تَأْكُلِي", tr: "ലാ തഅ്കുലീ", ml: "കഴിക്കരുത് (സ്ത്രീ.)", prefix: "لَا تَ", stem: "أْكُل", suffix: "ِي" },
+          antum: { ar: "لَا تَأْكُلُوا", tr: "ലാ തഅ്കുലൂ", ml: "നിങ്ങൾ കഴിക്കരുത്", prefix: "لَا تَ", stem: "أْكُل", suffix: "ُوا" }
+        },
+        dualRows: {
+          antuma: { past: { ar: "أَكَلْتُمَا", tr: "അകൽതുമാ", ml: "നിങ്ങൾ രണ്ടുപേർ കഴിച്ചു", prefix: "", stem: "أَكَلْ", suffix: "تُمَا" }, present: { ar: "تَأْكُلَانِ", tr: "തഅ്കുലാനി", ml: "നിങ്ങൾ രണ്ടുപേർ കഴിക്കുന്നു", prefix: "تَ", stem: "أْكُل", suffix: "َانِ" }, futureMl: "നിങ്ങൾ രണ്ടുപേർ കഴിക്കും" },
+          huma: { past: { ar: "أَكَلَا", tr: "അകലാ", ml: "അവർ രണ്ടുപേർ കഴിച്ചു", prefix: "", stem: "أَكَلَ", suffix: "ا" }, present: { ar: "يَأْكُلَانِ", tr: "യഅ്കുലാനി", ml: "അവർ രണ്ടുപേർ കഴിക്കുന്നു", prefix: "يَ", stem: "أْكُل", suffix: "َانِ" }, futureMl: "അവർ രണ്ടുപേർ കഴിക്കും" }
+        }
+      },
+      fataha: {
+        derivedNouns: { activeParticiple: { ar: "فَاتِحٌ", tr: "ഫാതിഹുൻ", ml: "തുറക്കുന്നവൻ" }, passiveParticiple: { ar: "مَفْتُوحٌ", tr: "മഫ്തൂഹുൻ", ml: "തുറക്കപ്പെട്ടത്" }, verbalNoun: { ar: "فَتْحٌ", tr: "ഫത്ഹുൻ", ml: "തുറക്കൽ / വിജയം" } },
+        imperativeAntuma: { ar: "اِفْتَحَا", tr: "ഇഫ്തഹാ", ml: "നിങ്ങൾ രണ്ടുപേർ തുറക്കൂ", prefix: "اِ", stem: "فْتَح", suffix: "َا" },
+        prohibition: {
+          anta: { ar: "لَا تَفْتَحْ", tr: "ലാ തഫ്തഹ്", ml: "തുറക്കരുത് (പു.)", prefix: "لَا تَ", stem: "فْتَح", suffix: "ْ" },
+          anti: { ar: "لَا تَفْتَحِي", tr: "ലാ തഫ്തഹീ", ml: "തുറക്കരുത് (സ്ത്രീ.)", prefix: "لَا تَ", stem: "فْتَح", suffix: "ِي" },
+          antum: { ar: "لَا تَفْتَحُوا", tr: "ലാ തഫ്തഹൂ", ml: "നിങ്ങൾ തുറക്കരുത്", prefix: "لَا تَ", stem: "فْتَح", suffix: "ُوا" }
+        },
+        dualRows: {
+          antuma: { past: { ar: "فَتَحْتُمَا", tr: "ഫതഹ്തുമാ", ml: "നിങ്ങൾ രണ്ടുപേർ തുറന്നു", prefix: "", stem: "فَتَحْ", suffix: "تُمَا" }, present: { ar: "تَفْتَحَانِ", tr: "തഫ്തഹാനി", ml: "നിങ്ങൾ രണ്ടുപേർ തുറക്കുന്നു", prefix: "تَ", stem: "فْتَح", suffix: "َانِ" }, futureMl: "നിങ്ങൾ രണ്ടുപേർ തുറക്കും" },
+          huma: { past: { ar: "فَتَحَا", tr: "ഫതഹാ", ml: "അവർ രണ്ടുപേർ തുറന്നു", prefix: "", stem: "فَتَحَ", suffix: "ا" }, present: { ar: "يَفْتَحَانِ", tr: "യഫ്തഹാനി", ml: "അവർ രണ്ടുപേർ തുറക്കുന്നു", prefix: "يَ", stem: "فْتَح", suffix: "َانِ" }, futureMl: "അവർ രണ്ടുപേർ തുറക്കും" }
+        }
+      },
+      safara: {
+        derivedNouns: { activeParticiple: { ar: "مُسَافِرٌ", tr: "മുസാഫിറുൻ", ml: "യാത്രക്കാരൻ" }, passiveParticiple: { ar: "مُسَافَرٌ", tr: "മുസാഫറുൻ", ml: "യാത്ര ചെയ്യപ്പെട്ടത്" }, verbalNoun: { ar: "سَفَرٌ", tr: "സഫറുൻ", ml: "യാത്ര" } },
+        imperativeAntuma: { ar: "سَافِرَا", tr: "സാഫിറാ", ml: "നിങ്ങൾ രണ്ടുപേർ യാത്ര ചെയ്യൂ", prefix: "", stem: "سَافِر", suffix: "َا" },
+        prohibition: {
+          anta: { ar: "لَا تُسَافِرْ", tr: "ലാ തുസാഫിർ", ml: "യാത്ര ചെയ്യരുത് (പു.)", prefix: "لَا تُ", stem: "سَافِر", suffix: "ْ" },
+          anti: { ar: "لَا تُسَافِرِي", tr: "ലാ തുസാഫിരീ", ml: "യാത്ര ചെയ്യരുത് (സ്ത്രീ.)", prefix: "لَا تُ", stem: "سَافِر", suffix: "ِي" },
+          antum: { ar: "لَا تُسَافِرُوا", tr: "ലാ തുസാഫിറൂ", ml: "നിങ്ങൾ യാത്ര ചെയ്യരുത്", prefix: "لَا تُ", stem: "سَافِر", suffix: "ُوا" }
+        },
+        dualRows: {
+          antuma: { past: { ar: "سَافَرْتُمَا", tr: "സാഫർതുമാ", ml: "നിങ്ങൾ രണ്ടുപേർ യാത്ര ചെയ്തു", prefix: "", stem: "سَافَرْ", suffix: "تُمَا" }, present: { ar: "تُسَافِرَانِ", tr: "തുസാഫിറാനി", ml: "നിങ്ങൾ രണ്ടുപേർ യാത്ര ചെയ്യുന്നു", prefix: "تُ", stem: "سَافِر", suffix: "َانِ" }, futureMl: "നിങ്ങൾ രണ്ടുപേർ യാത്ര ചെയ്യും" },
+          huma: { past: { ar: "سَافَرَا", tr: "സാഫറാ", ml: "അവർ രണ്ടുപേർ യാത്ര ചെയ്തു", prefix: "", stem: "سَافَرَ", suffix: "ا" }, present: { ar: "يُسَافِرَانِ", tr: "യുസാഫിറാനി", ml: "അവർ രണ്ടുപേർ യാത്ര ചെയ്യുന്നു", prefix: "يُ", stem: "سَافِر", suffix: "َانِ" }, futureMl: "അവർ രണ്ടുപേർ യാത്ര ചെയ്യും" }
+        }
+      },
+      taallama: {
+        derivedNouns: { activeParticiple: { ar: "مُتَعَلِّمٌ", tr: "മുതഅല്ലിമുൻ", ml: "പഠിക്കുന്നവൻ / പഠിതാവ്" }, passiveParticiple: { ar: "مُتَعَلَّمٌ", tr: "മുതഅല്ലമുൻ", ml: "പഠിക്കപ്പെട്ടത്" }, verbalNoun: { ar: "تَعَلُّمٌ", tr: "തഅല്ലുമുൻ", ml: "പഠനം" } },
+        imperativeAntuma: { ar: "تَعَلَّمَا", tr: "തഅല്ലമാ", ml: "നിങ്ങൾ രണ്ടുപേർ പഠിക്കൂ", prefix: "", stem: "تَعَلَّم", suffix: "َا" },
+        prohibition: {
+          anta: { ar: "لَا تَتَعَلَّمْ", tr: "ലാ തതഅല്ലം", ml: "പഠിക്കരുത് (പു.)", prefix: "لَا تَ", stem: "تَعَلَّم", suffix: "ْ" },
+          anti: { ar: "لَا تَتَعَلَّمِي", tr: "ലാ തതഅല്ലമീ", ml: "പഠിക്കരുത് (സ്ത്രീ.)", prefix: "لَا تَ", stem: "تَعَلَّم", suffix: "ِي" },
+          antum: { ar: "لَا تَتَعَلَّمُوا", tr: "ലാ തതഅല്ലമൂ", ml: "നിങ്ങൾ പഠിക്കരുത്", prefix: "لَا تَ", stem: "تَعَلَّم", suffix: "ُوا" }
+        },
+        dualRows: {
+          antuma: { past: { ar: "تَعَلَّمْتُمَا", tr: "തഅല്ലംതുമാ", ml: "നിങ്ങൾ രണ്ടുപേർ പഠിച്ചു", prefix: "", stem: "تَعَلَّمْ", suffix: "تُمَا" }, present: { ar: "تَتَعَلَّمَانِ", tr: "തതഅല്ലമാനി", ml: "നിങ്ങൾ രണ്ടുപേർ പഠിക്കുന്നു", prefix: "تَ", stem: "تَعَلَّم", suffix: "َانِ" }, futureMl: "നിങ്ങൾ രണ്ടുപേർ പഠിക്കും" },
+          huma: { past: { ar: "تَعَلَّمَا", tr: "തഅല്ലമാ", ml: "അവർ രണ്ടുപേർ പഠിച്ചു", prefix: "", stem: "تَعَلَّمَ", suffix: "ا" }, present: { ar: "يَتَعَلَّمَانِ", tr: "യതഅല്ലമാനി", ml: "അവർ രണ്ടുപേർ പഠിക്കുന്നു", prefix: "يَ", stem: "تَعَلَّم", suffix: "َانِ" }, futureMl: "അവർ രണ്ടുപേർ പഠിക്കും" }
+        }
+      },
+      amila: {
+        derivedNouns: { activeParticiple: { ar: "عَامِلٌ", tr: "ആമിലുൻ", ml: "തൊഴിലാളി / പ്രവർത്തിക്കുന്നവൻ" }, passiveParticiple: { ar: "مَعْمُولٌ", tr: "മഅ്മൂലുൻ", ml: "ചെയ്യപ്പെട്ടത്" }, verbalNoun: { ar: "عَمَلٌ", tr: "അമലുൻ", ml: "ജോലി / പ്രവൃത്തി" } },
+        imperativeAntuma: { ar: "اِعْمَلَا", tr: "ഇഅ്മലാ", ml: "നിങ്ങൾ രണ്ടുപേർ പ്രവർത്തിക്കൂ", prefix: "اِ", stem: "عْمَل", suffix: "َا" },
+        prohibition: {
+          anta: { ar: "لَا تَعْمَلْ", tr: "ലാ തഅ്മൽ", ml: "പ്രവർത്തിക്കരുത് (പു.)", prefix: "لَا تَ", stem: "عْمَل", suffix: "ْ" },
+          anti: { ar: "لَا تَعْمَلِي", tr: "ലാ തഅ്മലീ", ml: "പ്രവർത്തിക്കരുത് (സ്ത്രീ.)", prefix: "لَا تَ", stem: "عْمَل", suffix: "ِي" },
+          antum: { ar: "لَا تَعْمَلُوا", tr: "ലാ തഅ്മലൂ", ml: "നിങ്ങൾ പ്രവർത്തിക്കരുത്", prefix: "لَا تَ", stem: "عْمَل", suffix: "ُوا" }
+        },
+        dualRows: {
+          antuma: { past: { ar: "عَمِلْتُمَا", tr: "അമിൽതുമാ", ml: "നിങ്ങൾ രണ്ടുപേർ ജോലി ചെയ്തു", prefix: "", stem: "عَمِلْ", suffix: "تُمَا" }, present: { ar: "تَعْمَلَانِ", tr: "തഅ്മലാനി", ml: "നിങ്ങൾ രണ്ടുപേർ ജോലി ചെയ്യുന്നു", prefix: "تَ", stem: "عْمَل", suffix: "َانِ" }, futureMl: "നിങ്ങൾ രണ്ടുപേർ ജോലി ചെയ്യും" },
+          huma: { past: { ar: "عَمِلَا", tr: "അമിലാ", ml: "അവർ രണ്ടുപേർ ജോലി ചെയ്തു", prefix: "", stem: "عَمِلَ", suffix: "ا" }, present: { ar: "يَعْمَلَانِ", tr: "യഅ്മലാനി", ml: "അവർ രണ്ടുപേർ ജോലി ചെയ്യുന്നു", prefix: "يَ", stem: "عْمَل", suffix: "َانِ" }, futureMl: "അവർ രണ്ടുപേർ ജോലി ചെയ്യും" }
+        }
+      },
+      darasa: {
+        derivedNouns: { activeParticiple: { ar: "دَارِسٌ", tr: "ദാരിസുൻ", ml: "പഠിതാവ് / അഭ്യസിക്കുന്നവൻ" }, passiveParticiple: { ar: "مَدْرُوسٌ", tr: "മദ്‌റൂസുൻ", ml: "അഭ്യസിക്കപ്പെട്ടത്" }, verbalNoun: { ar: "دِرَاسَةٌ", tr: "ദിറാസതുൻ", ml: "പഠനം / അഭ്യസനം" } },
+        imperativeAntuma: { ar: "اُدْرُسَا", tr: "ഉദ്‌റുസാ", ml: "നിങ്ങൾ രണ്ടുപേർ അഭ്യസിക്കൂ", prefix: "اُ", stem: "دْرُس", suffix: "َا" },
+        prohibition: {
+          anta: { ar: "لَا تَدْرُسْ", tr: "ലാ തദ്‌റുസ്", ml: "അഭ്യസിക്കരുത് (പു.)", prefix: "لَا تَ", stem: "دْرُس", suffix: "ْ" },
+          anti: { ar: "لَا تَدْرُسِي", tr: "ലാ തദ്‌റുസീ", ml: "അഭ്യസിക്കരുത് (സ്ത്രീ.)", prefix: "لَا تَ", stem: "دْرُس", suffix: "ِي" },
+          antum: { ar: "لَا تَدْرُسُوا", tr: "ലാ തദ്‌റുസൂ", ml: "നിങ്ങൾ അഭ്യസിക്കരുത്", prefix: "لَا تَ", stem: "دْرُس", suffix: "ُوا" }
+        },
+        dualRows: {
+          antuma: { past: { ar: "دَرَسْتُمَا", tr: "ദറസ്തുമാ", ml: "നിങ്ങൾ രണ്ടുപേർ അഭ്യസിച്ചു", prefix: "", stem: "دَرَسْ", suffix: "تُمَا" }, present: { ar: "تَدْرُسَانِ", tr: "തദ്‌റുസാനി", ml: "നിങ്ങൾ രണ്ടുപേർ അഭ്യസിക്കുന്നു", prefix: "تَ", stem: "دْرُس", suffix: "َانِ" }, futureMl: "നിങ്ങൾ രണ്ടുപേർ അഭ്യസിക്കും" },
+          huma: { past: { ar: "دَرَسَا", tr: "ദറസാ", ml: "അവർ രണ്ടുപേർ അഭ്യസിച്ചു", prefix: "", stem: "دَرَسَ", suffix: "ا" }, present: { ar: "يَدْرُسَانِ", tr: "യദ്‌റുസാനി", ml: "അവർ രണ്ടുപേർ അഭ്യസിക്കുന്നു", prefix: "يَ", stem: "دْرُس", suffix: "َانِ" }, futureMl: "അവർ രണ്ടുപേർ അഭ്യസിക്കും" }
+        }
+      }
+    };
+
+    GRAMMAR_VERBS.forEach(v => {
+      const ext = GRAMMAR_VERB_EXTRAS[v.id];
+      if (!ext) return;
+      v.derivedNouns = ext.derivedNouns;
+      v.prohibition = ext.prohibition;
+      v.dualRows = ext.dualRows;
+      v.imperative.antuma = ext.imperativeAntuma;
+      if (ext.presentDualOverride) v.passive.presentDualOverride = ext.presentDualOverride;
+    });
+
     const grammarState = {
+      subTab: "verbs",
       unitGroup: "all",
       searchQuery: "",
       selectedVerbId: "dhahaba",
@@ -10909,6 +11174,8 @@
       futureMarker: "sa",
       passiveTense: "past",
       highlightAffixes: true,
+      showDual: false,
+      selectedPronounNoun: "kitab",
       activeAudioKey: null,
       activePronoun: null
     };
@@ -10918,13 +11185,20 @@
       nahnu: "നാം",
       anta: "നീ (പു.)",
       anti: "നീ (സ്ത്രീ.)",
+      antuma: "നിങ്ങൾ രണ്ടുപേർ",
       huwa: "അത് / അവൻ",
       hiya: "അത് / അവൾ",
+      huma: "അവർ രണ്ടുപേർ",
       hum: "അവർ"
     };
 
     function stripArabicTashkeelGrammar(val) {
       return String(val || "").replace(/[\u064B-\u065F\u0670]/g, "").replace(/[أإآٱ]/g, "ا").trim().toLowerCase();
+    }
+
+    function getGrammarPronounRow(verb, pronounKey) {
+      if (pronounKey === "antuma" || pronounKey === "huma") return verb.dualRows[pronounKey];
+      return verb.rows[pronounKey];
     }
 
     function buildGrammarFutureForm(row, marker) {
@@ -10951,6 +11225,7 @@
     function getGrammarImperativeForm(verb, pronounKey) {
       if (pronounKey === "anta") return verb.imperative.anta;
       if (pronounKey === "anti") return verb.imperative.anti;
+      if (pronounKey === "antuma") return verb.imperative.antuma;
       return null;
     }
 
@@ -10963,8 +11238,10 @@
         if (pronounKey === "nahnu") return { ar: `${p.pastSukunStem}نَا`, tr: `${p.pastSukunTr}നാ`, ml, prefix: "", stem: p.pastSukunStem, suffix: "نَا" };
         if (pronounKey === "anta") return { ar: `${p.pastSukunStem}تَ`, tr: `${p.pastSukunTr}ത`, ml, prefix: "", stem: p.pastSukunStem, suffix: "تَ" };
         if (pronounKey === "anti") return { ar: `${p.pastSukunStem}تِ`, tr: `${p.pastSukunTr}തി`, ml, prefix: "", stem: p.pastSukunStem, suffix: "تِ" };
+        if (pronounKey === "antuma") return { ar: `${p.pastSukunStem}تُمَا`, tr: `${p.pastSukunTr}തുമാ`, ml, prefix: "", stem: p.pastSukunStem, suffix: "تُمَا" };
         if (pronounKey === "huwa") return { ar: p.pastBase, tr: p.pastBaseTr, ml, prefix: "", stem: p.pastBase, suffix: "" };
         if (pronounKey === "hiya") return { ar: `${p.pastBase}تْ`, tr: `${p.pastBaseTr}ത്`, ml, prefix: "", stem: p.pastBase, suffix: "تْ" };
+        if (pronounKey === "huma") return { ar: `${p.pastBase}ا`, tr: `${p.pastBaseTr}ആ`, ml, prefix: "", stem: p.pastBase, suffix: "ا" };
         return { ar: `${p.pastHumStem}ُوا`, tr: p.pastHumTr, ml, prefix: "", stem: p.pastHumStem, suffix: "ُوا" };
       }
       const ml = `${subj} ${p.presentMl}`;
@@ -10977,9 +11254,163 @@
       if (pronounKey === "nahnu") return { ar: `نُ${p.presentStem}`, tr: `നു${p.presentStemTr}`, ml, prefix: "نُ", stem: p.presentStem, suffix: "" };
       if (pronounKey === "anta") return { ar: `تُ${p.presentStem}`, tr: `തു${p.presentStemTr}`, ml, prefix: "تُ", stem: p.presentStem, suffix: "" };
       if (pronounKey === "anti") return { ar: `تُ${p.presentAntiStem}ِينَ`, tr: `തു${p.presentPluralTr}ീന`, ml, prefix: "تُ", stem: p.presentAntiStem, suffix: "ِينَ" };
+      if (pronounKey === "antuma") {
+        if (p.presentDualOverride) return { ar: `تُ${p.presentDualOverride.stem}${p.presentDualOverride.suffix}`, tr: `തു${p.presentDualOverride.tr}`, ml, prefix: "تُ", stem: p.presentDualOverride.stem, suffix: p.presentDualOverride.suffix };
+        return { ar: `تُ${p.presentHumStem}َانِ`, tr: `തു${p.presentPluralTr}ാനി`, ml, prefix: "تُ", stem: p.presentHumStem, suffix: "َانِ" };
+      }
       if (pronounKey === "huwa") return { ar: `يُ${p.presentStem}`, tr: `യു${p.presentStemTr}`, ml, prefix: "يُ", stem: p.presentStem, suffix: "" };
       if (pronounKey === "hiya") return { ar: `تُ${p.presentStem}`, tr: `തു${p.presentStemTr}`, ml, prefix: "تُ", stem: p.presentStem, suffix: "" };
+      if (pronounKey === "huma") {
+        if (p.presentDualOverride) return { ar: `يُ${p.presentDualOverride.stem}${p.presentDualOverride.suffix}`, tr: `യു${p.presentDualOverride.tr}`, ml, prefix: "يُ", stem: p.presentDualOverride.stem, suffix: p.presentDualOverride.suffix };
+        return { ar: `يُ${p.presentHumStem}َانِ`, tr: `യു${p.presentPluralTr}ാനി`, ml, prefix: "يُ", stem: p.presentHumStem, suffix: "َانِ" };
+      }
       return { ar: `يُ${p.presentHumStem}ُونَ`, tr: `യു${p.presentPluralTr}ൂന`, ml, prefix: "يُ", stem: p.presentHumStem, suffix: "ُونَ" };
+    }
+
+    function buildGrammarVerbQuickDrillQuestions(verb) {
+      const r = verb.rows;
+      const shuffle = (arr) => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      };
+      const futureAna = buildGrammarFutureForm(r.ana, "sa");
+      const futureHum = buildGrammarFutureForm(r.hum, "sawfa");
+      const passivePastHuwa = buildGrammarPassiveForm(verb, "huwa", "past");
+
+      // Q1: Past/Present MCQ
+      const q1Targets = [r.ana.past, r.nahnu.past, r.anti.present, r.hum.past];
+      const q1Target = q1Targets[Math.floor(Math.random() * q1Targets.length)];
+      const q1Pool = [r.ana.past, r.nahnu.past, r.anta.past, r.anti.present, r.huwa.present, r.hum.past, r.hum.present];
+      const q1Forms = shuffle([q1Target, ...shuffle(q1Pool.filter(f => f.ar !== q1Target.ar)).slice(0, 3)]);
+      const q1Translits = {};
+      q1Forms.forEach(f => { q1Translits[f.ar] = f.tr; });
+      const q1 = {
+        type: "mcq",
+        prompt: `'${q1Target.ml}' — ശരിയായ അറബി ക്രിയാരൂപം ഏത്?`,
+        options: q1Forms.map(f => f.ar),
+        isArabicOption: true,
+        optionTranslits: q1Translits,
+        answer: q1Target.ar
+      };
+
+      // Q2: Listen -> Malayalam meaning
+      const q2Pool = [futureAna, futureHum, r.hum.present, r.anti.past, r.nahnu.present, r.hiya.past];
+      const q2Target = q2Pool[Math.floor(Math.random() * 3)];
+      const q2Forms = shuffle([q2Target, ...shuffle(q2Pool.filter(f => f.ml !== q2Target.ml)).slice(0, 3)]);
+      const q2 = {
+        type: "listen",
+        prompt: "അറബി ക്രിയാരൂപം കേട്ട് ശരിയായ മലയാളം അർത്ഥം തിരഞ്ഞെടുക്കുക",
+        arabic: q2Target.ar,
+        translit: q2Target.tr,
+        options: q2Forms.map(f => f.ml),
+        answer: q2Target.ml
+      };
+
+      // Q3: Prohibition (النَّهْي) MCQ
+      const q3Pool = [verb.prohibition.anta, verb.prohibition.anti, verb.prohibition.antum, verb.imperative.anta, verb.imperative.anti];
+      const q3Target = q3Pool[Math.floor(Math.random() * 3)];
+      const q3Forms = shuffle([q3Target, ...shuffle(q3Pool.filter(f => f.ar !== q3Target.ar)).slice(0, 3)]);
+      const q3Translits = {};
+      q3Forms.forEach(f => { q3Translits[f.ar] = f.tr; });
+      const q3 = {
+        type: "mcq",
+        prompt: `നിരോധനരൂപം (النَّهْي): '${q3Target.ml}' എന്ന് അറബിയിൽ എങ്ങനെ പറയും?`,
+        options: q3Forms.map(f => f.ar),
+        isArabicOption: true,
+        optionTranslits: q3Translits,
+        answer: q3Target.ar
+      };
+
+      // Q4: Fill-in-Blank from example sentence
+      const allForms = [r.ana.past, r.nahnu.past, r.anta.past, r.anti.past, r.huwa.past, r.hiya.past, r.hum.past, r.ana.present, r.nahnu.present, r.anta.present, r.anti.present, r.huwa.present, r.hiya.present, r.hum.present];
+      let matchedEx = verb.examples.past;
+      let matchedForm = r.ana.past;
+      let blankedSentence = "";
+      for (const ex of [verb.examples.past, verb.examples.present]) {
+        const tokens = ex.ar.split(" ");
+        const found = allForms.find(f => tokens.includes(f.ar));
+        if (found) {
+          matchedEx = ex;
+          matchedForm = found;
+          blankedSentence = tokens.map(t => (t === found.ar ? "______" : t)).join(" ");
+          break;
+        }
+      }
+      if (!blankedSentence) blankedSentence = `______ (${verb.meaningMl})`;
+      const seenAr = new Set([matchedForm.ar]);
+      const uniqueDistractors = [];
+      for (const f of allForms) {
+        if (!seenAr.has(f.ar)) {
+          seenAr.add(f.ar);
+          uniqueDistractors.push(f);
+        }
+      }
+      const q4Forms = shuffle([matchedForm, ...shuffle(uniqueDistractors).slice(0, 3)]);
+      const q4Translits = {};
+      q4Forms.forEach(f => { q4Translits[f.ar] = f.tr; });
+      const q4 = {
+        type: "fill_blank",
+        prompt: "വാക്യത്തിന് അനുയോജ്യമായ ക്രിയാരൂപം പൂരിപ്പിക്കുക",
+        sentence: blankedSentence,
+        hintMl: matchedEx.ml,
+        avatar: "👳‍♂️",
+        options: q4Forms.map(f => f.ar),
+        optionTranslits: q4Translits,
+        answer: matchedForm.ar
+      };
+
+      // Q5: Derived Noun Forms MCQ
+      const derivedCards = [
+        { labelMl: "ഇസ്മുൽ ഫാഇൽ (اِسْمُ الفَاعِل)", ...verb.derivedNouns.activeParticiple },
+        { labelMl: "ഇസ്മുൽ മഫ്ഊൽ (اِسْمُ المَفْعُول)", ...verb.derivedNouns.passiveParticiple },
+        { labelMl: "അൽ-മസ്ദർ (المَصْدَر)", ...verb.derivedNouns.verbalNoun },
+        { labelMl: "കർമ്മണി ഭൂതകാലം (الْمَجْهُول)", ar: passivePastHuwa.ar, tr: passivePastHuwa.tr, ml: passivePastHuwa.ml }
+      ];
+      const q5Target = derivedCards[Math.floor(Math.random() * 3)];
+      const q5Shuffled = shuffle(derivedCards);
+      const q5Translits = {};
+      q5Shuffled.forEach(c => { q5Translits[c.ar] = c.tr; });
+      const q5 = {
+        type: "mcq",
+        prompt: `${verb.baseAr} (${verb.meaningMl}) എന്ന ക്രിയയുടെ ${q5Target.labelMl} — '${q5Target.ml}' ഏത്?`,
+        options: q5Shuffled.map(c => c.ar),
+        isArabicOption: true,
+        optionTranslits: q5Translits,
+        answer: q5Target.ar
+      };
+
+      return [q1, q2, q3, q4, q5];
+    }
+
+    function startGrammarVerbQuickDrill(verb) {
+      if (!verb) return;
+      const questions = buildGrammarVerbQuickDrillQuestions(verb);
+      const banner = `⚡ ക്രിയ പരിശീലനം · ${verb.baseAr} (${verb.meaningMl}) · 5 ചോദ്യങ്ങൾ (+10 XP)`;
+      activeSession = {
+        mode: "lesson",
+        variant: "review",
+        hideTranslit: false,
+        lessonId: null,
+        lessonRef: null,
+        xpReward: 10,
+        targetUnitIndex: null,
+        bannerText: banner,
+        questions,
+        currentIndex: 0,
+        score: 0,
+        hearts: Math.max(userState.hearts || 1, 1),
+        selectedAnswer: null,
+        wordBankSelected: [],
+        pairsMatched: 0,
+        selectedLeft: null,
+        selectedRight: null,
+        isAnswered: false
+      };
+      openLessonModal(banner);
     }
 
     function renderGrammarArabicFormHtml(form, tense) {
@@ -10987,13 +11418,134 @@
       const affixTone =
         tense === "future" ? "text-[#0284C7] dark:text-sky-400" :
         tense === "present" ? "text-[#059669] dark:text-emerald-400" :
-        tense === "imperative" ? "text-[#BE123C] dark:text-rose-400" :
+        tense === "imperative" || tense === "prohibition" ? "text-[#BE123C] dark:text-rose-400" :
         tense === "passive" ? "text-[#6D28D9] dark:text-violet-400" :
         "text-[#B45309] dark:text-amber-400";
       return `${form.prefix ? `<span class="${affixTone}">${form.prefix}</span>` : ""}<span class="text-slate-900 dark:text-slate-100">${form.stem}</span>${form.suffix ? `<span class="${affixTone}">${form.suffix}</span>` : ""}`;
     }
 
+    function renderGrammarPrepositionsPanel() {
+      const panel = document.getElementById("grammar-prepositions-panel");
+      if (!panel) return;
+      const activeNoun = GRAMMAR_ATTACHED_NOUNS.find(n => n.id === grammarState.selectedPronounNoun) || GRAMMAR_ATTACHED_NOUNS[0];
+
+      const prepCardsHtml = GRAMMAR_PREPOSITIONS.map(prep => {
+        const wordKey = `prep-word-${prep.id}`;
+        const exKey = `prep-ex-${prep.id}`;
+        const exPlaying = grammarState.activeAudioKey === exKey;
+        const wordPlaying = grammarState.activeAudioKey === wordKey;
+        return `<div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 space-y-2.5 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-3">
+            <div class="space-y-0.5">
+              <div class="flex items-baseline gap-2.5">
+                <span dir="rtl" lang="ar" class="font-arabic text-2xl font-bold text-[#0284C7] dark:text-sky-400 leading-tight">${prep.ar}</span>
+                <span class="text-sm font-extrabold text-slate-900 dark:text-slate-100">${prep.ml}</span>
+              </div>
+              <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">${prep.tr} · <span class="font-latin">${prep.en}</span></div>
+            </div>
+            <button type="button" data-speak-ar="${prep.ar.replace(/ـ/g, "")}" data-audio-key="${wordKey}" aria-label="${prep.ar} (${prep.ml}) കേൾക്കുക" class="grammar-prep-speak-btn p-2 rounded-lg border transition-colors shrink-0 ${wordPlaying ? "bg-sky-50 dark:bg-sky-950/60 border-[#0284C7] text-[#0284C7] dark:text-sky-400" : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500"}">🔊</button>
+          </div>
+          <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">${prep.usageMl}</p>
+          <button type="button" data-speak-ar="${prep.exampleAr}" data-audio-key="${exKey}" class="grammar-prep-speak-btn w-full p-3 rounded-lg border text-left transition-colors space-y-1 ${exPlaying ? "bg-sky-50 dark:bg-sky-950/50 border-[#0284C7] dark:border-sky-500" : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"}">
+            <div class="flex items-start justify-between gap-2">
+              <span dir="rtl" lang="ar" class="font-arabic text-lg font-bold text-slate-900 dark:text-slate-100 leading-relaxed">${prep.exampleAr}</span>
+              <span class="text-xs text-slate-400 shrink-0 mt-1" aria-hidden="true">🔊</span>
+            </div>
+            <div class="text-xs font-bold text-slate-800 dark:text-slate-200">${prep.exampleMl}</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">${prep.exampleTr}</div>
+          </button>
+        </div>`;
+      }).join("");
+
+      const nounSwitchHtml = GRAMMAR_ATTACHED_NOUNS.map(noun => {
+        const active = noun.id === grammarState.selectedPronounNoun;
+        return `<button type="button" data-pronoun-noun="${noun.id}" aria-pressed="${active}" class="grammar-noun-btn px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap ${active ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm" : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"}"><span dir="rtl" lang="ar" class="font-arabic text-sm mr-1">${noun.baseAr}</span>${noun.meaningMl}</button>`;
+      }).join("");
+
+      const attachedCardsHtml = GRAMMAR_ATTACHED_PRONOUNS.map(row => {
+        const form = row.forms[activeNoun.id];
+        const wordKey = `pron-word-${activeNoun.id}-${row.key}`;
+        const exKey = `pron-ex-${activeNoun.id}-${row.key}`;
+        const wordPlaying = grammarState.activeAudioKey === wordKey;
+        const exPlaying = grammarState.activeAudioKey === exKey;
+        return `<div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 space-y-2.5 flex flex-col justify-between">
+          <button type="button" data-speak-ar="${form.ar}" data-audio-key="${wordKey}" class="grammar-prep-speak-btn w-full p-2.5 rounded-lg border text-left transition-colors space-y-1 ${wordPlaying ? "bg-emerald-50 dark:bg-emerald-950/50 border-[#4AA802] dark:border-emerald-500" : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"}">
+            <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <span><span dir="rtl" lang="ar" class="font-arabic text-sm text-slate-800 dark:text-slate-200 mr-1">${row.pronounAr}</span> → <span dir="rtl" lang="ar" class="font-arabic text-sm text-[#059669] dark:text-emerald-400">${row.suffixAr}</span></span>
+              <span class="text-xs text-slate-400" aria-hidden="true">🔊</span>
+            </div>
+            <div dir="rtl" lang="ar" class="font-arabic text-2xl font-bold leading-snug"><span class="text-slate-900 dark:text-slate-100">${form.stem}</span><span class="text-[#059669] dark:text-emerald-400">${form.suffix}</span></div>
+            <div class="flex items-baseline justify-between gap-2"><span class="text-xs font-extrabold text-slate-800 dark:text-slate-200">${form.ml}</span><span class="text-[10px] text-slate-500 dark:text-slate-400">${form.tr}</span></div>
+          </button>
+          <button type="button" data-speak-ar="${form.exampleAr}" data-audio-key="${exKey}" class="grammar-prep-speak-btn w-full p-2.5 rounded-lg border text-left transition-colors space-y-1 ${exPlaying ? "bg-sky-50 dark:bg-sky-950/50 border-[#0284C7] dark:border-sky-500" : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600"}">
+            <div class="flex items-start justify-between gap-2"><span dir="rtl" lang="ar" class="font-arabic text-base font-bold text-slate-900 dark:text-slate-100 leading-relaxed">${form.exampleAr}</span><span class="text-xs text-slate-400 shrink-0 mt-1" aria-hidden="true">🔊</span></div>
+            <div class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${form.exampleMl}</div>
+            <div class="text-[10px] text-slate-500 dark:text-slate-400">${form.exampleTr}</div>
+          </button>
+        </div>`;
+      }).join("");
+
+      panel.innerHTML = `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100">അവ്യയങ്ങൾ — Prepositions (<span dir="rtl" lang="ar" class="font-arabic">حُرُوفُ الْجَرِّ</span>)</h2>
+              <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">അവ്യയത്തിന് ശേഷം വരുന്ന നാമത്തിന് അവസാനം കസ്റ് (ـِ / ജർ) വരുന്നു — ഉദാ: <span dir="rtl" lang="ar" class="font-arabic font-bold text-slate-900 dark:text-slate-100">الْبَيْتُ → فِي الْبَيْتِ</span>. കേൾക്കാൻ കാർഡിൽ തൊടുക.</p>
+            </div>
+            <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">8 പ്രധാന അവ്യയങ്ങൾ</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${prepCardsHtml}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100">ചേർത്തുപയോഗിക്കുന്ന സർവ്വനാമങ്ങൾ — Attached Pronouns (<span dir="rtl" lang="ar" class="font-arabic">الضَّمَائِرُ الْمُتَّصِلَةُ</span>)</h2>
+              <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">ഉടമസ്ഥത കാണിക്കാൻ നാമത്തിന്റെ അവസാനം <span dir="rtl" lang="ar" class="font-arabic font-bold">ـِي · ـكَ · ـكِ · ـهُ · ـهَا</span> ചേർക്കുന്നു.</p>
+            </div>
+            <div role="group" aria-label="നാമം തിരഞ്ഞെടുക്കുക" class="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl shrink-0">${nounSwitchHtml}</div>
+          </div>
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400">തിരഞ്ഞെടുത്ത നാമം: <span dir="rtl" lang="ar" class="font-arabic text-base font-bold text-slate-900 dark:text-slate-100 mx-1">${activeNoun.baseAr}</span> (${activeNoun.meaningMl} / ${activeNoun.baseTr})</div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">${attachedCardsHtml}</div>
+        </div>
+      `;
+
+      panel.querySelectorAll(".grammar-noun-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          playTone("tap");
+          grammarState.selectedPronounNoun = btn.dataset.pronounNoun;
+          renderGrammarPrepositionsPanel();
+        });
+      });
+      panel.querySelectorAll(".grammar-prep-speak-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          playTone("tap");
+          grammarState.activeAudioKey = btn.dataset.audioKey;
+          speakArabic(btn.dataset.speakAr, 0.9);
+          renderGrammarPrepositionsPanel();
+        });
+      });
+    }
+
     function renderGrammarCheatSheet() {
+      // Sync sub-tab buttons & visibility
+      document.querySelectorAll(".grammar-subtab-btn").forEach(btn => {
+        const active = btn.dataset.grammarSubtab === grammarState.subTab;
+        btn.setAttribute("aria-selected", String(active));
+        btn.className = active
+          ? "grammar-subtab-btn min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-colors flex items-center justify-center gap-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm border border-slate-200/80 dark:border-slate-700"
+          : "grammar-subtab-btn min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-colors flex items-center justify-center gap-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
+      });
+      const verbsPanel = document.getElementById("grammar-verbs-panel");
+      const prepPanel = document.getElementById("grammar-prepositions-panel");
+      if (grammarState.subTab === "prepositions") {
+        verbsPanel?.classList.add("hidden");
+        prepPanel?.classList.remove("hidden");
+        renderGrammarPrepositionsPanel();
+        return;
+      }
+      verbsPanel?.classList.remove("hidden");
+      prepPanel?.classList.add("hidden");
+
       const q = stripArabicTashkeelGrammar(grammarState.searchQuery);
       const filteredVerbs = GRAMMAR_VERBS.filter(v => {
         if (grammarState.unitGroup !== "all" && v.unitGroup !== grammarState.unitGroup) return false;
@@ -11043,6 +11595,14 @@
         affixBtn.textContent = `പ്രത്യയ അടയാളം: ${grammarState.highlightAffixes ? "ഓൺ" : "ഓഫ്"}`;
         affixBtn.className = grammarState.highlightAffixes
           ? "px-3 py-2 text-xs font-extrabold rounded-xl border transition-colors whitespace-nowrap bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100"
+          : "px-3 py-2 text-xs font-extrabold rounded-xl border transition-colors whitespace-nowrap bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700";
+      }
+      const dualBtn = document.getElementById("grammar-dual-toggle");
+      if (dualBtn) {
+        dualBtn.setAttribute("aria-pressed", String(grammarState.showDual));
+        dualBtn.textContent = `ദ്വിവചനം (Dual): ${grammarState.showDual ? "ഓൺ" : "ഓഫ്"}`;
+        dualBtn.className = grammarState.showDual
+          ? "px-3 py-2 text-xs font-extrabold rounded-xl border transition-colors whitespace-nowrap bg-[#059669] dark:bg-emerald-500 text-white dark:text-slate-950 border-[#059669] dark:border-emerald-500"
           : "px-3 py-2 text-xs font-extrabold rounded-xl border transition-colors whitespace-nowrap bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700";
       }
 
@@ -11105,6 +11665,33 @@
         speakArabic(activeVerb.baseAr, 0.9);
       });
 
+      // 2B. Derived Noun Forms (ഇസ്മുൽ ഫാഇൽ, മഫ്ഊൽ, മസ്ദർ)
+      const derivedEl = document.getElementById("grammar-derived-nouns");
+      if (derivedEl && activeVerb.derivedNouns) {
+        const dItems = [
+          { k: "active", labelMl: "ഇസ്മുൽ ഫാഇൽ", labelAr: "اِسْمُ الفَاعِل", tone: "text-[#065F46] dark:text-emerald-300", f: activeVerb.derivedNouns.activeParticiple },
+          { k: "passive", labelMl: "ഇസ്മുൽ മഫ്ഊൽ", labelAr: "اِسْمُ المَفْعُول", tone: "text-[#5B21B6] dark:text-violet-300", f: activeVerb.derivedNouns.passiveParticiple },
+          { k: "masdar", labelMl: "അൽ-മസ്ദർ", labelAr: "المَصْدَر", tone: "text-[#075985] dark:text-sky-300", f: activeVerb.derivedNouns.verbalNoun }
+        ];
+        derivedEl.innerHTML = dItems.map(item => {
+          const aKey = `derived-${activeVerb.id}-${item.k}`;
+          const playing = grammarState.activeAudioKey === aKey;
+          return `<button type="button" data-speak-ar="${item.f.ar}" data-audio-key="${aKey}" class="grammar-derived-btn p-3 rounded-xl border text-left transition-colors flex flex-col justify-between gap-1.5 ${playing ? "bg-sky-50 dark:bg-sky-950/50 border-[#0284C7] dark:border-sky-500" : "bg-slate-50/80 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600"}">
+            <div class="flex items-center justify-between gap-2"><span class="text-[11px] font-extrabold ${item.tone}">${item.labelMl}</span><span dir="rtl" lang="ar" class="font-arabic text-xs font-bold text-slate-500 dark:text-slate-400">${item.labelAr}</span></div>
+            <div class="flex items-center justify-between gap-2"><span dir="rtl" lang="ar" class="font-arabic text-2xl font-bold text-slate-900 dark:text-slate-100 leading-snug">${item.f.ar}</span><span class="text-xs text-slate-400" aria-hidden="true">🔊</span></div>
+            <div class="flex items-baseline justify-between gap-2"><span class="text-xs font-extrabold text-slate-800 dark:text-slate-200 truncate">${item.f.ml}</span><span class="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">${item.f.tr}</span></div>
+          </button>`;
+        }).join("");
+        derivedEl.querySelectorAll(".grammar-derived-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            playTone("tap");
+            grammarState.activeAudioKey = btn.dataset.audioKey;
+            speakArabic(btn.dataset.speakAr, 0.9);
+            renderGrammarCheatSheet();
+          });
+        });
+      }
+
       // 3. CSS Grid Conjugation Matrix
       const visibleTenses = grammarState.tenseFilter === "all"
         ? ["past", "present", "future", "imperative", "passive"]
@@ -11113,8 +11700,8 @@
       const cellPad = isAllCols ? "px-2 py-2.5" : "px-4 py-3.5";
       const headPad = isAllCols ? "px-2 py-2.5" : "px-4 py-3";
       const gridColsClass = isAllCols
-        ? "grid-cols-[88px_repeat(5,minmax(114px,1fr))]"
-        : "grid-cols-[170px_minmax(0,1fr)]";
+        ? "grid-cols-[92px_repeat(5,minmax(114px,1fr))]"
+        : "grid-cols-[176px_minmax(0,1fr)]";
       const gridEl = document.getElementById("grammar-conjugation-grid");
       gridEl.className = `${isAllCols ? "min-w-[660px]" : "min-w-[380px]"} divide-y divide-slate-200 dark:divide-slate-800`;
 
@@ -11152,8 +11739,13 @@
       }
       headerHtml += `</div>`;
 
-      const rowsHtml = GRAMMAR_PRONOUNS.map(p => {
-        const row = activeVerb.rows[p.key];
+      const activePronouns = grammarState.showDual
+        ? [...GRAMMAR_PRONOUNS, ...GRAMMAR_DUAL_PRONOUNS]
+        : GRAMMAR_PRONOUNS;
+
+      const rowsHtml = activePronouns.map(p => {
+        const isDualRow = p.key === "antuma" || p.key === "huma";
+        const row = getGrammarPronounRow(activeVerb, p.key);
         const futureForm = buildGrammarFutureForm(row, grammarState.futureMarker);
         const imperativeForm = getGrammarImperativeForm(activeVerb, p.key);
         const passiveForm = buildGrammarPassiveForm(activeVerb, p.key, grammarState.passiveTense);
@@ -11197,14 +11789,14 @@
           </button>`;
         }).join("");
 
-        return `<div class="grid ${gridColsClass} transition-colors ${isRowFocused ? "bg-slate-50/90 dark:bg-slate-800/50" : "bg-white dark:bg-slate-900"}">
+        return `<div class="grid ${gridColsClass} transition-colors ${isRowFocused ? "bg-slate-50/90 dark:bg-slate-800/50" : isDualRow ? "bg-emerald-50/25 dark:bg-emerald-950/20" : "bg-white dark:bg-slate-900"}">
           <button type="button" data-speak-ar="${p.ar}" data-audio-key="pronoun-${p.key}" data-pronoun="${p.key}" aria-label="${p.ar} (${p.ml}) കേൾക്കുക" class="grammar-cell-btn ${cellPad} border-r border-slate-200 dark:border-slate-800 text-left hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors flex flex-col justify-center min-w-0">
             <div class="flex items-baseline justify-between gap-1">
               <span dir="rtl" lang="ar" class="font-arabic ${isAllCols ? "text-base" : "text-xl"} font-bold text-slate-900 dark:text-slate-100 leading-snug">${p.ar}</span>
               ${!isAllCols ? `<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 font-latin truncate">${p.en}</span>` : ""}
             </div>
-            <div class="${isAllCols ? "text-[11px]" : "text-xs"} font-extrabold text-slate-700 dark:text-slate-200 mt-0.5 truncate">${p.ml}</div>
-            <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${p.tr}</div>
+            <div class="${isAllCols ? "text-[11px]" : "text-xs"} font-extrabold text-slate-700 dark:text-slate-200 mt-0.5 leading-snug">${p.ml}</div>
+            <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${isDualRow ? `${p.tr} · ദ്വിവചനം` : p.tr}</div>
           </button>
           ${cellsHtml}
         </div>`;
@@ -11220,6 +11812,63 @@
           renderGrammarCheatSheet();
         });
       });
+
+      // 3B. Imperative & Prohibition Side-by-Side Strip
+      const prohStrip = document.getElementById("grammar-prohibition-strip");
+      if (prohStrip && activeVerb.prohibition) {
+        const impEntries = [
+          { k: "anta", label: "أَنْتَ · പു.", form: activeVerb.imperative.anta },
+          { k: "anti", label: "أَنْتِ · സ്ത്രീ.", form: activeVerb.imperative.anti },
+          { k: "antuma", label: "أَنْتُمَا · രണ്ടുപേർ", form: activeVerb.imperative.antuma }
+        ];
+        const prohEntries = [
+          { k: "anta", label: "أَنْتَ · പു.", form: activeVerb.prohibition.anta },
+          { k: "anti", label: "أَنْتِ · സ്ത്രീ.", form: activeVerb.prohibition.anti },
+          { k: "antum", label: "أَنْتُمْ · നിങ്ങൾ", form: activeVerb.prohibition.antum }
+        ];
+        prohStrip.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3.5 space-y-3">
+              <div class="flex items-baseline justify-between gap-2"><div class="text-xs font-extrabold text-[#9F1239] dark:text-rose-300">ആജ്ഞാരൂപം · Imperative</div><span dir="rtl" lang="ar" class="font-arabic text-sm font-bold text-slate-800 dark:text-slate-200">الْأَمْر</span></div>
+              <div class="grid grid-cols-3 gap-2">
+                ${impEntries.map(e => {
+                  const key = `imp-${activeVerb.id}-${e.k}`;
+                  const playing = grammarState.activeAudioKey === key;
+                  return `<button type="button" data-speak-ar="${e.form.ar}" data-audio-key="${key}" class="grammar-proh-btn p-2.5 rounded-lg border text-left transition-colors flex flex-col justify-between gap-1 ${playing ? "bg-rose-50 dark:bg-rose-950/50 border-[#BE123C]" : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"}">
+                    <div class="flex items-center justify-between gap-1"><span class="text-[10px] font-bold text-slate-500 dark:text-slate-400 truncate">${e.label}</span><span class="text-[11px] text-slate-400" aria-hidden="true">🔊</span></div>
+                    <div dir="rtl" lang="ar" class="font-arabic text-lg font-bold leading-snug">${renderGrammarArabicFormHtml(e.form, "imperative")}</div>
+                    <div class="text-[11px] font-extrabold text-slate-800 dark:text-slate-200 leading-tight">${e.form.ml}</div>
+                    <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${e.form.tr}</div>
+                  </button>`;
+                }).join("")}
+              </div>
+            </div>
+            <div class="rounded-xl border border-rose-200/80 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20 p-3.5 space-y-3">
+              <div class="flex items-baseline justify-between gap-2"><div class="text-xs font-extrabold text-[#9F1239] dark:text-rose-300">നിരോധനരൂപം (لَا + ജസ്മ്) · Prohibition</div><span dir="rtl" lang="ar" class="font-arabic text-sm font-bold text-[#BE123C] dark:text-rose-300">النَّهْي</span></div>
+              <div class="grid grid-cols-3 gap-2">
+                ${prohEntries.map(e => {
+                  const key = `proh-${activeVerb.id}-${e.k}`;
+                  const playing = grammarState.activeAudioKey === key;
+                  return `<button type="button" data-speak-ar="${e.form.ar}" data-audio-key="${key}" class="grammar-proh-btn p-2.5 rounded-lg border text-left transition-colors flex flex-col justify-between gap-1 ${playing ? "bg-rose-100/80 dark:bg-rose-950/70 border-[#BE123C]" : "bg-white dark:bg-slate-900 border-rose-200/70 dark:border-slate-700"}">
+                    <div class="flex items-center justify-between gap-1"><span class="text-[10px] font-bold text-slate-500 dark:text-slate-400 truncate">${e.label}</span><span class="text-[11px] text-slate-400" aria-hidden="true">🔊</span></div>
+                    <div dir="rtl" lang="ar" class="font-arabic text-lg font-bold leading-snug">${renderGrammarArabicFormHtml(e.form, "prohibition")}</div>
+                    <div class="text-[11px] font-extrabold text-slate-800 dark:text-slate-200 leading-tight">${e.form.ml}</div>
+                    <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${e.form.tr}</div>
+                  </button>`;
+                }).join("")}
+              </div>
+            </div>
+          </div>
+        `;
+        prohStrip.querySelectorAll(".grammar-proh-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            playTone("tap");
+            grammarState.activeAudioKey = btn.dataset.audioKey;
+            speakArabic(btn.dataset.speakAr, 0.9);
+            renderGrammarCheatSheet();
+          });
+        });
+      }
 
       // 4. Examples (5 Forms)
       const exHeading = document.getElementById("grammar-examples-heading");
@@ -11252,10 +11901,10 @@
         });
       });
 
-      // 5. Tense Formulas
+      // 5. Tense & Prohibition Formulas
       const formulasGrid = document.getElementById("grammar-formulas-grid");
       formulasGrid.innerHTML = GRAMMAR_TENSE_FORMULAS.map(r => `
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5 flex flex-col justify-between">
+        <div class="bg-white dark:bg-slate-900 border ${r.borderTone || "border-slate-200 dark:border-slate-800"} rounded-2xl p-4 space-y-2.5 flex flex-col justify-between">
           <div class="space-y-2">
             <div class="flex items-baseline justify-between gap-2">
               <div class="text-sm font-extrabold ${r.tone}">${r.titleMl} · ${r.titleEn}</div>
@@ -11300,9 +11949,22 @@
       }).join("");
       const summaryEl = document.getElementById("grammar-mastery-summary");
       if (summaryEl) summaryEl.textContent = `${totalDone} / ${totalNodes} ഘട്ടങ്ങൾ`;
+
+      // 7. Quick Verb Drill Label
+      const drillLabel = document.getElementById("grammar-drill-verb-label");
+      if (drillLabel) {
+        drillLabel.innerHTML = `തിരഞ്ഞെടുത്ത ക്രിയ: <span dir="rtl" lang="ar" class="font-arabic text-base mx-1">${activeVerb.baseAr}</span> (${activeVerb.meaningMl})`;
+      }
     }
 
     function initGrammarCheatSheetControls() {
+      document.querySelectorAll(".grammar-subtab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          playTone("tap");
+          grammarState.subTab = btn.dataset.grammarSubtab;
+          renderGrammarCheatSheet();
+        });
+      });
       document.querySelectorAll(".grammar-group-btn").forEach(btn => {
         btn.addEventListener("click", () => {
           playTone("tap");
@@ -11336,9 +11998,19 @@
         grammarState.highlightAffixes = !grammarState.highlightAffixes;
         renderGrammarCheatSheet();
       });
+      document.getElementById("grammar-dual-toggle")?.addEventListener("click", () => {
+        playTone("tap");
+        grammarState.showDual = !grammarState.showDual;
+        renderGrammarCheatSheet();
+      });
       document.getElementById("grammar-search-input")?.addEventListener("input", (e) => {
         grammarState.searchQuery = e.target.value || "";
         renderGrammarCheatSheet();
+      });
+      document.getElementById("grammar-quick-drill-btn")?.addEventListener("click", () => {
+        playTone("tap");
+        const verb = GRAMMAR_VERBS.find(v => v.id === grammarState.selectedVerbId) || GRAMMAR_VERBS[0];
+        startGrammarVerbQuickDrill(verb);
       });
     }
 

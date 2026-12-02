@@ -797,6 +797,7 @@ export function evaluateSessionOutcome(params: {
   }
 
   if (variant === 'review') {
+    const isVerbDrill = lessonId === null;
     return {
       mode: 'lesson',
       variant: 'review',
@@ -806,9 +807,11 @@ export function evaluateSessionOutcome(params: {
       totalQuestions,
       earnedXp: xpReward ?? REVIEW_XP_REWARD,
       unlockedUpToUnitIndex: null,
-      title: 'പുനരവലോകനം പൂർത്തിയായി!',
-      subtitle: 'വേഗത്തിലുള്ള 5 ചോദ്യ പരിശീലനം വിജയകരമായി പൂർത്തിയാക്കി.',
-      emoji: '🔄',
+      title: isVerbDrill ? 'ക്രിയ പരിശീലനം പൂർത്തിയായി! ⚡' : 'പുനരവലോകനം പൂർത്തിയായി!',
+      subtitle: isVerbDrill
+        ? '5 ചോദ്യങ്ങളുള്ള ക്രിയാരൂപ ദ്രുത പരിശീലനം വിജയകരമായി പൂർത്തിയാക്കി!'
+        : 'വേഗത്തിലുള്ള 5 ചോദ്യ പരിശീലനം വിജയകരമായി പൂർത്തിയാക്കി.',
+      emoji: isVerbDrill ? '⚡' : '🔄',
     };
   }
 

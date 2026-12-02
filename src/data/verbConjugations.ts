@@ -1,4 +1,4 @@
-import type { Unit } from '../types/learning';
+import type { LessonQuestion, Unit } from '../types/learning';
 
 export type VerbTenseKey = 'past' | 'present' | 'future' | 'imperative' | 'passive';
 export type TenseFilterMode = 'all' | VerbTenseKey;
@@ -6,9 +6,11 @@ export type FutureMarker = 'sa' | 'sawfa';
 export type PassiveTenseMode = 'past' | 'present';
 export type VerbUnitGroup = 'all' | 'core' | 'advanced';
 export type PronounRowKey = 'ana' | 'nahnu' | 'anta' | 'anti' | 'huwa' | 'hiya' | 'hum';
+export type DualPronounRowKey = 'antuma' | 'huma';
+export type AnyPronounRowKey = PronounRowKey | DualPronounRowKey;
 
 export interface PronounMeta {
-  key: PronounRowKey;
+  key: AnyPronounRowKey;
   ar: string;
   tr: string;
   ml: string;
@@ -38,6 +40,25 @@ export interface PronounVerbRow {
 export interface ImperativeVerbForms {
   anta: ConjugationForm;
   anti: ConjugationForm;
+  antuma: ConjugationForm;
+}
+
+export interface ProhibitionVerbForms {
+  anta: ConjugationForm;
+  anti: ConjugationForm;
+  antum: ConjugationForm;
+}
+
+export interface DerivedNounForm {
+  ar: string;
+  tr: string;
+  ml: string;
+}
+
+export interface VerbDerivedNouns {
+  activeParticiple: DerivedNounForm;
+  passiveParticiple: DerivedNounForm;
+  verbalNoun: DerivedNounForm;
 }
 
 export interface PassiveVerbSpec {
@@ -55,6 +76,7 @@ export interface PassiveVerbSpec {
   pastMl: string;
   presentMl: string;
   anaPresentOverride?: { prefix: string; stem: string; tr: string };
+  presentDualOverride?: { stem: string; suffix: string; tr: string };
 }
 
 export interface VerbExampleSentence {
@@ -73,6 +95,7 @@ export interface VerbConjugationEntry {
   unitNumbers: number[];
   unitGroup: 'core' | 'advanced';
   patternNoteMl: string;
+  derivedNouns: VerbDerivedNouns;
   examples: {
     past: VerbExampleSentence;
     present: VerbExampleSentence;
@@ -83,8 +106,10 @@ export interface VerbConjugationEntry {
     passivePresent: VerbExampleSentence;
   };
   imperative: ImperativeVerbForms;
+  prohibition: ProhibitionVerbForms;
   passive: PassiveVerbSpec;
   rows: Record<PronounRowKey, PronounVerbRow>;
+  dualRows: Record<DualPronounRowKey, PronounVerbRow>;
 }
 
 export interface TenseFormulaCard {
@@ -109,7 +134,7 @@ export interface VerbUnitMasteryRow {
   percent: number;
 }
 
-export const PRONOUN_ROWS: readonly PronounMeta[] = [
+export const PRONOUN_ROWS: readonly (PronounMeta & { key: PronounRowKey })[] = [
   {
     key: 'ana',
     ar: 'أَنَا',
@@ -188,6 +213,32 @@ export const PRONOUN_ROWS: readonly PronounMeta[] = [
     presentAffix: 'يَـ ... ـُونَ',
     passivePastAffix: 'ـُوا (فُعِلـ)',
     passivePresentAffix: 'يُـ ... ـُونَ',
+  },
+] as const;
+
+export const DUAL_PRONOUN_ROWS: readonly (PronounMeta & { key: DualPronounRowKey })[] = [
+  {
+    key: 'antuma',
+    ar: 'أَنْتُمَا',
+    tr: 'അൻതുമാ',
+    ml: 'നിങ്ങൾ രണ്ടുപേർ',
+    en: 'You two',
+    pastAffix: 'ـتُمَا',
+    presentAffix: 'تَـ ... ـَانِ',
+    imperativeAffix: 'ـَا (ദ്വിവചനം)',
+    passivePastAffix: 'ـتُمَا (فُعِلْـ)',
+    passivePresentAffix: 'تُـ ... ـَانِ',
+  },
+  {
+    key: 'huma',
+    ar: 'هُمَا',
+    tr: 'ഹുമാ',
+    ml: 'അവർ രണ്ടുപേർ',
+    en: 'They two',
+    pastAffix: 'ـَا',
+    presentAffix: 'يَـ ... ـَانِ',
+    passivePastAffix: 'ـَا (فُعِلَـ)',
+    passivePresentAffix: 'يُـ ... ـَانِ',
   },
 ] as const;
 
@@ -274,6 +325,11 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     unitNumbers: [9, 18, 21],
     unitGroup: 'core',
     patternNoteMl: 'ഏറ്റവും കൂടുതൽ ഉപയോഗിക്കുന്ന ക്രിയ. വർത്തമാനകാലത്തിൽ മധ്യാക്ഷരത്തിന് ഫത്ഹ് (يَذْهَبُ).',
+    derivedNouns: {
+      activeParticiple: { ar: 'ذَاهِبٌ', tr: 'ദാഹിബുൻ', ml: 'പോകുന്നവൻ' },
+      passiveParticiple: { ar: 'مَذْهُوبٌ', tr: 'മദ്ഹൂബുൻ', ml: 'പോകപ്പെട്ടത്' },
+      verbalNoun: { ar: 'ذَهَابٌ', tr: 'ദഹാബുൻ', ml: 'പോക്ക് / യാത്ര' },
+    },
     examples: {
       past: {
         ar: 'أَمْسِ ذَهَبْتُ إِلَى السُّوقِ',
@@ -314,6 +370,12 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     imperative: {
       anta: { ar: 'اِذْهَبْ', tr: 'ഇദ്ഹബ്', ml: 'പോകൂ (പു.)', prefix: 'اِ', stem: 'ذْهَب', suffix: 'ْ' },
       anti: { ar: 'اِذْهَبِي', tr: 'ഇദ്ഹബീ', ml: 'പോകൂ (സ്ത്രീ.)', prefix: 'اِ', stem: 'ذْهَب', suffix: 'ِي' },
+      antuma: { ar: 'اِذْهَبَا', tr: 'ഇദ്ഹബാ', ml: 'നിങ്ങൾ രണ്ടുപേർ പോകൂ', prefix: 'اِ', stem: 'ذْهَب', suffix: 'َا' },
+    },
+    prohibition: {
+      anta: { ar: 'لَا تَذْهَبْ', tr: 'ലാ തദ്ഹബ്', ml: 'പോകരുത് (പു.)', prefix: 'لَا تَ', stem: 'ذْهَب', suffix: 'ْ' },
+      anti: { ar: 'لَا تَذْهَبِي', tr: 'ലാ തദ്ഹബീ', ml: 'പോകരുത് (സ്ത്രീ.)', prefix: 'لَا تَ', stem: 'ذْهَب', suffix: 'ِي' },
+      antum: { ar: 'لَا تَذْهَبُوا', tr: 'ലാ തദ്ഹബൂ', ml: 'നിങ്ങൾ പോകരുത്', prefix: 'لَا تَ', stem: 'ذْهَب', suffix: 'ُوا' },
     },
     passive: {
       pastBase: 'ذُهِبَ',
@@ -367,6 +429,18 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
         futureMl: 'അവർ പോകും',
       },
     },
+    dualRows: {
+      antuma: {
+        past: { ar: 'ذَهَبْتُمَا', tr: 'ദഹബ്തുമാ', ml: 'നിങ്ങൾ രണ്ടുപേർ പോയി', prefix: '', stem: 'ذَهَبْ', suffix: 'تُمَا' },
+        present: { ar: 'تَذْهَبَانِ', tr: 'തദ്ഹബാനി', ml: 'നിങ്ങൾ രണ്ടുപേർ പോകുന്നു', prefix: 'تَ', stem: 'ذْهَب', suffix: 'َانِ' },
+        futureMl: 'നിങ്ങൾ രണ്ടുപേർ പോകും',
+      },
+      huma: {
+        past: { ar: 'ذَهَبَا', tr: 'ദഹബാ', ml: 'അവർ രണ്ടുപേർ പോയി', prefix: '', stem: 'ذَهَبَ', suffix: 'ا' },
+        present: { ar: 'يَذْهَبَانِ', tr: 'യദ്ഹബാനി', ml: 'അവർ രണ്ടുപേർ പോകുന്നു', prefix: 'يَ', stem: 'ذْهَب', suffix: 'َانِ' },
+        futureMl: 'അവർ രണ്ടുപേർ പോകും',
+      },
+    },
   },
   {
     id: 'kataba',
@@ -378,6 +452,11 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     unitNumbers: [9, 18, 28],
     unitGroup: 'core',
     patternNoteMl: 'വർത്തമാനകാലത്തിൽ മധ്യാക്ഷരത്തിന് ളമ്മ് വരുന്നു (يَكْتُبُ). യൂണിറ്റ് 28-ൽ കർമ്മണി രൂപം كُتِبَ.',
+    derivedNouns: {
+      activeParticiple: { ar: 'كَاتِبٌ', tr: 'കാതിബുൻ', ml: 'എഴുതുന്നവൻ' },
+      passiveParticiple: { ar: 'مَكْتُوبٌ', tr: 'മക്തൂബുൻ', ml: 'എഴുതപ്പെട്ടത്' },
+      verbalNoun: { ar: 'كِتَابَةٌ', tr: 'കിതാബതുൻ', ml: 'എഴുത്ത്' },
+    },
     examples: {
       past: {
         ar: 'أَمْسِ كَتَبْتُ الدَّرْسَ',
@@ -418,6 +497,12 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     imperative: {
       anta: { ar: 'اُكْتُبْ', tr: 'ഉക്തുബ്', ml: 'എഴുതൂ (പു.)', prefix: 'اُ', stem: 'كْتُب', suffix: 'ْ' },
       anti: { ar: 'اُكْتُبِي', tr: 'ഉക്തുബീ', ml: 'എഴുതൂ (സ്ത്രീ.)', prefix: 'اُ', stem: 'كْتُب', suffix: 'ِي' },
+      antuma: { ar: 'اُكْتُبَا', tr: 'ഉക്തുബാ', ml: 'നിങ്ങൾ രണ്ടുപേർ എഴുതൂ', prefix: 'اُ', stem: 'كْتُب', suffix: 'َا' },
+    },
+    prohibition: {
+      anta: { ar: 'لَا تَكْتُبْ', tr: 'ലാ തക്തുബ്', ml: 'എഴുതരുത് (പു.)', prefix: 'لَا تَ', stem: 'كْتُب', suffix: 'ْ' },
+      anti: { ar: 'لَا تَكْتُبِي', tr: 'ലാ തക്തുബീ', ml: 'എഴുതരുത് (സ്ത്രീ.)', prefix: 'لَا تَ', stem: 'كْتُب', suffix: 'ِي' },
+      antum: { ar: 'لَا تَكْتُبُوا', tr: 'ലാ തക്തുബൂ', ml: 'നിങ്ങൾ എഴുതരുത്', prefix: 'لَا تَ', stem: 'كْتُب', suffix: 'ُوا' },
     },
     passive: {
       pastBase: 'كُتِبَ',
@@ -471,6 +556,18 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
         futureMl: 'അവർ എഴുതും',
       },
     },
+    dualRows: {
+      antuma: {
+        past: { ar: 'كَتَبْتُمَا', tr: 'കതബ്തുമാ', ml: 'നിങ്ങൾ രണ്ടുപേർ എഴുതി', prefix: '', stem: 'كَتَبْ', suffix: 'تُمَا' },
+        present: { ar: 'تَكْتُبَانِ', tr: 'തക്തുബാനി', ml: 'നിങ്ങൾ രണ്ടുപേർ എഴുതുന്നു', prefix: 'تَ', stem: 'كْتُب', suffix: 'َانِ' },
+        futureMl: 'നിങ്ങൾ രണ്ടുപേർ എഴുതും',
+      },
+      huma: {
+        past: { ar: 'كَتَبَا', tr: 'കതബാ', ml: 'അവർ രണ്ടുപേർ എഴുതി', prefix: '', stem: 'كَتَبَ', suffix: 'ا' },
+        present: { ar: 'يَكْتُبَانِ', tr: 'യക്തുബാനി', ml: 'അവർ രണ്ടുപേർ എഴുതുന്നു', prefix: 'يَ', stem: 'كْتُب', suffix: 'َانِ' },
+        futureMl: 'അവർ രണ്ടുപേർ എഴുതും',
+      },
+    },
   },
   {
     id: 'qaraa',
@@ -482,6 +579,11 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     unitNumbers: [9, 18, 28],
     unitGroup: 'core',
     patternNoteMl: 'അവസാന അക്ഷരം ഹംസ (أ) ആയ ക്രിയ. വർത്തമാനകാലം يَقْرَأُ.',
+    derivedNouns: {
+      activeParticiple: { ar: 'قَارِئٌ', tr: 'ഖാരിഉൻ', ml: 'വായിക്കുന്നവൻ' },
+      passiveParticiple: { ar: 'مَقْرُوءٌ', tr: 'മഖ്റൂഉൻ', ml: 'വായിക്കപ്പെട്ടത്' },
+      verbalNoun: { ar: 'قِرَاءَةٌ', tr: 'ഖിറാഅതുൻ', ml: 'വായന' },
+    },
     examples: {
       past: {
         ar: 'قَرَأْتُ كِتَابًا مُفِيدًا أَمْسِ',
@@ -522,6 +624,12 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     imperative: {
       anta: { ar: 'اِقْرَأْ', tr: 'ഇഖ്റഅ്', ml: 'വായിക്കൂ (പു.)', prefix: 'اِ', stem: 'قْرَأ', suffix: 'ْ' },
       anti: { ar: 'اِقْرَئِي', tr: 'ഇഖ്റഈ', ml: 'വായിക്കൂ (സ്ത്രീ.)', prefix: 'اِ', stem: 'قْرَئ', suffix: 'ِي' },
+      antuma: { ar: 'اِقْرَآ', tr: 'ഇഖ്റആ', ml: 'നിങ്ങൾ രണ്ടുപേർ വായിക്കൂ', prefix: 'اِ', stem: 'قْرَ', suffix: 'آ' },
+    },
+    prohibition: {
+      anta: { ar: 'لَا تَقْرَأْ', tr: 'ലാ തഖ്റഅ്', ml: 'വായിക്കരുത് (പു.)', prefix: 'لَا تَ', stem: 'قْرَأ', suffix: 'ْ' },
+      anti: { ar: 'لَا تَقْرَئِي', tr: 'ലാ തഖ്റഈ', ml: 'വായിക്കരുത് (സ്ത്രീ.)', prefix: 'لَا تَ', stem: 'قْرَئ', suffix: 'ِي' },
+      antum: { ar: 'لَا تَقْرَؤُوا', tr: 'ലാ തഖ്റഊ', ml: 'നിങ്ങൾ വായിക്കരുത്', prefix: 'لَا تَ', stem: 'قْرَؤ', suffix: 'ُوا' },
     },
     passive: {
       pastBase: 'قُرِئَ',
@@ -537,6 +645,7 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
       presentPluralTr: 'ഖ്റ',
       pastMl: 'വായിക്കപ്പെട്ടു',
       presentMl: 'വായിക്കപ്പെടുന്നു',
+      presentDualOverride: { stem: 'قْرَ', suffix: 'آنِ', tr: 'ഖ്റആനി' },
     },
     rows: {
       ana: {
@@ -575,6 +684,18 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
         futureMl: 'അവർ വായിക്കും',
       },
     },
+    dualRows: {
+      antuma: {
+        past: { ar: 'قَرَأْتُمَا', tr: 'ഖറഅ്തുമാ', ml: 'നിങ്ങൾ രണ്ടുപേർ വായിച്ചു', prefix: '', stem: 'قَرَأْ', suffix: 'تُمَا' },
+        present: { ar: 'تَقْرَآنِ', tr: 'തഖ്റആനി', ml: 'നിങ്ങൾ രണ്ടുപേർ വായിക്കുന്നു', prefix: 'تَ', stem: 'قْرَ', suffix: 'آنِ' },
+        futureMl: 'നിങ്ങൾ രണ്ടുപേർ വായിക്കും',
+      },
+      huma: {
+        past: { ar: 'قَرَأَا', tr: 'ഖറഅആ', ml: 'അവർ രണ്ടുപേർ വായിച്ചു', prefix: '', stem: 'قَرَأَ', suffix: 'ا' },
+        present: { ar: 'يَقْرَآنِ', tr: 'യഖ്റആനി', ml: 'അവർ രണ്ടുപേർ വായിക്കുന്നു', prefix: 'يَ', stem: 'قْرَ', suffix: 'آنِ' },
+        futureMl: 'അവർ രണ്ടുപേർ വായിക്കും',
+      },
+    },
   },
   {
     id: 'shariba',
@@ -586,6 +707,11 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     unitNumbers: [9, 18],
     unitGroup: 'core',
     patternNoteMl: 'ഭൂതകാലത്തിൽ മധ്യാക്ഷരത്തിന് കസ്റ് (شَرِبَ), വർത്തമാനകാലത്തിൽ ഫത്ഹ് (يَشْرَبُ).',
+    derivedNouns: {
+      activeParticiple: { ar: 'شَارِبٌ', tr: 'ശാരിബുൻ', ml: 'കുടിക്കുന്നവൻ' },
+      passiveParticiple: { ar: 'مَشْرُوبٌ', tr: 'മശ്റൂബുൻ', ml: 'കുടിക്കപ്പെട്ടത് / പാനീയം' },
+      verbalNoun: { ar: 'شُرْبٌ', tr: 'ശുർബുൻ', ml: 'കുടി / പാനം' },
+    },
     examples: {
       past: {
         ar: 'شَرِبَ أَحْمَدُ الْمَاءَ الْبَارِدَ',
@@ -626,6 +752,12 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     imperative: {
       anta: { ar: 'اِشْرَبْ', tr: 'ഇശ്റബ്', ml: 'കുടിക്കൂ (പു.)', prefix: 'اِ', stem: 'شْرَب', suffix: 'ْ' },
       anti: { ar: 'اِشْرَبِي', tr: 'ഇശ്റബീ', ml: 'കുടിക്കൂ (സ്ത്രീ.)', prefix: 'اِ', stem: 'شْرَب', suffix: 'ِي' },
+      antuma: { ar: 'اِشْرَبَا', tr: 'ഇശ്റബാ', ml: 'നിങ്ങൾ രണ്ടുപേർ കുടിക്കൂ', prefix: 'اِ', stem: 'شْرَب', suffix: 'َا' },
+    },
+    prohibition: {
+      anta: { ar: 'لَا تَشْرَبْ', tr: 'ലാ തശ്റബ്', ml: 'കുടിക്കരുത് (പു.)', prefix: 'لَا تَ', stem: 'شْرَب', suffix: 'ْ' },
+      anti: { ar: 'لَا تَشْرَبِي', tr: 'ലാ തശ്റബീ', ml: 'കുടിക്കരുത് (സ്ത്രീ.)', prefix: 'لَا تَ', stem: 'شْرَب', suffix: 'ِي' },
+      antum: { ar: 'لَا تَشْرَبُوا', tr: 'ലാ തശ്റബൂ', ml: 'നിങ്ങൾ കുടിക്കരുത്', prefix: 'لَا تَ', stem: 'شْرَب', suffix: 'ُوا' },
     },
     passive: {
       pastBase: 'شُرِبَ',
@@ -679,6 +811,18 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
         futureMl: 'അവർ കുടിക്കും',
       },
     },
+    dualRows: {
+      antuma: {
+        past: { ar: 'شَرِبْتُمَا', tr: 'ശരിബ്തുമാ', ml: 'നിങ്ങൾ രണ്ടുപേർ കുടിച്ചു', prefix: '', stem: 'شَرِبْ', suffix: 'تُمَا' },
+        present: { ar: 'تَشْرَبَانِ', tr: 'തശ്റബാനി', ml: 'നിങ്ങൾ രണ്ടുപേർ കുടിക്കുന്നു', prefix: 'تَ', stem: 'شْرَب', suffix: 'َانِ' },
+        futureMl: 'നിങ്ങൾ രണ്ടുപേർ കുടിക്കും',
+      },
+      huma: {
+        past: { ar: 'شَرِبَا', tr: 'ശരിബാ', ml: 'അവർ രണ്ടുപേർ കുടിച്ചു', prefix: '', stem: 'شَرِبَ', suffix: 'ا' },
+        present: { ar: 'يَشْرَبَانِ', tr: 'യശ്റബാനി', ml: 'അവർ രണ്ടുപേർ കുടിക്കുന്നു', prefix: 'يَ', stem: 'شْرَب', suffix: 'َانِ' },
+        futureMl: 'അവർ രണ്ടുപേർ കുടിക്കും',
+      },
+    },
   },
   {
     id: 'akala',
@@ -690,6 +834,11 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     unitNumbers: [9, 18],
     unitGroup: 'core',
     patternNoteMl: 'അന (أَنَا) വർത്തമാനകാലത്തിൽ രണ്ട് അലിഫ് ചേർന്ന് മദ്ദ് ആകുന്നു: آكُلُ (ആകുലു).',
+    derivedNouns: {
+      activeParticiple: { ar: 'آكِلٌ', tr: 'ആകിലുൻ', ml: 'കഴിക്കുന്നവൻ' },
+      passiveParticiple: { ar: 'مَأْكُولٌ', tr: 'മഅ്കൂലുൻ', ml: 'കഴിക്കപ്പെട്ടത് / ഭക്ഷണം' },
+      verbalNoun: { ar: 'أَكْلٌ', tr: 'അക്‌ലുൻ', ml: 'തീറ്റ / ഭക്ഷിക്കൽ' },
+    },
     examples: {
       past: {
         ar: 'أَكَلْنَا الْفَطُورَ فِي الْبَيْتِ',
@@ -730,6 +879,12 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     imperative: {
       anta: { ar: 'كُلْ', tr: 'കുൽ', ml: 'കഴിക്കൂ (പു.)', prefix: '', stem: 'كُل', suffix: 'ْ' },
       anti: { ar: 'كُلِي', tr: 'കുലീ', ml: 'കഴിക്കൂ (സ്ത്രീ.)', prefix: '', stem: 'كُل', suffix: 'ِي' },
+      antuma: { ar: 'كُلَا', tr: 'കുലാ', ml: 'നിങ്ങൾ രണ്ടുപേർ കഴിക്കൂ', prefix: '', stem: 'كُل', suffix: 'َا' },
+    },
+    prohibition: {
+      anta: { ar: 'لَا تَأْكُلْ', tr: 'ലാ തഅ്കുൽ', ml: 'കഴിക്കരുത് (പു.)', prefix: 'لَا تَ', stem: 'أْكُل', suffix: 'ْ' },
+      anti: { ar: 'لَا تَأْكُلِي', tr: 'ലാ തഅ്കുലീ', ml: 'കഴിക്കരുത് (സ്ത്രീ.)', prefix: 'لَا تَ', stem: 'أْكُل', suffix: 'ِي' },
+      antum: { ar: 'لَا تَأْكُلُوا', tr: 'ലാ തഅ്കുലൂ', ml: 'നിങ്ങൾ കഴിക്കരുത്', prefix: 'لَا تَ', stem: 'أْكُل', suffix: 'ُوا' },
     },
     passive: {
       pastBase: 'أُكِلَ',
@@ -784,6 +939,18 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
         futureMl: 'അവർ കഴിക്കും',
       },
     },
+    dualRows: {
+      antuma: {
+        past: { ar: 'أَكَلْتُمَا', tr: 'അകൽതുമാ', ml: 'നിങ്ങൾ രണ്ടുപേർ കഴിച്ചു', prefix: '', stem: 'أَكَلْ', suffix: 'تُمَا' },
+        present: { ar: 'تَأْكُلَانِ', tr: 'തഅ്കുലാനി', ml: 'നിങ്ങൾ രണ്ടുപേർ കഴിക്കുന്നു', prefix: 'تَ', stem: 'أْكُل', suffix: 'َانِ' },
+        futureMl: 'നിങ്ങൾ രണ്ടുപേർ കഴിക്കും',
+      },
+      huma: {
+        past: { ar: 'أَكَلَا', tr: 'അകലാ', ml: 'അവർ രണ്ടുപേർ കഴിച്ചു', prefix: '', stem: 'أَكَلَ', suffix: 'ا' },
+        present: { ar: 'يَأْكُلَانِ', tr: 'യഅ്കുലാനി', ml: 'അവർ രണ്ടുപേർ കഴിക്കുന്നു', prefix: 'يَ', stem: 'أْكُل', suffix: 'َانِ' },
+        futureMl: 'അവർ രണ്ടുപേർ കഴിക്കും',
+      },
+    },
   },
   {
     id: 'fataha',
@@ -795,6 +962,11 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     unitNumbers: [18, 22, 28],
     unitGroup: 'core',
     patternNoteMl: 'ആജ്ഞാരൂപം اِفْتَحْ (തുറക്കൂ — യൂണിറ്റ് 22), കർമ്മണി രൂപം فُتِحَ (തുറക്കപ്പെട്ടു — യൂണിറ്റ് 28).',
+    derivedNouns: {
+      activeParticiple: { ar: 'فَاتِحٌ', tr: 'ഫാതിഹുൻ', ml: 'തുറക്കുന്നവൻ' },
+      passiveParticiple: { ar: 'مَفْتُوحٌ', tr: 'മഫ്തൂഹുൻ', ml: 'തുറക്കപ്പെട്ടത്' },
+      verbalNoun: { ar: 'فَتْحٌ', tr: 'ഫത്ഹുൻ', ml: 'തുറക്കൽ / വിജയം' },
+    },
     examples: {
       past: {
         ar: 'فَتَحَ الْمُعَلِّمُ بَابَ الْفَصْلِ',
@@ -835,6 +1007,12 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     imperative: {
       anta: { ar: 'اِفْتَحْ', tr: 'ഇഫ്തഹ്', ml: 'തുറക്കൂ (പു.)', prefix: 'اِ', stem: 'فْتَح', suffix: 'ْ' },
       anti: { ar: 'اِفْتَحِي', tr: 'ഇഫ്തഹീ', ml: 'തുറക്കൂ (സ്ത്രീ.)', prefix: 'اِ', stem: 'فْتَح', suffix: 'ِي' },
+      antuma: { ar: 'اِفْتَحَا', tr: 'ഇഫ്തഹാ', ml: 'നിങ്ങൾ രണ്ടുപേർ തുറക്കൂ', prefix: 'اِ', stem: 'فْتَح', suffix: 'َا' },
+    },
+    prohibition: {
+      anta: { ar: 'لَا تَفْتَحْ', tr: 'ലാ തഫ്തഹ്', ml: 'തുറക്കരുത് (പു.)', prefix: 'لَا تَ', stem: 'فْتَح', suffix: 'ْ' },
+      anti: { ar: 'لَا تَفْتَحِي', tr: 'ലാ തഫ്തഹീ', ml: 'തുറക്കരുത് (സ്ത്രീ.)', prefix: 'لَا تَ', stem: 'فْتَح', suffix: 'ِي' },
+      antum: { ar: 'لَا تَفْتَحُوا', tr: 'ലാ തഫ്തഹൂ', ml: 'നിങ്ങൾ തുറക്കരുത്', prefix: 'لَا تَ', stem: 'فْتَح', suffix: 'ُوا' },
     },
     passive: {
       pastBase: 'فُتِحَ',
@@ -888,6 +1066,18 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
         futureMl: 'അവർ തുറക്കും',
       },
     },
+    dualRows: {
+      antuma: {
+        past: { ar: 'فَتَحْتُمَا', tr: 'ഫതഹ്തുമാ', ml: 'നിങ്ങൾ രണ്ടുപേർ തുറന്നു', prefix: '', stem: 'فَتَحْ', suffix: 'تُمَا' },
+        present: { ar: 'تَفْتَحَانِ', tr: 'തഫ്തഹാനി', ml: 'നിങ്ങൾ രണ്ടുപേർ തുറക്കുന്നു', prefix: 'تَ', stem: 'فْتَح', suffix: 'َانِ' },
+        futureMl: 'നിങ്ങൾ രണ്ടുപേർ തുറക്കും',
+      },
+      huma: {
+        past: { ar: 'فَتَحَا', tr: 'ഫതഹാ', ml: 'അവർ രണ്ടുപേർ തുറന്നു', prefix: '', stem: 'فَتَحَ', suffix: 'ا' },
+        present: { ar: 'يَفْتَحَانِ', tr: 'യഫ്തഹാനി', ml: 'അവർ രണ്ടുപേർ തുറക്കുന്നു', prefix: 'يَ', stem: 'فْتَح', suffix: 'َانِ' },
+        futureMl: 'അവർ രണ്ടുപേർ തുറക്കും',
+      },
+    },
   },
   {
     id: 'safara',
@@ -899,6 +1089,11 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     unitNumbers: [14, 21],
     unitGroup: 'advanced',
     patternNoteMl: 'നാലക്ഷര ക്രിയ (فَاعَلَ മാതൃക) — വർത്തമാനകാല പ്രിഫിക്സിന് ളമ്മ് വരുന്നു: أُسَافِرُ, يُسَافِرُ.',
+    derivedNouns: {
+      activeParticiple: { ar: 'مُسَافِرٌ', tr: 'മുസാഫിറുൻ', ml: 'യാത്രക്കാരൻ' },
+      passiveParticiple: { ar: 'مُسَافَرٌ', tr: 'മുസാഫറുൻ', ml: 'യാത്ര ചെയ്യപ്പെട്ടത്' },
+      verbalNoun: { ar: 'سَفَرٌ', tr: 'സഫറുൻ', ml: 'യാത്ര' },
+    },
     examples: {
       past: {
         ar: 'سَافَرْتُ إِلَى دُبَيَّ أَمْسِ',
@@ -939,6 +1134,12 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     imperative: {
       anta: { ar: 'سَافِرْ', tr: 'സാഫിർ', ml: 'യാത്ര ചെയ്യൂ (പു.)', prefix: '', stem: 'سَافِر', suffix: 'ْ' },
       anti: { ar: 'سَافِرِي', tr: 'സാഫിരീ', ml: 'യാത്ര ചെയ്യൂ (സ്ത്രീ.)', prefix: '', stem: 'سَافِر', suffix: 'ِي' },
+      antuma: { ar: 'سَافِرَا', tr: 'സാഫിറാ', ml: 'നിങ്ങൾ രണ്ടുപേർ യാത്ര ചെയ്യൂ', prefix: '', stem: 'سَافِر', suffix: 'َا' },
+    },
+    prohibition: {
+      anta: { ar: 'لَا تُسَافِرْ', tr: 'ലാ തുസാഫിർ', ml: 'യാത്ര ചെയ്യരുത് (പു.)', prefix: 'لَا تُ', stem: 'سَافِر', suffix: 'ْ' },
+      anti: { ar: 'لَا تُسَافِرِي', tr: 'ലാ തുസാഫിരീ', ml: 'യാത്ര ചെയ്യരുത് (സ്ത്രീ.)', prefix: 'لَا تُ', stem: 'سَافِر', suffix: 'ِي' },
+      antum: { ar: 'لَا تُسَافِرُوا', tr: 'ലാ തുസാഫിറൂ', ml: 'നിങ്ങൾ യാത്ര ചെയ്യരുത്', prefix: 'لَا تُ', stem: 'سَافِر', suffix: 'ُوا' },
     },
     passive: {
       pastBase: 'سُوفِرَ',
@@ -992,6 +1193,18 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
         futureMl: 'അവർ യാത്ര ചെയ്യും',
       },
     },
+    dualRows: {
+      antuma: {
+        past: { ar: 'سَافَرْتُمَا', tr: 'സാഫർതുമാ', ml: 'നിങ്ങൾ രണ്ടുപേർ യാത്ര ചെയ്തു', prefix: '', stem: 'سَافَرْ', suffix: 'تُمَا' },
+        present: { ar: 'تُسَافِرَانِ', tr: 'തുസാഫിറാനി', ml: 'നിങ്ങൾ രണ്ടുപേർ യാത്ര ചെയ്യുന്നു', prefix: 'تُ', stem: 'سَافِر', suffix: 'َانِ' },
+        futureMl: 'നിങ്ങൾ രണ്ടുപേർ യാത്ര ചെയ്യും',
+      },
+      huma: {
+        past: { ar: 'سَافَرَا', tr: 'സാഫറാ', ml: 'അവർ രണ്ടുപേർ യാത്ര ചെയ്തു', prefix: '', stem: 'سَافَرَ', suffix: 'ا' },
+        present: { ar: 'يُسَافِرَانِ', tr: 'യുസാഫിറാനി', ml: 'അവർ രണ്ടുപേർ യാത്ര ചെയ്യുന്നു', prefix: 'يُ', stem: 'سَافِر', suffix: 'َانِ' },
+        futureMl: 'അവർ രണ്ടുപേർ യാത്ര ചെയ്യും',
+      },
+    },
   },
   {
     id: 'taallama',
@@ -1003,6 +1216,11 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     unitNumbers: [21, 32],
     unitGroup: 'advanced',
     patternNoteMl: 'തഫഅ്അല (تَفَعَّلَ) മാതൃക — യൂണിറ്റ് 21-ലും 32-ലും ഭാവി-നസ്ബ് പ്രയോഗങ്ങളിൽ പ്രധാനം.',
+    derivedNouns: {
+      activeParticiple: { ar: 'مُتَعَلِّمٌ', tr: 'മുതഅല്ലിമുൻ', ml: 'പഠിക്കുന്നവൻ / പഠിതാവ്' },
+      passiveParticiple: { ar: 'مُتَعَلَّمٌ', tr: 'മുതഅല്ലമുൻ', ml: 'പഠിക്കപ്പെട്ടത്' },
+      verbalNoun: { ar: 'تَعَلُّمٌ', tr: 'തഅല്ലുമുൻ', ml: 'പഠനം' },
+    },
     examples: {
       past: {
         ar: 'تَعَلَّمْتُ اللُّغَةَ الْعَرَبِيَّةَ بِسُهُولَةٍ',
@@ -1043,6 +1261,12 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     imperative: {
       anta: { ar: 'تَعَلَّمْ', tr: 'തഅല്ലം', ml: 'പഠിക്കൂ (പു.)', prefix: '', stem: 'تَعَلَّم', suffix: 'ْ' },
       anti: { ar: 'تَعَلَّمِي', tr: 'തഅല്ലമീ', ml: 'പഠിക്കൂ (സ്ത്രീ.)', prefix: '', stem: 'تَعَلَّم', suffix: 'ِي' },
+      antuma: { ar: 'تَعَلَّمَا', tr: 'തഅല്ലമാ', ml: 'നിങ്ങൾ രണ്ടുപേർ പഠിക്കൂ', prefix: '', stem: 'تَعَلَّم', suffix: 'َا' },
+    },
+    prohibition: {
+      anta: { ar: 'لَا تَتَعَلَّمْ', tr: 'ലാ തതഅല്ലം', ml: 'പഠിക്കരുത് (പു.)', prefix: 'لَا تَ', stem: 'تَعَلَّم', suffix: 'ْ' },
+      anti: { ar: 'لَا تَتَعَلَّمِي', tr: 'ലാ തതഅല്ലമീ', ml: 'പഠിക്കരുത് (സ്ത്രീ.)', prefix: 'لَا تَ', stem: 'تَعَلَّم', suffix: 'ِي' },
+      antum: { ar: 'لَا تَتَعَلَّمُوا', tr: 'ലാ തതഅല്ലമൂ', ml: 'നിങ്ങൾ പഠിക്കരുത്', prefix: 'لَا تَ', stem: 'تَعَلَّم', suffix: 'ُوا' },
     },
     passive: {
       pastBase: 'تُعُلِّمَ',
@@ -1096,6 +1320,18 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
         futureMl: 'അവർ പഠിക്കും',
       },
     },
+    dualRows: {
+      antuma: {
+        past: { ar: 'تَعَلَّمْتُمَا', tr: 'തഅല്ലംതുമാ', ml: 'നിങ്ങൾ രണ്ടുപേർ പഠിച്ചു', prefix: '', stem: 'تَعَلَّمْ', suffix: 'تُمَا' },
+        present: { ar: 'تَتَعَلَّمَانِ', tr: 'തതഅല്ലമാനി', ml: 'നിങ്ങൾ രണ്ടുപേർ പഠിക്കുന്നു', prefix: 'تَ', stem: 'تَعَلَّم', suffix: 'َانِ' },
+        futureMl: 'നിങ്ങൾ രണ്ടുപേർ പഠിക്കും',
+      },
+      huma: {
+        past: { ar: 'تَعَلَّمَا', tr: 'തഅല്ലമാ', ml: 'അവർ രണ്ടുപേർ പഠിച്ചു', prefix: '', stem: 'تَعَلَّمَ', suffix: 'ا' },
+        present: { ar: 'يَتَعَلَّمَانِ', tr: 'യതഅല്ലമാനി', ml: 'അവർ രണ്ടുപേർ പഠിക്കുന്നു', prefix: 'يَ', stem: 'تَعَلَّم', suffix: 'َانِ' },
+        futureMl: 'അവർ രണ്ടുപേർ പഠിക്കും',
+      },
+    },
   },
   {
     id: 'amila',
@@ -1107,6 +1343,11 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     unitNumbers: [11, 21, 33],
     unitGroup: 'advanced',
     patternNoteMl: 'ഭൂതകാലത്തിൽ മധ്യാക്ഷരത്തിന് കസ്റ് (عَمِلَ), വർത്തമാനകാലത്തിൽ ഫത്ഹ് (يَعْمَلُ).',
+    derivedNouns: {
+      activeParticiple: { ar: 'عَامِلٌ', tr: 'ആമിലുൻ', ml: 'തൊഴിലാളി / പ്രവർത്തിക്കുന്നവൻ' },
+      passiveParticiple: { ar: 'مَعْمُولٌ', tr: 'മഅ്മൂലുൻ', ml: 'ചെയ്യപ്പെട്ടത്' },
+      verbalNoun: { ar: 'عَمَلٌ', tr: 'അമലുൻ', ml: 'ജോലി / പ്രവൃത്തി' },
+    },
     examples: {
       past: {
         ar: 'عَمِلَ أَخِي فِي الْمُسْتَشْفَى',
@@ -1147,6 +1388,12 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     imperative: {
       anta: { ar: 'اِعْمَلْ', tr: 'ഇഅ്മൽ', ml: 'പ്രവർത്തിക്കൂ (പു.)', prefix: 'اِ', stem: 'عْمَل', suffix: 'ْ' },
       anti: { ar: 'اِعْمَلِي', tr: 'ഇഅ്മലീ', ml: 'പ്രവർത്തിക്കൂ (സ്ത്രീ.)', prefix: 'اِ', stem: 'عْمَل', suffix: 'ِي' },
+      antuma: { ar: 'اِعْمَلَا', tr: 'ഇഅ്മലാ', ml: 'നിങ്ങൾ രണ്ടുപേർ പ്രവർത്തിക്കൂ', prefix: 'اِ', stem: 'عْمَل', suffix: 'َا' },
+    },
+    prohibition: {
+      anta: { ar: 'لَا تَعْمَلْ', tr: 'ലാ തഅ്മൽ', ml: 'പ്രവർത്തിക്കരുത് (പു.)', prefix: 'لَا تَ', stem: 'عْمَل', suffix: 'ْ' },
+      anti: { ar: 'لَا تَعْمَلِي', tr: 'ലാ തഅ്മലീ', ml: 'പ്രവർത്തിക്കരുത് (സ്ത്രീ.)', prefix: 'لَا تَ', stem: 'عْمَل', suffix: 'ِي' },
+      antum: { ar: 'لَا تَعْمَلُوا', tr: 'ലാ തഅ്മലൂ', ml: 'നിങ്ങൾ പ്രവർത്തിക്കരുത്', prefix: 'لَا تَ', stem: 'عْمَل', suffix: 'ُوا' },
     },
     passive: {
       pastBase: 'عُمِلَ',
@@ -1200,6 +1447,18 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
         futureMl: 'അവർ ജോലി ചെയ്യും',
       },
     },
+    dualRows: {
+      antuma: {
+        past: { ar: 'عَمِلْتُمَا', tr: 'അമിൽതുമാ', ml: 'നിങ്ങൾ രണ്ടുപേർ ജോലി ചെയ്തു', prefix: '', stem: 'عَمِلْ', suffix: 'تُمَا' },
+        present: { ar: 'تَعْمَلَانِ', tr: 'തഅ്മലാനി', ml: 'നിങ്ങൾ രണ്ടുപേർ ജോലി ചെയ്യുന്നു', prefix: 'تَ', stem: 'عْمَل', suffix: 'َانِ' },
+        futureMl: 'നിങ്ങൾ രണ്ടുപേർ ജോലി ചെയ്യും',
+      },
+      huma: {
+        past: { ar: 'عَمِلَا', tr: 'അമിലാ', ml: 'അവർ രണ്ടുപേർ ജോലി ചെയ്തു', prefix: '', stem: 'عَمِلَ', suffix: 'ا' },
+        present: { ar: 'يَعْمَلَانِ', tr: 'യഅ്മലാനി', ml: 'അവർ രണ്ടുപേർ ജോലി ചെയ്യുന്നു', prefix: 'يَ', stem: 'عْمَل', suffix: 'َانِ' },
+        futureMl: 'അവർ രണ്ടുപേർ ജോലി ചെയ്യും',
+      },
+    },
   },
   {
     id: 'darasa',
@@ -1211,6 +1470,11 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     unitNumbers: [21, 32, 33],
     unitGroup: 'advanced',
     patternNoteMl: 'كَتَبَ പോലെ വർത്തമാനകാലത്തിൽ മധ്യാക്ഷരത്തിന് ളമ്മ് വരുന്നു (يَدْرُسُ).',
+    derivedNouns: {
+      activeParticiple: { ar: 'دَارِسٌ', tr: 'ദാരിസുൻ', ml: 'പഠിതാവ് / അഭ്യസിക്കുന്നവൻ' },
+      passiveParticiple: { ar: 'مَدْرُوسٌ', tr: 'മദ്‌റൂസുൻ', ml: 'അഭ്യസിക്കപ്പെട്ടത്' },
+      verbalNoun: { ar: 'دِرَاسَةٌ', tr: 'ദിറാസതുൻ', ml: 'പഠനം / അഭ്യസനം' },
+    },
     examples: {
       past: {
         ar: 'دَرَسْتُ النَّحْوَ فِي الْجَامِعَةِ',
@@ -1251,6 +1515,12 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
     imperative: {
       anta: { ar: 'اُدْرُسْ', tr: 'ഉദ്‌റുസ്', ml: 'അഭ്യസിക്കൂ (പു.)', prefix: 'اُ', stem: 'دْرُس', suffix: 'ْ' },
       anti: { ar: 'اُدْرُسِي', tr: 'ഉദ്‌റുസീ', ml: 'അഭ്യസിക്കൂ (സ്ത്രീ.)', prefix: 'اُ', stem: 'دْرُس', suffix: 'ِي' },
+      antuma: { ar: 'اُدْرُسَا', tr: 'ഉദ്‌റുസാ', ml: 'നിങ്ങൾ രണ്ടുപേർ അഭ്യസിക്കൂ', prefix: 'اُ', stem: 'دْرُس', suffix: 'َا' },
+    },
+    prohibition: {
+      anta: { ar: 'لَا تَدْرُسْ', tr: 'ലാ തദ്‌റുസ്', ml: 'അഭ്യസിക്കരുത് (പു.)', prefix: 'لَا تَ', stem: 'دْرُس', suffix: 'ْ' },
+      anti: { ar: 'لَا تَدْرُسِي', tr: 'ലാ തദ്‌റുസീ', ml: 'അഭ്യസിക്കരുത് (സ്ത്രീ.)', prefix: 'لَا تَ', stem: 'دْرُس', suffix: 'ِي' },
+      antum: { ar: 'لَا تَدْرُسُوا', tr: 'ലാ തദ്‌റുസൂ', ml: 'നിങ്ങൾ അഭ്യസിക്കരുത്', prefix: 'لَا تَ', stem: 'دْرُس', suffix: 'ُوا' },
     },
     passive: {
       pastBase: 'دُرِسَ',
@@ -1304,6 +1574,18 @@ export const VERB_CONJUGATIONS: readonly VerbConjugationEntry[] = [
         futureMl: 'അവർ അഭ്യസിക്കും',
       },
     },
+    dualRows: {
+      antuma: {
+        past: { ar: 'دَرَسْتُمَا', tr: 'ദറസ്തുമാ', ml: 'നിങ്ങൾ രണ്ടുപേർ അഭ്യസിച്ചു', prefix: '', stem: 'دَرَسْ', suffix: 'تُمَا' },
+        present: { ar: 'تَدْرُسَانِ', tr: 'തദ്‌റുസാനി', ml: 'നിങ്ങൾ രണ്ടുപേർ അഭ്യസിക്കുന്നു', prefix: 'تَ', stem: 'دْرُس', suffix: 'َانِ' },
+        futureMl: 'നിങ്ങൾ രണ്ടുപേർ അഭ്യസിക്കും',
+      },
+      huma: {
+        past: { ar: 'دَرَسَا', tr: 'ദറസാ', ml: 'അവർ രണ്ടുപേർ അഭ്യസിച്ചു', prefix: '', stem: 'دَرَسَ', suffix: 'ا' },
+        present: { ar: 'يَدْرُسَانِ', tr: 'യദ്‌റുസാനി', ml: 'അവർ രണ്ടുപേർ അഭ്യസിക്കുന്നു', prefix: 'يَ', stem: 'دْرُس', suffix: 'َانِ' },
+        futureMl: 'അവർ രണ്ടുപേർ അഭ്യസിക്കും',
+      },
+    },
   },
 ];
 
@@ -1313,6 +1595,16 @@ export function stripArabicTashkeelForSearch(value: string): string {
     .replace(/[أإآٱ]/g, 'ا')
     .trim()
     .toLowerCase();
+}
+
+export function getVerbPronounRow(
+  verb: VerbConjugationEntry,
+  pronounKey: AnyPronounRowKey
+): PronounVerbRow {
+  if (pronounKey === 'antuma' || pronounKey === 'huma') {
+    return verb.dualRows[pronounKey];
+  }
+  return verb.rows[pronounKey];
 }
 
 export function buildFutureConjugation(
@@ -1342,26 +1634,29 @@ export function buildFutureConjugation(
 
 export function getImperativeConjugation(
   verb: VerbConjugationEntry,
-  pronounKey: PronounRowKey
+  pronounKey: AnyPronounRowKey
 ): ConjugationForm | null {
   if (pronounKey === 'anta') return verb.imperative.anta;
   if (pronounKey === 'anti') return verb.imperative.anti;
+  if (pronounKey === 'antuma') return verb.imperative.antuma;
   return null;
 }
 
-const PASSIVE_PRONOUN_ML_SUBJECT: Record<PronounRowKey, string> = {
+const PASSIVE_PRONOUN_ML_SUBJECT: Record<AnyPronounRowKey, string> = {
   ana: 'ഞാൻ',
   nahnu: 'നാം',
   anta: 'നീ (പു.)',
   anti: 'നീ (സ്ത്രീ.)',
+  antuma: 'നിങ്ങൾ രണ്ടുപേർ',
   huwa: 'അത് / അവൻ',
   hiya: 'അത് / അവൾ',
+  huma: 'അവർ രണ്ടുപേർ',
   hum: 'അവർ',
 };
 
 export function buildPassiveConjugation(
   verb: VerbConjugationEntry,
-  pronounKey: PronounRowKey,
+  pronounKey: AnyPronounRowKey,
   mode: PassiveTenseMode
 ): ConjugationForm {
   const p = verb.passive;
@@ -1378,10 +1673,14 @@ export function buildPassiveConjugation(
         return { ar: `${p.pastSukunStem}تَ`, tr: `${p.pastSukunTr}ത`, ml, prefix: '', stem: p.pastSukunStem, suffix: 'تَ' };
       case 'anti':
         return { ar: `${p.pastSukunStem}تِ`, tr: `${p.pastSukunTr}തി`, ml, prefix: '', stem: p.pastSukunStem, suffix: 'تِ' };
+      case 'antuma':
+        return { ar: `${p.pastSukunStem}تُمَا`, tr: `${p.pastSukunTr}തുമാ`, ml, prefix: '', stem: p.pastSukunStem, suffix: 'تُمَا' };
       case 'huwa':
         return { ar: p.pastBase, tr: p.pastBaseTr, ml, prefix: '', stem: p.pastBase, suffix: '' };
       case 'hiya':
         return { ar: `${p.pastBase}تْ`, tr: `${p.pastBaseTr}ത്`, ml, prefix: '', stem: p.pastBase, suffix: 'تْ' };
+      case 'huma':
+        return { ar: `${p.pastBase}ا`, tr: `${p.pastBaseTr}ആ`, ml, prefix: '', stem: p.pastBase, suffix: 'ا' };
       case 'hum':
         return { ar: `${p.pastHumStem}ُوا`, tr: p.pastHumTr, ml, prefix: '', stem: p.pastHumStem, suffix: 'ُوا' };
     }
@@ -1407,13 +1706,247 @@ export function buildPassiveConjugation(
       return { ar: `تُ${p.presentStem}`, tr: `തു${p.presentStemTr}`, ml, prefix: 'تُ', stem: p.presentStem, suffix: '' };
     case 'anti':
       return { ar: `تُ${p.presentAntiStem}ِينَ`, tr: `തു${p.presentPluralTr}ീന`, ml, prefix: 'تُ', stem: p.presentAntiStem, suffix: 'ِينَ' };
+    case 'antuma':
+      if (p.presentDualOverride) {
+        return {
+          ar: `تُ${p.presentDualOverride.stem}${p.presentDualOverride.suffix}`,
+          tr: `തു${p.presentDualOverride.tr}`,
+          ml,
+          prefix: 'تُ',
+          stem: p.presentDualOverride.stem,
+          suffix: p.presentDualOverride.suffix,
+        };
+      }
+      return { ar: `تُ${p.presentHumStem}َانِ`, tr: `തു${p.presentPluralTr}ാനി`, ml, prefix: 'تُ', stem: p.presentHumStem, suffix: 'َانِ' };
     case 'huwa':
       return { ar: `يُ${p.presentStem}`, tr: `യു${p.presentStemTr}`, ml, prefix: 'يُ', stem: p.presentStem, suffix: '' };
     case 'hiya':
       return { ar: `تُ${p.presentStem}`, tr: `തു${p.presentStemTr}`, ml, prefix: 'تُ', stem: p.presentStem, suffix: '' };
+    case 'huma':
+      if (p.presentDualOverride) {
+        return {
+          ar: `يُ${p.presentDualOverride.stem}${p.presentDualOverride.suffix}`,
+          tr: `യു${p.presentDualOverride.tr}`,
+          ml,
+          prefix: 'يُ',
+          stem: p.presentDualOverride.stem,
+          suffix: p.presentDualOverride.suffix,
+        };
+      }
+      return { ar: `يُ${p.presentHumStem}َانِ`, tr: `യു${p.presentPluralTr}ാനി`, ml, prefix: 'يُ', stem: p.presentHumStem, suffix: 'َانِ' };
     case 'hum':
       return { ar: `يُ${p.presentHumStem}ُونَ`, tr: `യു${p.presentPluralTr}ൂന`, ml, prefix: 'يُ', stem: p.presentHumStem, suffix: 'ُونَ' };
   }
+}
+
+function shuffleLocal<T>(items: readonly T[], rng: () => number): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/**
+ * Generates a 5-question conjugation mini-quiz specifically for the selected verb,
+ * covering Past/Present, Future audio listening, Imperative/Prohibition, Context Fill-in-Blank,
+ * and Derived Nouns / Passive Voice with zero duplicate options.
+ */
+export function buildVerbQuickDrillQuestions(
+  verb: VerbConjugationEntry,
+  rng: () => number = Math.random
+): LessonQuestion[] {
+  const r = verb.rows;
+  const futureAna = buildFutureConjugation(r.ana, 'sa');
+  const futureHum = buildFutureConjugation(r.hum, 'sawfa');
+  const passivePastHuwa = buildPassiveConjugation(verb, 'huwa', 'past');
+
+  // Q1: Malayalam -> Arabic Past/Present conjugation (MCQ)
+  const q1Targets: ConjugationForm[] = [r.ana.past, r.nahnu.past, r.anti.present, r.hum.past];
+  const q1Target = q1Targets[Math.floor(rng() * q1Targets.length)];
+  const q1Pool: ConjugationForm[] = [
+    r.ana.past,
+    r.nahnu.past,
+    r.anta.past,
+    r.anti.present,
+    r.huwa.present,
+    r.hum.past,
+    r.hum.present,
+  ];
+  const q1OptionsForms = [
+    q1Target,
+    ...shuffleLocal(
+      q1Pool.filter((f) => f.ar !== q1Target.ar),
+      rng
+    ).slice(0, 3),
+  ];
+  const q1Shuffled = shuffleLocal(q1OptionsForms, rng);
+  const q1Translits: Record<string, string> = {};
+  for (const f of q1Shuffled) q1Translits[f.ar] = f.tr;
+  const q1: LessonQuestion = {
+    type: 'mcq',
+    prompt: `'${q1Target.ml}' — ശരിയായ അറബി ക്രിയാരൂപം ഏത്?`,
+    options: q1Shuffled.map((f) => f.ar),
+    isArabicOption: true,
+    optionTranslits: q1Translits,
+    answer: q1Target.ar,
+  };
+
+  // Q2: Listen -> Malayalam meaning (Present/Future listening)
+  const q2Pool: ConjugationForm[] = [
+    futureAna,
+    futureHum,
+    r.hum.present,
+    r.anti.past,
+    r.nahnu.present,
+    r.hiya.past,
+  ];
+  const q2Target = q2Pool[Math.floor(rng() * 3)]; // prefer future/plural present
+  const q2OptionForms = [
+    q2Target,
+    ...shuffleLocal(
+      q2Pool.filter((f) => f.ml !== q2Target.ml),
+      rng
+    ).slice(0, 3),
+  ];
+  const q2: LessonQuestion = {
+    type: 'listen',
+    prompt: 'അറബി ക്രിയാരൂപം കേട്ട് ശരിയായ മലയാളം അർത്ഥം തിരഞ്ഞെടുക്കുക',
+    arabic: q2Target.ar,
+    translit: q2Target.tr,
+    options: shuffleLocal(q2OptionForms.map((f) => f.ml), rng),
+    answer: q2Target.ml,
+  };
+
+  // Q3: Prohibition (النَّهْي) & Imperative (الْأَمْر) MCQ
+  const q3Pool: ConjugationForm[] = [
+    verb.prohibition.anta,
+    verb.prohibition.anti,
+    verb.prohibition.antum,
+    verb.imperative.anta,
+    verb.imperative.anti,
+  ];
+  const q3Target = q3Pool[Math.floor(rng() * 3)]; // Focus on Prohibition forms (لَا + Jussive)
+  const q3OptionForms = [
+    q3Target,
+    ...shuffleLocal(
+      q3Pool.filter((f) => f.ar !== q3Target.ar),
+      rng
+    ).slice(0, 3),
+  ];
+  const q3Shuffled = shuffleLocal(q3OptionForms, rng);
+  const q3Translits: Record<string, string> = {};
+  for (const f of q3Shuffled) q3Translits[f.ar] = f.tr;
+  const q3: LessonQuestion = {
+    type: 'mcq',
+    prompt: `നിരോധനരൂപം (النَّهْي): '${q3Target.ml}' എന്ന് അറബിയിൽ എങ്ങനെ പറയും?`,
+    options: q3Shuffled.map((f) => f.ar),
+    isArabicOption: true,
+    optionTranslits: q3Translits,
+    answer: q3Target.ar,
+  };
+
+  // Q4: Context sentence Fill-in-Blank using the verb's vocalized example sentence
+  const allRowForms: ConjugationForm[] = [
+    r.ana.past,
+    r.nahnu.past,
+    r.anta.past,
+    r.anti.past,
+    r.huwa.past,
+    r.hiya.past,
+    r.hum.past,
+    r.ana.present,
+    r.nahnu.present,
+    r.anta.present,
+    r.anti.present,
+    r.huwa.present,
+    r.hiya.present,
+    r.hum.present,
+  ];
+  const candidateSentences = [verb.examples.past, verb.examples.present];
+  let matchedSentence = verb.examples.past;
+  let matchedForm: ConjugationForm = r.huwa.past;
+  let blankedSentence = '';
+  for (const ex of candidateSentences) {
+    const tokens = ex.ar.split(' ');
+    const found = allRowForms.find((f) => tokens.includes(f.ar));
+    if (found) {
+      matchedSentence = ex;
+      matchedForm = found;
+      blankedSentence = tokens.map((tok) => (tok === found.ar ? '______' : tok)).join(' ');
+      break;
+    }
+  }
+  if (!blankedSentence) {
+    matchedSentence = verb.examples.past;
+    matchedForm = r.ana.past;
+    blankedSentence = `______ (${verb.meaningMl})`;
+  }
+  const uniqueDistractorPool: ConjugationForm[] = [];
+  const seenDistractorAr = new Set<string>([matchedForm.ar]);
+  for (const f of allRowForms) {
+    if (!seenDistractorAr.has(f.ar)) {
+      seenDistractorAr.add(f.ar);
+      uniqueDistractorPool.push(f);
+    }
+  }
+  const q4Distractors = shuffleLocal(uniqueDistractorPool, rng).slice(0, 3);
+  const q4Forms = shuffleLocal([matchedForm, ...q4Distractors], rng);
+  const q4Translits: Record<string, string> = {};
+  for (const f of q4Forms) q4Translits[f.ar] = f.tr;
+  const q4: LessonQuestion = {
+    type: 'fill_blank',
+    prompt: 'വാക്യത്തിന് അനുയോജ്യമായ ക്രിയാരൂപം പൂരിപ്പിക്കുക',
+    sentence: blankedSentence,
+    hintMl: matchedSentence.ml,
+    avatar: '👳‍♂️',
+    options: q4Forms.map((f) => f.ar),
+    optionTranslits: q4Translits,
+    answer: matchedForm.ar,
+  };
+
+  // Q5: Derived Noun Forms (ഇസ്മുൽ ഫാഇൽ / മഫ്ഊൽ / മസ്ദർ) & Passive Voice
+  const derivedCards = [
+    {
+      labelMl: 'ഇസ്മുൽ ഫാഇൽ (اِسْمُ الفَاعِل)',
+      ar: verb.derivedNouns.activeParticiple.ar,
+      tr: verb.derivedNouns.activeParticiple.tr,
+      ml: verb.derivedNouns.activeParticiple.ml,
+    },
+    {
+      labelMl: 'ഇസ്മുൽ മഫ്ഊൽ (اِسْمُ المَفْعُول)',
+      ar: verb.derivedNouns.passiveParticiple.ar,
+      tr: verb.derivedNouns.passiveParticiple.tr,
+      ml: verb.derivedNouns.passiveParticiple.ml,
+    },
+    {
+      labelMl: 'അൽ-മസ്ദർ (المَصْدَر)',
+      ar: verb.derivedNouns.verbalNoun.ar,
+      tr: verb.derivedNouns.verbalNoun.tr,
+      ml: verb.derivedNouns.verbalNoun.ml,
+    },
+    {
+      labelMl: 'കർമ്മണി ഭൂതകാലം (الْمَجْهُول)',
+      ar: passivePastHuwa.ar,
+      tr: passivePastHuwa.tr,
+      ml: passivePastHuwa.ml,
+    },
+  ];
+  const q5Target = derivedCards[Math.floor(rng() * 3)]; // Pick one of the 3 derived nouns
+  const q5Shuffled = shuffleLocal(derivedCards, rng);
+  const q5Translits: Record<string, string> = {};
+  for (const item of q5Shuffled) q5Translits[item.ar] = item.tr;
+  const q5: LessonQuestion = {
+    type: 'mcq',
+    prompt: `${verb.baseAr} (${verb.meaningMl}) എന്ന ക്രിയയുടെ ${q5Target.labelMl} — '${q5Target.ml}' ഏത്?`,
+    options: q5Shuffled.map((item) => item.ar),
+    isArabicOption: true,
+    optionTranslits: q5Translits,
+    answer: q5Target.ar,
+  };
+
+  return [q1, q2, q3, q4, q5];
 }
 
 export function filterVerbEntries(

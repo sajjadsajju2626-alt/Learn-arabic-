@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PLACEMENT_QUESTIONS, UNITS } from './data/curriculum';
+import {
+  buildVerbQuickDrillQuestions,
+  type VerbConjugationEntry,
+} from './data/verbConjugations';
 import type { AppTab, Lesson, SessionConfig, SessionResult, UserState } from './types/learning';
 import {
   applySessionResult,
@@ -292,6 +296,20 @@ export default function App() {
     });
   };
 
+  const startVerbQuickDrill = (verb: VerbConjugationEntry) => {
+    setActiveSession({
+      mode: 'lesson',
+      variant: 'review',
+      lessonId: null,
+      lessonTitle: `${verb.baseAr} (${verb.meaningMl}) — ദ്രുത പരിശീലനം`,
+      targetUnitIndex: null,
+      bannerText: `⚡ ക്രിയ പരിശീലനം · ${verb.baseAr} (${verb.meaningMl}) · 5 ചോദ്യങ്ങൾ (+10 XP)`,
+      questions: buildVerbQuickDrillQuestions(verb),
+      initialHearts: Math.max(user.hearts, 1),
+      xpReward: 10,
+    });
+  };
+
   const handleSessionComplete = (result: SessionResult) => {
     updateUserSync((prev) => {
       const updated = applySessionResult(prev, result, UNITS);
@@ -373,6 +391,7 @@ export default function App() {
           <GrammarCheatSheetTab
             completedLessons={user.completedLessons}
             soundEnabled={user.soundEnabled}
+            onStartVerbDrill={startVerbQuickDrill}
           />
         )}
 

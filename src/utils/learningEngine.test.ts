@@ -17,13 +17,22 @@ import {
 import {
   buildFutureConjugation,
   buildPassiveConjugation,
+  buildVerbQuickDrillQuestions,
   computeVerbUnitMastery,
+  DUAL_PRONOUN_ROWS,
   filterVerbEntries,
   getImperativeConjugation,
+  getVerbPronounRow,
   PRONOUN_ROWS,
   TENSE_FORMULAS,
   VERB_CONJUGATIONS,
 } from '../data/verbConjugations';
+import {
+  ATTACHED_PRONOUN_NOUNS,
+  ATTACHED_PRONOUN_ROWS,
+  GRAMMAR_PREPOSITIONS,
+  PROHIBITION_FORMULA_CARD,
+} from '../data/grammarReference';
 import {
   canUseServerGeminiEndpoint,
   mergeSpeechTranscripts,
@@ -2948,3 +2957,178 @@ test('Read and Respond exercises start gradually in Units 11-15 (1/session), bec
   assert.equal(requeued.length, 2);
   assert.equal(requeued[1].isReview, true);
 });
+
+test('Grammar Cheat Sheet enhancements: derived nouns, prohibition, dual conjugations, prepositions & attached pronouns, and 5-question quick verb drill', () => {
+  const byId = new Map(VERB_CONJUGATIONS.map((v) => [v.id, v]));
+
+  // 1. Prohibition formula card & Dual pronoun definitions
+  assert.equal(PROHIBITION_FORMULA_CARD.key, 'prohibition');
+  assert.equal(PROHIBITION_FORMULA_CARD.titleAr, 'النَّهْي');
+  assert.deepEqual(
+    DUAL_PRONOUN_ROWS.map((p) => p.key),
+    ['antuma', 'huma']
+  );
+
+  // 2. All 10 verbs have Derived Nouns, Prohibition forms, and Dual rows (Past, Present, Future, Imperative, Passive)
+  for (const verb of VERB_CONJUGATIONS) {
+    const { activeParticiple, passiveParticiple, verbalNoun } = verb.derivedNouns;
+    for (const [label, item] of [
+      ['activeParticiple', activeParticiple],
+      ['passiveParticiple', passiveParticiple],
+      ['verbalNoun', verbalNoun],
+    ] as const) {
+      assert.ok(/[\u064B-\u0652]/.test(item.ar), `${verb.id}.${label} needs Harakat`);
+      assert.ok(item.ml.trim().length > 0, `${verb.id}.${label} needs Malayalam meaning`);
+      assert.ok(item.tr.trim().length > 0, `${verb.id}.${label} needs transliteration`);
+    }
+
+    for (const pKey of ['anta', 'anti', 'antum'] as const) {
+      const proh = verb.prohibition[pKey];
+      assert.ok(proh.ar.startsWith('لَا '), `${verb.id}.prohibition.${pKey} must start with لَا `);
+      assert.equal(
+        `${proh.prefix}${proh.stem}${proh.suffix}`,
+        proh.ar,
+        `${verb.id}.prohibition.${pKey} affix split must reconstruct exact Arabic form`
+      );
+      assert.ok(/[\u064B-\u0652]/.test(proh.ar), `${verb.id}.prohibition.${pKey} needs Harakat`);
+      assert.ok(proh.ml.trim().length > 0, `${verb.id}.prohibition.${pKey} needs Malayalam meaning`);
+    }
+
+    for (const dual of DUAL_PRONOUN_ROWS) {
+      const row = getVerbPronounRow(verb, dual.key);
+      assert.ok(row, `${verb.id} missing dual row ${dual.key}`);
+      assert.equal(`${row.past.prefix}${row.past.stem}${row.past.suffix}`, row.past.ar);
+      assert.equal(`${row.present.prefix}${row.present.stem}${row.present.suffix}`, row.present.ar);
+      assert.ok(/[\u064B-\u0652]/.test(row.past.ar), `${verb.id}.${dual.key}.past needs Harakat`);
+      assert.ok(/[\u064B-\u0652]/.test(row.present.ar), `${verb.id}.${dual.key}.present needs Harakat`);
+
+      const futSa = buildFutureConjugation(row, 'sa');
+      const futSawfa = buildFutureConjugation(row, 'sawfa');
+      assert.equal(`${futSa.prefix}${futSa.stem}${futSa.suffix}`, futSa.ar);
+      assert.equal(`${futSawfa.prefix}${futSawfa.stem}${futSawfa.suffix}`, futSawfa.ar);
+
+      const imp = getImperativeConjugation(verb, dual.key);
+      if (dual.key === 'antuma') {
+        assert.ok(imp, `${verb.id}.antuma must have a direct Imperative form`);
+        assert.equal(`${imp.prefix}${imp.stem}${imp.suffix}`, imp.ar);
+        assert.ok(/[\u064B-\u0652]/.test(imp.ar));
+      } else {
+        assert.equal(imp, null, `${verb.id}.huma should not have a direct 2nd-person Imperative`);
+      }
+
+      const passPast = buildPassiveConjugation(verb, dual.key, 'past');
+      const passPresent = buildPassiveConjugation(verb, dual.key, 'present');
+      assert.equal(`${passPast.prefix}${passPast.stem}${passPast.suffix}`, passPast.ar);
+      assert.equal(`${passPresent.prefix}${passPresent.stem}${passPresent.suffix}`, passPresent.ar);
+      assert.ok(/[\u064B-\u0652]/.test(passPast.ar));
+      assert.ok(/[\u064B-\u0652]/.test(passPresent.ar));
+    }
+  }
+
+  // Spot-check key Derived Nouns, Prohibitions, and Dual Passive orthography
+  const kataba = byId.get('kataba')!;
+  assert.equal(kataba.derivedNouns.activeParticiple.ar, 'كَاتِبٌ');
+  assert.equal(kataba.derivedNouns.passiveParticiple.ar, 'مَكْتُوبٌ');
+  assert.equal(kataba.derivedNouns.verbalNoun.ar, 'كِتَابَةٌ');
+
+  const dhahaba = byId.get('dhahaba')!;
+  assert.equal(dhahaba.prohibition.anta.ar, 'لَا تَذْهَبْ');
+  assert.equal(dhahaba.prohibition.anti.ar, 'لَا تَذْهَبِي');
+  assert.equal(dhahaba.prohibition.antum.ar, 'لَا تَذْهَبُوا');
+
+  assert.equal(buildPassiveConjugation(kataba, 'huma', 'past').ar, 'كُتِبَا');
+  assert.equal(buildPassiveConjugation(kataba, 'antuma', 'present').ar, 'تُكْتَبَانِ');
+  const qaraa = byId.get('qaraa')!;
+  assert.equal(buildPassiveConjugation(qaraa, 'antuma', 'present').ar, 'تُقْرَآنِ');
+  assert.equal(buildPassiveConjugation(qaraa, 'huma', 'present').ar, 'يُقْرَآنِ');
+
+  // 3. Prepositions (8 core) & Attached Possessive Pronouns (3 nouns × 7 pronouns)
+  assert.deepEqual(
+    GRAMMAR_PREPOSITIONS.map((p) => p.ar),
+    ['فِي', 'عَلَى', 'إِلَى', 'مِنْ', 'عَنْ', 'مَعَ', 'لِـ', 'بِـ']
+  );
+  for (const prep of GRAMMAR_PREPOSITIONS) {
+    assert.ok(/[\u064B-\u0652]/.test(prep.exampleAr), `Preposition ${prep.id} example needs Harakat`);
+    assert.ok(prep.ml.trim().length > 0 && prep.exampleMl.trim().length > 0);
+  }
+
+  assert.deepEqual(
+    ATTACHED_PRONOUN_NOUNS.map((n) => n.id),
+    ['kitab', 'bayt', 'qalam']
+  );
+  const kitabForms = ATTACHED_PRONOUN_ROWS.map((r) => r.forms.kitab.ar);
+  for (const expected of ['كِتَابِي', 'كِتَابُكَ', 'كِتَابُكِ', 'كِتَابُهُ', 'كِتَابُهَا']) {
+    assert.ok(kitabForms.includes(expected), `Attached pronouns must include ${expected}`);
+  }
+  for (const row of ATTACHED_PRONOUN_ROWS) {
+    for (const noun of ATTACHED_PRONOUN_NOUNS) {
+      const form = row.forms[noun.id];
+      assert.equal(`${form.stem}${form.suffix}`, form.ar, `Attached pronoun ${row.key}.${noun.id} stem+suffix mismatch`);
+      assert.ok(/[\u064B-\u0652]/.test(form.exampleAr), `Attached pronoun ${row.key}.${noun.id} example needs Harakat`);
+      assert.ok(form.ml.trim().length > 0 && form.exampleMl.trim().length > 0);
+    }
+  }
+
+  // 4. 5-Question Quick Verb Drill generator across all 10 verbs
+  let seed = 4242;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  for (const verb of VERB_CONJUGATIONS) {
+    const questions = buildVerbQuickDrillQuestions(verb, rng);
+    assert.equal(questions.length, 5, `${verb.id} quick drill must generate exactly 5 questions`);
+    for (const q of questions) {
+      if (q.type === 'mcq' || q.type === 'listen' || q.type === 'fill_blank') {
+        assert.ok(q.options.length >= 3, `${verb.id} quick drill question needs >= 3 options`);
+        assert.equal(
+          new Set(q.options).size,
+          q.options.length,
+          `${verb.id} quick drill options must be unique: ${q.options.join(', ')}`
+        );
+        assert.ok(q.options.includes(q.answer), `${verb.id} quick drill options must include answer`);
+        if (q.type === 'fill_blank') {
+          assert.ok(q.sentence.includes('______'), `${verb.id} fill_blank must contain blank marker`);
+        }
+      }
+    }
+  }
+
+  // 5. Completing a Grammar Quick Verb Drill awards +10 XP without modifying completedLessons
+  const outcome = evaluateSessionOutcome({
+    mode: 'lesson',
+    variant: 'review',
+    lessonId: null,
+    targetUnitIndex: null,
+    score: 5,
+    totalQuestions: 5,
+    xpReward: 10,
+  });
+  assert.equal(outcome.earnedXp, 10);
+  assert.equal(outcome.title, 'ക്രിയ പരിശീലനം പൂർത്തിയായി! ⚡');
+  assert.equal(outcome.emoji, '⚡');
+
+  const baseUser = {
+    id: 'grammar-drill-tester',
+    name: 'Test',
+    avatar: '🦁',
+    xp: 50,
+    streak: 1,
+    hearts: 5,
+    soundEnabled: true,
+    onboarded: true,
+    completedLessons: ['u1_n1'],
+    legendaryLessons: [],
+    completedStories: [],
+    completedVideoCalls: [],
+    claimedChests: [],
+    lessonMistakes: [],
+    dailyXp: 0,
+    lastActiveDate: '2026-12-01',
+    activeTab: 'grammar' as const,
+  };
+  const updated = applySessionResult(baseUser, outcome, UNITS);
+  assert.equal(updated.xp, 60);
+  assert.deepEqual(updated.completedLessons, ['u1_n1']);
+});
+
