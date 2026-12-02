@@ -6,6 +6,7 @@ import {
 } from './offlineVideoCallPart1';
 import { OFFLINE_VIDEO_CALLS_PART_2 } from './offlineVideoCallPart2';
 import { OFFLINE_VIDEO_CALL_PART_3 } from './offlineVideoCallPart3';
+import { OFFLINE_VIDEO_CALL_PART_4 } from './offlineVideoCallPart4';
 
 export type { OfflineVideoCallTemplate };
 
@@ -15,6 +16,7 @@ export const OFFLINE_VIDEO_CALL_SCENARIOS: OfflineVideoCallTemplate[] = [
   ...OFFLINE_VIDEO_CALLS_PART_1,
   ...OFFLINE_VIDEO_CALLS_PART_2,
   ...OFFLINE_VIDEO_CALL_PART_3,
+  ...OFFLINE_VIDEO_CALL_PART_4,
 ];
 
 export interface StorageLike {

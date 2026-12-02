@@ -1,15 +1,18 @@
 import type { ReadRespondQuestion, ReadRespondWordHint } from '../types/learning';
 import { READ_RESPOND_PART1, type CompactReadRespondItem } from './unitReadRespondPart1';
 import { READ_RESPOND_PART2 } from './unitReadRespondPart2';
+import { READ_RESPOND_PART3 } from './unitReadRespondPart3';
 
 export const READ_RESPOND_GRADUAL_MIN_UNIT = 11;
 export const READ_RESPOND_CORE_MIN_UNIT = 16;
+export const READ_RESPOND_ADVANCED_MIN_UNIT = 36;
 
 export const READ_RESPOND_PROMPT_HEADER = 'വായിച്ച് ഉത്തരം കണ്ടെത്തുക · Read and respond';
 
 const ALL_COMPACT_READ_RESPOND: Record<string, CompactReadRespondItem[]> = {
   ...READ_RESPOND_PART1,
   ...READ_RESPOND_PART2,
+  ...READ_RESPOND_PART3,
 };
 
 function hydrateReadRespondItem(item: CompactReadRespondItem): ReadRespondQuestion {

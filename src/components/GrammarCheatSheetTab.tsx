@@ -30,6 +30,8 @@ import {
   type VerbUnitGroup,
 } from '../data/verbConjugations';
 import { playTone, speakArabic } from '../utils/audio';
+import { GrammarSarfPatternsPanel } from './GrammarSarfPatternsPanel';
+import { GrammarSentenceSyntaxPanel } from './GrammarSentenceSyntaxPanel';
 
 interface GrammarCheatSheetTabProps {
   completedLessons: string[];
@@ -37,7 +39,7 @@ interface GrammarCheatSheetTabProps {
   onStartVerbDrill?: (verb: VerbConjugationEntry) => void;
 }
 
-type GrammarSubTab = 'verbs' | 'prepositions';
+type GrammarSubTab = 'verbs' | 'sarf' | 'nahw' | 'prepositions';
 
 const TENSE_FILTERS: { id: TenseFilterMode; labelMl: string }[] = [
   { id: 'all', labelMl: 'എല്ലാം (5)' },
@@ -196,18 +198,16 @@ export const GrammarCheatSheetTab: React.FC<GrammarCheatSheetTabProps> = ({
       <div className="space-y-4">
         <div className="space-y-1.5">
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50 leading-tight text-balance">
-            വ്യാകരണ സഹായി — അറബി വ്യാകരണം
+            വ്യാകരണ സഹായി — സ്വറഫും നഹ്‌വും (Sarf &amp; Nahw)
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>ക്രിയാരൂപങ്ങൾ (الْأَفْعَال)</span>
             <span aria-hidden="true">·</span>
-            <span>നിരോധനം (النَّهْي)</span>
+            <span>ക്രിയാവിഭാഗങ്ങൾ (الصَّرْف)</span>
             <span aria-hidden="true">·</span>
-            <span>ദ്വിവചനം (الْمُثَنَّى)</span>
+            <span>വാക്യഘടന (النَّحْو)</span>
             <span aria-hidden="true">·</span>
-            <span>അവ്യയങ്ങൾ (حُرُوفُ الْجَرِّ)</span>
-            <span aria-hidden="true">·</span>
-            <span>സർവ്വനാമങ്ങൾ (الضَّمَائِر)</span>
+            <span>അവ്യയങ്ങളും സർവ്വനാമങ്ങളും</span>
           </p>
         </div>
 
@@ -215,7 +215,7 @@ export const GrammarCheatSheetTab: React.FC<GrammarCheatSheetTabProps> = ({
         <div
           role="tablist"
           aria-label="വ്യാകരണ വിഭാഗങ്ങൾ"
-          className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1.5 bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-2xl"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 p-1.5 bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-2xl"
         >
           <button
             type="button"
@@ -226,14 +226,54 @@ export const GrammarCheatSheetTab: React.FC<GrammarCheatSheetTabProps> = ({
               playTone('tap', soundEnabled);
               setSubTab('verbs');
             }}
-            className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-colors flex items-center justify-center gap-2 ${
+            className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold transition-colors flex items-center justify-center gap-1.5 text-center ${
               subTab === 'verbs'
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-xs border border-slate-200/80 dark:border-slate-700'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
             <BookOpen className="w-4 h-4 shrink-0 text-[#4AA802] dark:text-emerald-400" aria-hidden="true" />
-            <span>ക്രിയാരൂപങ്ങൾ (Verbs)</span>
+            <span className="leading-snug">ക്രിയാരൂപങ്ങൾ (Verbs)</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'sarf'}
+            data-testid="grammar-subtab-sarf"
+            onClick={() => {
+              playTone('tap', soundEnabled);
+              setSubTab('sarf');
+            }}
+            className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold transition-colors flex items-center justify-center gap-1.5 text-center ${
+              subTab === 'sarf'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-xs border border-slate-200/80 dark:border-slate-700'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+            }`}
+          >
+            <span dir="rtl" lang="ar" className="font-arabic text-base font-bold text-[#059669] dark:text-emerald-400 leading-none shrink-0">
+              صَرْف
+            </span>
+            <span className="leading-snug">ക്രിയാവിഭാഗങ്ങൾ (Sarf Patterns)</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'nahw'}
+            data-testid="grammar-subtab-nahw"
+            onClick={() => {
+              playTone('tap', soundEnabled);
+              setSubTab('nahw');
+            }}
+            className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold transition-colors flex items-center justify-center gap-1.5 text-center ${
+              subTab === 'nahw'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-xs border border-slate-200/80 dark:border-slate-700'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+            }`}
+          >
+            <span dir="rtl" lang="ar" className="font-arabic text-base font-bold text-[#BE123C] dark:text-rose-400 leading-none shrink-0">
+              نَحْو
+            </span>
+            <span className="leading-snug">വാക്യഘടന (Sentence Syntax)</span>
           </button>
           <button
             type="button"
@@ -244,16 +284,16 @@ export const GrammarCheatSheetTab: React.FC<GrammarCheatSheetTabProps> = ({
               playTone('tap', soundEnabled);
               setSubTab('prepositions');
             }}
-            className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-colors flex items-center justify-center gap-2 ${
+            className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold transition-colors flex items-center justify-center gap-1.5 text-center ${
               subTab === 'prepositions'
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-xs border border-slate-200/80 dark:border-slate-700'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
-            <span dir="rtl" lang="ar" className="font-arabic text-base font-bold text-[#0284C7] dark:text-sky-400 leading-none">
+            <span dir="rtl" lang="ar" className="font-arabic text-base font-bold text-[#0284C7] dark:text-sky-400 leading-none shrink-0">
               فِي
             </span>
-            <span>അവ്യയങ്ങളും സർവ്വനാമങ്ങളും (Prepositions &amp; Pronouns)</span>
+            <span className="leading-snug">അവ്യയങ്ങളും സർവ്വനാമങ്ങളും</span>
           </button>
         </div>
       </div>
@@ -1301,8 +1341,19 @@ export const GrammarCheatSheetTab: React.FC<GrammarCheatSheetTabProps> = ({
             </button>
           </div>
         </>
+      ) : subTab === 'sarf' ? (
+        <GrammarSarfPatternsPanel
+          soundEnabled={soundEnabled}
+          activeAudioKey={activeAudioKey}
+          onSpeak={handleSpeak}
+        />
+      ) : subTab === 'nahw' ? (
+        <GrammarSentenceSyntaxPanel
+          activeAudioKey={activeAudioKey}
+          onSpeak={handleSpeak}
+        />
       ) : (
-        /* SUB-TAB 2: PREPOSITIONS & ATTACHED PRONOUNS */
+        /* SUB-TAB 4: PREPOSITIONS & ATTACHED PRONOUNS */
         <div data-testid="grammar-prepositions-panel" className="space-y-6">
           {/* Core Prepositions Section */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 transition-colors">

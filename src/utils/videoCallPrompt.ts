@@ -119,7 +119,7 @@ export function parseValidatedVideoCallBody(raw: unknown): VideoCallReplyRequest
   if (!userSpokenText) return null;
 
   const characterKey = obj.characterKey === 'layla' ? 'layla' : 'tariq';
-  const unitNumber = Math.min(35, Math.max(15, Math.floor(Number(obj.unitNumber) || 15)));
+  const unitNumber = Math.min(40, Math.max(15, Math.floor(Number(obj.unitNumber) || 15)));
   const totalTurns = Math.min(8, Math.max(1, Math.floor(Number(obj.totalTurns) || 5)));
   const turnIndex = Math.min(totalTurns - 1, Math.max(0, Math.floor(Number(obj.turnIndex) || 0)));
 

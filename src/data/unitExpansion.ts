@@ -3,6 +3,7 @@ import { UNIT_STORIES } from './unitStories';
 import { buildUnitPodcastQuestions } from './unitPodcasts';
 import { UNIT_VIDEO_CALLS } from './unitVideoCalls';
 import { buildUnitRoleplayClozeQuestions } from './unitRoleplayCloze';
+import { ELITE_UNIT_EXPANSION_PACKS, ELITE_UNIT_FILL_BLANK_QUESTIONS } from './eliteUnitExpansion';
 
 export const TREASURE_CHEST_XP = 25;
 export const TREASURE_CHEST_HEARTS = 1;
@@ -3826,6 +3827,7 @@ export const UNIT_EXPANSION_PACKS: Record<string, UnitExpansionPack> = {
     ],
     trophyTitle: 'യൂണിറ്റ് 35 ഗ്രാൻഡ് സിന്റാക്സ് & ഇഅ്റാബ് ട്രോഫി',
   },
+  ...ELITE_UNIT_EXPANSION_PACKS,
 };
 
 export const UNIT_FILL_BLANK_QUESTIONS: Record<
@@ -5302,6 +5304,7 @@ export const UNIT_FILL_BLANK_QUESTIONS: Record<
       answer: 'يَدْرُسَ',
     },
   ],
+  ...ELITE_UNIT_FILL_BLANK_QUESTIONS,
 };
 
 function cloneQuestions(qs: LessonQuestion[]): LessonQuestion[] {

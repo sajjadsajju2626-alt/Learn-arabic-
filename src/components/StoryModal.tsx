@@ -1,13 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Eye, EyeOff, Heart, Turtle, Volume2, X } from 'lucide-react';
+import { Check, Eye, EyeOff, Heart, Sparkles, Turtle, Volume2, X, Zap } from 'lucide-react';
 import type { SessionResult, StoryCheckStep, UnitStory } from '../types/learning';
 import {
   buildFilledSentence,
   collectStoryArabicTexts,
   evaluateSessionOutcome,
   evaluateStoryCheckAnswer,
+  evaluateStoryWritingAnswer,
   prepareStorySteps,
+  STORY_WRITING_BONUS_XP,
   STORY_XP_REWARD,
+  type StoryWritingEvaluation,
 } from '../utils/learningEngine';
 import {
   playTone,
@@ -42,11 +45,27 @@ export const StoryModal: React.FC<StoryModalProps> = ({
   >({});
   const [hearts, setHearts] = useState(initialHearts);
   const [score, setScore] = useState(0);
+  const [showWritingStep, setShowWritingStep] = useState(false);
+  const [writingInput, setWritingInput] = useState('');
+  const [writingEval, setWritingEval] = useState<StoryWritingEvaluation | null>(null);
+  const [writingSkipped, setWritingSkipped] = useState(false);
   const bottomAnchorRef = useRef<HTMLDivElement | null>(null);
 
+  const writingChallenge = story.writingChallenge;
+  const totalStageCount = steps.length + (writingChallenge ? 1 : 0);
+  const currentStageCount = showWritingStep ? steps.length + 1 : revealedCount;
   const activeIdx = revealedCount - 1;
   const activeStep = steps[activeIdx];
-  const progressPct = Math.round((revealedCount / steps.length) * 100);
+  const progressPct = Math.round((currentStageCount / totalStageCount) * 100);
+
+  const liveWordCount = useMemo(() => {
+    const cleaned = writingInput
+      .replace(/[\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+      .replace(/[^\u0621-\u064A\s]/g, ' ')
+      .trim();
+    if (!cleaned) return 0;
+    return cleaned.split(/\s+/).filter((w) => /[\u0621-\u064A]/.test(w)).length;
+  }, [writingInput]);
 
   useEffect(() => {
     preloadArabicAudioBatch(collectStoryArabicTexts(story));
@@ -54,21 +73,22 @@ export const StoryModal: React.FC<StoryModalProps> = ({
   }, [story]);
 
   useEffect(() => {
-    if (activeStep?.kind === 'line') {
+    if (!showWritingStep && activeStep?.kind === 'line') {
       const timer = window.setTimeout(() => {
         speakArabic(activeStep.ar, soundEnabled, 1.0, `story-line-${activeIdx}`);
       }, 150);
       return () => window.clearTimeout(timer);
     }
     return undefined;
-  }, [activeIdx, activeStep, soundEnabled]);
+  }, [activeIdx, activeStep, showWritingStep, soundEnabled]);
 
   useEffect(() => {
     bottomAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [revealedCount, checkResults]);
+  }, [revealedCount, checkResults, showWritingStep, writingEval, writingSkipped]);
 
   const isBlockedOnCheck =
-    activeStep?.kind === 'check' && !checkResults[activeIdx]?.correct;
+    (!showWritingStep && activeStep?.kind === 'check' && !checkResults[activeIdx]?.correct) ||
+    (showWritingStep && Boolean(writingChallenge) && !writingEval?.passed && !writingSkipped);
 
   const handleCheckSubmit = (stepIdx: number, step: StoryCheckStep) => {
     const selected = checkSelections[stepIdx] ?? null;
@@ -89,23 +109,53 @@ export const StoryModal: React.FC<StoryModalProps> = ({
     }
   };
 
+  const handleWritingCheck = () => {
+    if (!writingChallenge) return;
+    const outcome = evaluateStoryWritingAnswer(writingInput, writingChallenge);
+    setWritingEval(outcome);
+    if (outcome.passed) {
+      playTone('correct', soundEnabled);
+      window.setTimeout(
+        () => speakArabic(writingChallenge.modelAnswerAr, soundEnabled, 1.0, 'story-model-ans'),
+        220
+      );
+    } else {
+      playTone('wrong', soundEnabled);
+    }
+  };
+
+  const handleWritingSkip = () => {
+    playTone('tap', soundEnabled);
+    setWritingSkipped(true);
+  };
+
+  const finishStory = (bonusXp: number) => {
+    stopArabicAudio();
+    const totalChecks = steps.filter((s) => s.kind === 'check').length;
+    const result = evaluateSessionOutcome({
+      mode: 'lesson',
+      variant: 'story',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions: totalChecks,
+      xpReward: STORY_XP_REWARD + bonusXp,
+    });
+    onComplete(result);
+  };
+
   const handleContinue = () => {
     playTone('tap', soundEnabled);
     if (revealedCount < steps.length) {
       setRevealedCount((c) => c + 1);
+    } else if (writingChallenge && !showWritingStep) {
+      setShowWritingStep(true);
+      window.setTimeout(
+        () => speakArabic(writingChallenge.questionAr, soundEnabled, 1.0, 'story-writing-q'),
+        180
+      );
     } else {
-      stopArabicAudio();
-      const totalChecks = steps.filter((s) => s.kind === 'check').length;
-      const result = evaluateSessionOutcome({
-        mode: 'lesson',
-        variant: 'story',
-        lessonId,
-        targetUnitIndex: null,
-        score,
-        totalQuestions: totalChecks,
-        xpReward: STORY_XP_REWARD,
-      });
-      onComplete(result);
+      finishStory(writingEval?.passed ? writingEval.bonusXp : 0);
     }
   };
 
@@ -150,7 +200,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({
             data-testid="story-progress-count"
             className="text-xs font-extrabold text-slate-600 dark:text-slate-300 font-latin tabular-nums shrink-0"
           >
-            {revealedCount} / {steps.length}
+            {currentStageCount} / {totalStageCount}
           </span>
 
           <div className="flex items-center gap-1.5 font-extrabold text-rose-600 dark:text-rose-400 text-sm font-latin tabular-nums shrink-0">
@@ -403,6 +453,187 @@ export const StoryModal: React.FC<StoryModalProps> = ({
                 </div>
               );
             })}
+            {showWritingStep && writingChallenge && (
+              <div
+                data-testid="story-writing-challenge"
+                className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-b-4 border-amber-400 dark:border-amber-600 p-5 space-y-4 shadow-sm animate-pop"
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-200 text-xs font-extrabold">
+                    <Zap className="w-3.5 h-3.5 fill-amber-500 text-amber-500" aria-hidden="true" />
+                    +{STORY_WRITING_BONUS_XP} BONUS XP · എഴുത്ത് ചലഞ്ച്
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="ചോദ്യം കേൾക്കുക"
+                    onClick={() =>
+                      speakArabic(writingChallenge.questionAr, soundEnabled, 1.0, 'story-writing-q')
+                    }
+                    className="btn-3d w-9 h-9 rounded-xl bg-[#0284C7] border-b-4 border-[#0369A1] text-white flex items-center justify-center"
+                  >
+                    <Volume2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div
+                    dir="rtl"
+                    className="font-arabic text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-50 leading-[1.9] text-right"
+                  >
+                    {writingChallenge.questionAr}
+                  </div>
+                  <p className="text-sm font-extrabold text-slate-700 dark:text-slate-200">
+                    {writingChallenge.questionMl}
+                  </p>
+                </div>
+
+                {!writingEval?.passed && !writingSkipped && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTone('tap', soundEnabled);
+                          setWritingInput(writingChallenge.starterAr.replace(/\.\.\.$/, ' '));
+                        }}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-[#0369A1] dark:text-sky-300 font-bold hover:bg-sky-100 dark:hover:bg-sky-900/60 transition"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>തുടക്കം ഉപയോഗിക്കാം:</span>
+                        <span dir="rtl" className="font-arabic text-sm">
+                          {writingChallenge.starterAr}
+                        </span>
+                      </button>
+                      <span
+                        className={`font-latin font-extrabold tabular-nums shrink-0 ${
+                          liveWordCount >= writingChallenge.minWords &&
+                          liveWordCount <= writingChallenge.maxWords
+                            ? 'text-[#4AA802] dark:text-emerald-400'
+                            : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {liveWordCount} / {writingChallenge.minWords}–{writingChallenge.maxWords} words
+                      </span>
+                    </div>
+
+                    <textarea
+                      dir="rtl"
+                      rows={3}
+                      value={writingInput}
+                      onChange={(e) => {
+                        setWritingInput(e.target.value);
+                        if (writingEval && !writingEval.passed) setWritingEval(null);
+                      }}
+                      placeholder={writingChallenge.starterAr}
+                      aria-label="അറബിയിൽ ഉത്തരം എഴുതുക"
+                      className="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-4 py-3 font-arabic text-xl sm:text-2xl text-slate-900 dark:text-slate-50 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0284C7] text-right leading-[1.9]"
+                    />
+
+                    {writingEval && !writingEval.passed && (
+                      <div
+                        role="status"
+                        className="rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 border border-rose-200 dark:border-rose-800"
+                      >
+                        {writingEval.reason === 'too_short'
+                          ? `കുറഞ്ഞത് ${writingChallenge.minWords} അറബി വാക്കുകളെങ്കിലും എഴുതൂ (ഇപ്പോൾ ${writingEval.wordCount} വാക്ക്).`
+                          : writingEval.reason === 'too_long'
+                            ? `പരമാവധി ${writingChallenge.maxWords} വാക്കുകൾക്കുള്ളിൽ ചുരുക്കി എഴുതൂ.`
+                            : 'കഥയിലെ പ്രധാന അറബി വാക്കുകൾ ഉൾപ്പെടുത്തി ഉത്തരം വീണ്ടും ശ്രമിക്കൂ!'}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleWritingSkip}
+                        className="btn-3d px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border-2 border-b-4 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-extrabold text-xs sm:text-sm"
+                      >
+                        ഒഴിവാക്കുക (SKIP)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={liveWordCount < 1}
+                        onClick={handleWritingCheck}
+                        className={`btn-3d px-6 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm border-b-4 ${
+                          liveWordCount >= 1
+                            ? 'bg-[#4AA802] border-[#388000] text-white'
+                            : 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                        }`}
+                      >
+                        പരിശോധിക്കുക (CHECK)
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {(writingEval?.passed || writingSkipped) && (
+                  <div className="space-y-3">
+                    {writingEval?.passed && (
+                      <div
+                        role="status"
+                        className="rounded-2xl px-4 py-3 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 space-y-2"
+                      >
+                        <div className="flex items-center gap-2 text-sm font-extrabold text-emerald-900 dark:text-emerald-200">
+                          <Check className="w-5 h-5 text-[#4AA802] dark:text-emerald-400 shrink-0" />
+                          <span>അഭിനന്ദനങ്ങൾ! +{STORY_WRITING_BONUS_XP} BONUS XP നേടി!</span>
+                        </div>
+                        {writingEval.matchedKeywords.length > 0 && (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                              ശരിയായ പ്രധാന പദങ്ങൾ:
+                            </span>
+                            {writingEval.matchedKeywords.map((kw) => (
+                              <span
+                                key={kw}
+                                dir="rtl"
+                                className="px-2.5 py-0.5 rounded-lg bg-white dark:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-700 font-arabic text-base font-bold text-emerald-900 dark:text-emerald-100"
+                              >
+                                {kw}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="rounded-2xl bg-sky-50/70 dark:bg-sky-950/40 border-2 border-sky-200 dark:border-sky-800 p-4 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold text-[#0369A1] dark:text-sky-300">
+                          ✨ മാതൃകാ ഉത്തരം (Model Answer)
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="മാതൃകാ ഉത്തരം കേൾക്കുക"
+                          onClick={() =>
+                            speakArabic(
+                              writingChallenge.modelAnswerAr,
+                              soundEnabled,
+                              1.0,
+                              'story-model-ans'
+                            )
+                          }
+                          className="btn-3d w-9 h-9 rounded-xl bg-[#0284C7] border-b-4 border-[#0369A1] text-white flex items-center justify-center"
+                        >
+                          <Volume2 className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                      <div
+                        dir="rtl"
+                        className="font-arabic text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-50 leading-[1.9] text-right"
+                      >
+                        {writingChallenge.modelAnswerAr}
+                      </div>
+                      <div className="text-xs font-bold text-[#0369A1] dark:text-sky-400">
+                        {writingChallenge.modelAnswerTr}
+                      </div>
+                      <p className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">
+                        {writingChallenge.modelAnswerMl}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <div ref={bottomAnchorRef} className="h-4" />
           </div>
         </div>
@@ -424,7 +655,9 @@ export const StoryModal: React.FC<StoryModalProps> = ({
           >
             {revealedCount < steps.length
               ? 'തുടരുക (Continue)'
-              : 'കഥ പൂർത്തിയാക്കുക (+15 XP)'}
+              : writingChallenge && !showWritingStep
+                ? `എഴുത്ത് ചലഞ്ച് (+${STORY_WRITING_BONUS_XP} BONUS XP)`
+                : `കഥ പൂർത്തിയാക്കുക (+${STORY_XP_REWARD + (writingEval?.passed ? writingEval.bonusXp : 0)} XP)`}
           </button>
         </div>
       </div>

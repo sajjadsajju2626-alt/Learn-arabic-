@@ -198,7 +198,9 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
 
       {/* Unit Mastery Breakdown */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 transition-colors">
-        <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">യൂണിറ്റ് പുരോഗതി</h2>
+        <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+          യൂണിറ്റ് പുരോഗതി ({UNITS.length} യൂണിറ്റുകൾ)
+        </h2>
         <div className="space-y-3.5">
           {UNITS.map((unit) => {
             const done = unit.lessons.filter((l) => user.completedLessons.includes(l.id)).length;

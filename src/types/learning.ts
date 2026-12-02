@@ -347,6 +347,18 @@ export interface StoryCheckStep {
 
 export type StoryStep = StoryDialogueLine | StoryCheckStep;
 
+export interface StoryWritingChallenge {
+  questionAr: string;
+  questionMl: string;
+  starterAr: string;
+  minWords: number;
+  maxWords: number;
+  keywords: string[];
+  modelAnswerAr: string;
+  modelAnswerTr: string;
+  modelAnswerMl: string;
+}
+
 export interface UnitStory {
   id: string;
   titleMl: string;
@@ -356,6 +368,7 @@ export interface UnitStory {
   settingMl: string;
   characters: [StoryCharacter, StoryCharacter];
   steps: StoryStep[];
+  writingChallenge?: StoryWritingChallenge;
 }
 
 export interface GuidebookEntry {

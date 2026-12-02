@@ -1,5 +1,6 @@
 import { COMMUNITY_LEARNERS, UNITS } from '../data/curriculum';
 import {
+  READ_RESPOND_ADVANCED_MIN_UNIT,
   READ_RESPOND_CORE_MIN_UNIT,
   READ_RESPOND_GRADUAL_MIN_UNIT,
   getUnitReadRespondQuestions,
@@ -18,6 +19,7 @@ import type {
   SessionVariant,
   StoryCheckStep,
   StoryStep,
+  StoryWritingChallenge,
   Unit,
   UnitStory,
   UserState,
@@ -25,10 +27,15 @@ import type {
   VowelMode,
 } from '../types/learning';
 
-export { READ_RESPOND_CORE_MIN_UNIT, READ_RESPOND_GRADUAL_MIN_UNIT };
+export {
+  READ_RESPOND_ADVANCED_MIN_UNIT,
+  READ_RESPOND_CORE_MIN_UNIT,
+  READ_RESPOND_GRADUAL_MIN_UNIT,
+};
 export const MAX_HEARTS = 5;
 export const LESSON_XP_REWARD = 15;
 export const STORY_XP_REWARD = 15;
+export const STORY_WRITING_BONUS_XP = 10;
 export const VIDEO_CALL_MIN_UNIT_NUMBER = 15;
 export const VIDEO_CALL_BASE_XP = 15;
 export const VIDEO_CALL_XP_PER_WORD = 2;
@@ -1867,15 +1874,20 @@ export function buildLessonSessionQuestions(
   }
 
   // 4e. Mix Duolingo-style "Read and respond" paragraph comprehension exercises:
-  //     Gradual in Units 11-15 (1 per session) and Core in Units 16-35 (2 per session, 1 in listening)
+  //     Gradual in Units 11-15 (1/session), Core in Units 16-35 (2/session, 1 in listening),
+  //     and Advanced Mastery in Units 36-40 (3/session, 1 in listening)
   const allowReadRespond = Boolean(unit && unit.number >= READ_RESPOND_GRADUAL_MIN_UNIT);
   const desiredReadRespondCount = !allowReadRespond
     ? 0
-    : unit && unit.number >= READ_RESPOND_CORE_MIN_UNIT
+    : unit && unit.number >= READ_RESPOND_ADVANCED_MIN_UNIT
       ? lesson.nodeType === 'listening'
         ? 1
-        : 2
-      : 1;
+        : 3
+      : unit && unit.number >= READ_RESPOND_CORE_MIN_UNIT
+        ? lesson.nodeType === 'listening'
+          ? 1
+          : 2
+        : 1;
 
   if (allowReadRespond && desiredReadRespondCount > 0) {
     const countReadRespond = () =>
@@ -2184,6 +2196,84 @@ export function evaluateStoryCheckAnswer(
   return { correct, expectedDisplay };
 }
 
+export interface StoryWritingEvaluation {
+  passed: boolean;
+  wordCount: number;
+  matchedKeywords: string[];
+  bonusXp: number;
+  reason: 'ok' | 'too_short' | 'too_long' | 'missing_keywords';
+}
+
+function normalizeStoryWritingToken(raw: string): string {
+  return raw
+    .replace(/[\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[^\u0621-\u064A\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function evaluateStoryWritingAnswer(
+  inputAr: string,
+  challenge: StoryWritingChallenge
+): StoryWritingEvaluation {
+  const normalizedInput = normalizeStoryWritingToken(inputAr);
+  const words = normalizedInput
+    .split(/\s+/)
+    .filter((w) => /[\u0621-\u064A]/.test(w));
+  const wordCount = words.length;
+
+  const matchedKeywords: string[] = [];
+  for (const kw of challenge.keywords) {
+    const normKw = normalizeStoryWritingToken(kw);
+    if (!normKw) continue;
+    const bareKw = normKw.startsWith('ال') && normKw.length > 3 ? normKw.slice(2) : normKw;
+    const hit =
+      normalizedInput.includes(normKw) ||
+      (bareKw.length >= 3 && normalizedInput.includes(bareKw));
+    if (hit && !matchedKeywords.includes(kw)) {
+      matchedKeywords.push(kw);
+    }
+  }
+
+  if (wordCount < challenge.minWords) {
+    return {
+      passed: false,
+      wordCount,
+      matchedKeywords,
+      bonusXp: 0,
+      reason: 'too_short',
+    };
+  }
+  if (wordCount > challenge.maxWords) {
+    return {
+      passed: false,
+      wordCount,
+      matchedKeywords,
+      bonusXp: 0,
+      reason: 'too_long',
+    };
+  }
+  if (matchedKeywords.length === 0) {
+    return {
+      passed: false,
+      wordCount,
+      matchedKeywords,
+      bonusXp: 0,
+      reason: 'missing_keywords',
+    };
+  }
+  return {
+    passed: true,
+    wordCount,
+    matchedKeywords,
+    bonusXp: STORY_WRITING_BONUS_XP,
+    reason: 'ok',
+  };
+}
+
 export function collectStoryArabicTexts(story: UnitStory): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -2203,6 +2293,10 @@ export function collectStoryArabicTexts(story: UnitStory): string[] {
         add(buildFilledSentence(step.sentence, step.answer));
       }
     }
+  }
+  if (story.writingChallenge) {
+    add(story.writingChallenge.questionAr);
+    add(story.writingChallenge.modelAnswerAr);
   }
   return out;
 }
