@@ -514,22 +514,16 @@ test('no Malayalam-to-Arabic question across all 280 nodes or Placement Test lea
   }
 });
 
-test('exclusive ar-SA-HamedNeural audio pipeline routes 28 base letters to studio MP3s and words/sentences to Hamed Neural TTS', () => {
+test('exclusive ar-SA-HamedNeural audio pipeline routes base letters, words, and sentences to Hamed Neural TTS without dead external MP3s', () => {
   assert.equal(PRIMARY_ARABIC_VOICE_ID, 'ar-SA-HamedNeural');
   assert.ok(PRIMARY_ARABIC_VOICE_LABEL.includes('Hamed'));
 
-  // 1. All 28 base Arabic letters map cleanly to 01.mp3 .. 28.mp3
-  ARABIC_ALPHABET.forEach((letter, idx) => {
-    const expectedIndex = String(idx + 1).padStart(2, '0');
-    const expectedUrl = `https://raw.githubusercontent.com/mustafa0x/arabic-alphabet-audio/master/mp3/${expectedIndex}.mp3`;
-    assert.equal(getArabicLetterAudioUrl(letter.base), expectedUrl);
-    assert.equal(buildArabicTtsUrl(letter.base), expectedUrl);
-
+  // 1. All 28 base Arabic letters route directly to ar-SA-HamedNeural (avoiding dead 404 GitHub MP3s)
+  ARABIC_ALPHABET.forEach((letter) => {
+    assert.equal(getArabicLetterAudioUrl(letter.base), null);
+    assert.equal(buildArabicTtsUrl(letter.base), buildHamedNeuralTtsUrl(letter.base));
     const sources = buildArabicAudioSources(letter.base);
-    assert.equal(sources.length, 1);
-    assert.equal(sources[0].provider, 'letter-mp3');
-    assert.equal(sources[0].url, expectedUrl);
-    assert.equal(sources[0].crossOrigin, true);
+    assert.equal(sources.length, 0);
   });
 
   // 2. Harakat syllables, single words, and multi-word sentences route directly to ar-SA-HamedNeural
@@ -607,19 +601,19 @@ test('preloadArabicAudio caches HTMLAudioElement instances in audioCache Map and
   clearArabicAudioCache();
   (globalThis as unknown as { Audio: unknown }).Audio = MockAudio;
   try {
-    const first = preloadArabicAudio('ب');
-    const second = preloadArabicAudio(' ب ');
+    const first = preloadArabicAudio('غفرانك');
+    const second = preloadArabicAudio(' غفرانك ');
     assert.ok(first);
     assert.equal(first, second, 'Repeated preload must return the exact cached HTMLAudioElement');
     assert.equal(audioCache.size, 1);
-    assert.equal(audioCache.get('ب'), first);
+    assert.equal(audioCache.get('غفرانك'), first);
     assert.equal(created.length, 1);
     assert.equal(created[0].preload, 'auto');
     assert.equal(created[0].crossOrigin, 'anonymous');
     assert.equal(created[0].loadCalls, 1);
     assert.equal(
       created[0].src,
-      'https://raw.githubusercontent.com/mustafa0x/arabic-alphabet-audio/master/mp3/02.mp3'
+      'https://www.hisnmuslim.com/audio/ar/11.mp3'
     );
   } finally {
     clearArabicAudioCache();

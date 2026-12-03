@@ -100,12 +100,9 @@ export function subscribeArabicAudioState(listener: AudioStateListener): () => v
   };
 }
 
-export function getArabicLetterAudioUrl(arabicText: string): string | null {
-  const cleaned = arabicText.trim();
-  const idx = (BASE_ARABIC_LETTERS as readonly string[]).indexOf(cleaned);
-  if (idx === -1) return null;
-  const letterIndex = String(idx + 1).padStart(2, '0');
-  return `https://raw.githubusercontent.com/mustafa0x/arabic-alphabet-audio/master/mp3/${letterIndex}.mp3`;
+export function getArabicLetterAudioUrl(_arabicText: string): string | null {
+  // Base Arabic letters route directly to ar-SA-HamedNeural TTS (external GitHub MP3 mirror is 404)
+  return null;
 }
 
 const ALLAH_BARE_FORMS = new Set(['الله', 'لله', 'بالله', 'والله', 'تالله', 'فالله']);
