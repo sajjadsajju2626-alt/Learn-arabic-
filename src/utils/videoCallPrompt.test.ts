@@ -321,8 +321,8 @@ test('requestDynamicVideoCallReply sends live user input and full history to /ap
   assert.equal(canUseServerGeminiEndpoint({ protocol: 'https:', hostname: 'appassets.androidplatform.net' }, true), false);
 });
 
-test('40 unique offline Video Call scenarios have full Harakat, Malayalam translations, tailored card reactions, and non-repeating completed_video_calls rotation', () => {
-  assert.equal(OFFLINE_VIDEO_CALL_SCENARIOS.length, 40);
+test('45 unique offline Video Call scenarios have full Harakat, Malayalam translations, tailored card reactions, and non-repeating completed_video_calls rotation', () => {
+  assert.equal(OFFLINE_VIDEO_CALL_SCENARIOS.length, 45);
   assert.equal(COMPLETED_VIDEO_CALLS_STORAGE_KEY, 'completed_video_calls');
 
   const ids = new Set<string>();
@@ -353,8 +353,8 @@ test('40 unique offline Video Call scenarios have full Harakat, Malayalam transl
     }
   }
 
-  assert.equal(ids.size, 40, 'All 40 scenario IDs must be unique');
-  assert.equal(topics.size, 40, 'All 40 Malayalam topics must be unique');
+  assert.equal(ids.size, 45, 'All 45 scenario IDs must be unique');
+  assert.equal(topics.size, 45, 'All 45 Malayalam topics must be unique');
 
   // Verify card-specific context-matched replies & Turn 5 farewell
   const baseScenario = UNIT_VIDEO_CALLS.u15;
@@ -400,20 +400,20 @@ test('40 unique offline Video Call scenarios have full Harakat, Malayalam transl
   assert.ok(turn5Reply.replyArabic.includes(firstScenario.closingAr!));
   assert.ok(turn5Reply.replyMalayalam.includes(firstScenario.closingMl!));
 
-  // Verify full 40-call rotation without repeats + clean wrap-around on call #41
+  // Verify full 45-call rotation without repeats + clean wrap-around on call #46
   const seenOrder: string[] = [];
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 45; i += 1) {
     const picked = selectNextOfflineVideoCallScenario(baseScenario, storage);
     assert.ok(picked.offlineScenarioId);
-    assert.equal(seenOrder.includes(picked.offlineScenarioId), false, `Scenario ${picked.offlineScenarioId} repeated before completing all 40`);
+    assert.equal(seenOrder.includes(picked.offlineScenarioId), false, `Scenario ${picked.offlineScenarioId} repeated before completing all 45`);
     seenOrder.push(picked.offlineScenarioId);
     markOfflineVideoCallCompleted(picked.offlineScenarioId, storage);
   }
-  assert.equal(seenOrder.length, 40);
-  assert.equal(readCompletedOfflineVideoCallIds(storage).length, 40);
+  assert.equal(seenOrder.length, 45);
+  assert.equal(readCompletedOfflineVideoCallIds(storage).length, 45);
 
-  // Call #41 cleanly resets and starts a fresh cycle from vc_sc_1
-  const call41 = selectNextOfflineVideoCallScenario(baseScenario, storage);
-  assert.equal(call41.offlineScenarioId, 'vc_sc_1');
+  // Call #46 cleanly resets and starts a fresh cycle from vc_sc_1
+  const call46 = selectNextOfflineVideoCallScenario(baseScenario, storage);
+  assert.equal(call46.offlineScenarioId, 'vc_sc_1');
   assert.equal(readCompletedOfflineVideoCallIds(storage).length, 0);
 });

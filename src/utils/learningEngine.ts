@@ -2869,6 +2869,12 @@ export const UNIT_BANNER_PALETTE: readonly UnitBannerPaletteEntry[] = [
   { bg: 'bg-[#1E1B4B]', border: 'border-[#0F0E2E]', ring: 'ring-[#1E1B4B]/25', text: 'text-[#1E1B4B]', softBg: 'bg-indigo-50', softBorder: 'border-indigo-200', hex: '#1E1B4B', borderHex: '#0F0E2E' },
   { bg: 'bg-[#115E59]', border: 'border-[#0D4A46]', ring: 'ring-[#115E59]/25', text: 'text-[#115E59]', softBg: 'bg-teal-50', softBorder: 'border-teal-200', hex: '#115E59', borderHex: '#0D4A46' },
   { bg: 'bg-[#78350F]', border: 'border-[#451A03]', ring: 'ring-[#78350F]/25', text: 'text-[#78350F]', softBg: 'bg-amber-50', softBorder: 'border-amber-200', hex: '#78350F', borderHex: '#451A03' },
+  // Units 41–45: Expert & Classical Mastery high-contrast banners
+  { bg: 'bg-[#0F172A]', border: 'border-[#020617]', ring: 'ring-[#0F172A]/25', text: 'text-[#0F172A]', softBg: 'bg-slate-100', softBorder: 'border-slate-300', hex: '#0F172A', borderHex: '#020617' },
+  { bg: 'bg-[#4A044E]', border: 'border-[#2E0231]', ring: 'ring-[#4A044E]/25', text: 'text-[#4A044E]', softBg: 'bg-fuchsia-50', softBorder: 'border-fuchsia-200', hex: '#4A044E', borderHex: '#2E0231' },
+  { bg: 'bg-[#064E3B]', border: 'border-[#022C22]', ring: 'ring-[#064E3B]/25', text: 'text-[#064E3B]', softBg: 'bg-emerald-50', softBorder: 'border-emerald-200', hex: '#064E3B', borderHex: '#022C22' },
+  { bg: 'bg-[#7C2D12]', border: 'border-[#431407]', ring: 'ring-[#7C2D12]/25', text: 'text-[#7C2D12]', softBg: 'bg-orange-50', softBorder: 'border-orange-200', hex: '#7C2D12', borderHex: '#431407' },
+  { bg: 'bg-[#312E81]', border: 'border-[#1E1B4B]', ring: 'ring-[#312E81]/25', text: 'text-[#312E81]', softBg: 'bg-indigo-50', softBorder: 'border-indigo-200', hex: '#312E81', borderHex: '#1E1B4B' },
 ] as const;
 
 function extractHexFromTwClass(cls: string | undefined): string | null {

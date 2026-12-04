@@ -2,6 +2,7 @@ import type { ReadRespondQuestion, ReadRespondWordHint } from '../types/learning
 import { READ_RESPOND_PART1, type CompactReadRespondItem } from './unitReadRespondPart1';
 import { READ_RESPOND_PART2 } from './unitReadRespondPart2';
 import { READ_RESPOND_PART3 } from './unitReadRespondPart3';
+import { READ_RESPOND_PART4 } from './unitReadRespondPart4';
 
 export const READ_RESPOND_GRADUAL_MIN_UNIT = 11;
 export const READ_RESPOND_CORE_MIN_UNIT = 16;
@@ -13,6 +14,7 @@ const ALL_COMPACT_READ_RESPOND: Record<string, CompactReadRespondItem[]> = {
   ...READ_RESPOND_PART1,
   ...READ_RESPOND_PART2,
   ...READ_RESPOND_PART3,
+  ...READ_RESPOND_PART4,
 };
 
 function hydrateReadRespondItem(item: CompactReadRespondItem): ReadRespondQuestion {
