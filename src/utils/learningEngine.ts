@@ -2816,5 +2816,96 @@ export function collectVideoCallArabicTexts(scenario: VideoCallScenario): string
   return out;
 }
 
+export interface UnitBannerPaletteEntry {
+  bg: string;
+  border: string;
+  ring: string;
+  text: string;
+  softBg: string;
+  softBorder: string;
+  hex: string;
+  borderHex: string;
+}
+
+export const UNIT_BANNER_PALETTE: readonly UnitBannerPaletteEntry[] = [
+  { bg: 'bg-[#58CC02]', border: 'border-[#46A302]', ring: 'ring-[#58CC02]/25', text: 'text-[#46A302]', softBg: 'bg-emerald-50', softBorder: 'border-emerald-200', hex: '#58CC02', borderHex: '#46A302' },
+  { bg: 'bg-[#1CB0F6]', border: 'border-[#1899D6]', ring: 'ring-[#1CB0F6]/25', text: 'text-[#1899D6]', softBg: 'bg-sky-50', softBorder: 'border-sky-200', hex: '#1CB0F6', borderHex: '#1899D6' },
+  { bg: 'bg-[#CE82FF]', border: 'border-[#A55EEA]', ring: 'ring-[#CE82FF]/25', text: 'text-[#A55EEA]', softBg: 'bg-purple-50', softBorder: 'border-purple-200', hex: '#CE82FF', borderHex: '#A55EEA' },
+  { bg: 'bg-[#FF9600]', border: 'border-[#E07A00]', ring: 'ring-[#FF9600]/25', text: 'text-[#E07A00]', softBg: 'bg-amber-50', softBorder: 'border-amber-200', hex: '#FF9600', borderHex: '#E07A00' },
+  { bg: 'bg-[#00CD9C]', border: 'border-[#00A37C]', ring: 'ring-[#00CD9C]/25', text: 'text-[#00A37C]', softBg: 'bg-teal-50', softBorder: 'border-teal-200', hex: '#00CD9C', borderHex: '#00A37C' },
+  { bg: 'bg-[#FF4B4B]', border: 'border-[#D93636]', ring: 'ring-[#FF4B4B]/25', text: 'text-[#D93636]', softBg: 'bg-rose-50', softBorder: 'border-rose-200', hex: '#FF4B4B', borderHex: '#D93636' },
+  { bg: 'bg-[#5C6BC0]', border: 'border-[#3F51B5]', ring: 'ring-[#5C6BC0]/25', text: 'text-[#3F51B5]', softBg: 'bg-indigo-50', softBorder: 'border-indigo-200', hex: '#5C6BC0', borderHex: '#3F51B5' },
+  { bg: 'bg-[#10B981]', border: 'border-[#059669]', ring: 'ring-[#10B981]/25', text: 'text-[#059669]', softBg: 'bg-emerald-50', softBorder: 'border-emerald-200', hex: '#10B981', borderHex: '#059669' },
+  { bg: 'bg-[#F59E0B]', border: 'border-[#D97706]', ring: 'ring-[#F59E0B]/25', text: 'text-[#D97706]', softBg: 'bg-amber-50', softBorder: 'border-amber-200', hex: '#F59E0B', borderHex: '#D97706' },
+  { bg: 'bg-[#8B5CF6]', border: 'border-[#7C3AED]', ring: 'ring-[#8B5CF6]/25', text: 'text-[#7C3AED]', softBg: 'bg-violet-50', softBorder: 'border-violet-200', hex: '#8B5CF6', borderHex: '#7C3AED' },
+  { bg: 'bg-[#0D9488]', border: 'border-[#0F766E]', ring: 'ring-[#0D9488]/25', text: 'text-[#0F766E]', softBg: 'bg-teal-50', softBorder: 'border-teal-200', hex: '#0D9488', borderHex: '#0F766E' },
+  { bg: 'bg-[#0284C7]', border: 'border-[#0369A1]', ring: 'ring-[#0284C7]/25', text: 'text-[#0369A1]', softBg: 'bg-sky-50', softBorder: 'border-sky-200', hex: '#0284C7', borderHex: '#0369A1' },
+  { bg: 'bg-[#E11D48]', border: 'border-[#BE123C]', ring: 'ring-[#E11D48]/25', text: 'text-[#BE123C]', softBg: 'bg-rose-50', softBorder: 'border-rose-200', hex: '#E11D48', borderHex: '#BE123C' },
+  { bg: 'bg-[#4F46E5]', border: 'border-[#4338CA]', ring: 'ring-[#4F46E5]/25', text: 'text-[#4338CA]', softBg: 'bg-indigo-50', softBorder: 'border-indigo-200', hex: '#4F46E5', borderHex: '#4338CA' },
+  { bg: 'bg-[#D97706]', border: 'border-[#B45309]', ring: 'ring-[#D97706]/25', text: 'text-[#B45309]', softBg: 'bg-amber-50', softBorder: 'border-amber-200', hex: '#D97706', borderHex: '#B45309' },
+  { bg: 'bg-[#7C3AED]', border: 'border-[#6D28D9]', ring: 'ring-[#7C3AED]/25', text: 'text-[#6D28D9]', softBg: 'bg-violet-50', softBorder: 'border-violet-200', hex: '#7C3AED', borderHex: '#6D28D9' },
+  { bg: 'bg-[#0891B2]', border: 'border-[#0E7490]', ring: 'ring-[#0891B2]/25', text: 'text-[#0E7490]', softBg: 'bg-cyan-50', softBorder: 'border-cyan-200', hex: '#0891B2', borderHex: '#0E7490' },
+  { bg: 'bg-[#059669]', border: 'border-[#047857]', ring: 'ring-[#059669]/25', text: 'text-[#047857]', softBg: 'bg-emerald-50', softBorder: 'border-emerald-200', hex: '#059669', borderHex: '#047857' },
+  { bg: 'bg-[#EA580C]', border: 'border-[#C2410C]', ring: 'ring-[#EA580C]/25', text: 'text-[#C2410C]', softBg: 'bg-orange-50', softBorder: 'border-orange-200', hex: '#EA580C', borderHex: '#C2410C' },
+  { bg: 'bg-[#1D4ED8]', border: 'border-[#1E40AF]', ring: 'ring-[#1D4ED8]/25', text: 'text-[#1E40AF]', softBg: 'bg-blue-50', softBorder: 'border-blue-200', hex: '#1D4ED8', borderHex: '#1E40AF' },
+  { bg: 'bg-[#0F766E]', border: 'border-[#115E59]', ring: 'ring-[#0F766E]/25', text: 'text-[#115E59]', softBg: 'bg-teal-50', softBorder: 'border-teal-200', hex: '#0F766E', borderHex: '#115E59' },
+  { bg: 'bg-[#BE123C]', border: 'border-[#9F1239]', ring: 'ring-[#BE123C]/25', text: 'text-[#9F1239]', softBg: 'bg-rose-50', softBorder: 'border-rose-200', hex: '#BE123C', borderHex: '#9F1239' },
+  { bg: 'bg-[#6D28D9]', border: 'border-[#5B21B6]', ring: 'ring-[#6D28D9]/25', text: 'text-[#5B21B6]', softBg: 'bg-violet-50', softBorder: 'border-violet-200', hex: '#6D28D9', borderHex: '#5B21B6' },
+  { bg: 'bg-[#047857]', border: 'border-[#065F46]', ring: 'ring-[#047857]/25', text: 'text-[#065F46]', softBg: 'bg-emerald-50', softBorder: 'border-emerald-200', hex: '#047857', borderHex: '#065F46' },
+  { bg: 'bg-[#B45309]', border: 'border-[#92400E]', ring: 'ring-[#B45309]/25', text: 'text-[#92400E]', softBg: 'bg-amber-50', softBorder: 'border-amber-200', hex: '#B45309', borderHex: '#92400E' },
+  { bg: 'bg-[#059669]', border: 'border-[#047857]', ring: 'ring-[#059669]/25', text: 'text-[#047857]', softBg: 'bg-emerald-50', softBorder: 'border-emerald-200', hex: '#059669', borderHex: '#047857' },
+  { bg: 'bg-[#2563EB]', border: 'border-[#1D4ED8]', ring: 'ring-[#2563EB]/25', text: 'text-[#1D4ED8]', softBg: 'bg-blue-50', softBorder: 'border-blue-200', hex: '#2563EB', borderHex: '#1D4ED8' },
+  { bg: 'bg-[#7C3AED]', border: 'border-[#6D28D9]', ring: 'ring-[#7C3AED]/25', text: 'text-[#6D28D9]', softBg: 'bg-violet-50', softBorder: 'border-violet-200', hex: '#7C3AED', borderHex: '#6D28D9' },
+  { bg: 'bg-[#0D9488]', border: 'border-[#0F766E]', ring: 'ring-[#0D9488]/25', text: 'text-[#0F766E]', softBg: 'bg-teal-50', softBorder: 'border-teal-200', hex: '#0D9488', borderHex: '#0F766E' },
+  { bg: 'bg-[#B45309]', border: 'border-[#92400E]', ring: 'ring-[#B45309]/25', text: 'text-[#92400E]', softBg: 'bg-amber-50', softBorder: 'border-amber-200', hex: '#B45309', borderHex: '#92400E' },
+  { bg: 'bg-[#4338CA]', border: 'border-[#3730A3]', ring: 'ring-[#4338CA]/25', text: 'text-[#3730A3]', softBg: 'bg-indigo-50', softBorder: 'border-indigo-200', hex: '#4338CA', borderHex: '#3730A3' },
+  { bg: 'bg-[#BE123C]', border: 'border-[#9F1239]', ring: 'ring-[#BE123C]/25', text: 'text-[#9F1239]', softBg: 'bg-rose-50', softBorder: 'border-rose-200', hex: '#BE123C', borderHex: '#9F1239' },
+  { bg: 'bg-[#0F766E]', border: 'border-[#115E59]', ring: 'ring-[#0F766E]/25', text: 'text-[#115E59]', softBg: 'bg-teal-50', softBorder: 'border-teal-200', hex: '#0F766E', borderHex: '#115E59' },
+  { bg: 'bg-[#6D28D9]', border: 'border-[#5B21B6]', ring: 'ring-[#6D28D9]/25', text: 'text-[#5B21B6]', softBg: 'bg-violet-50', softBorder: 'border-violet-200', hex: '#6D28D9', borderHex: '#5B21B6' },
+  { bg: 'bg-[#B45309]', border: 'border-[#92400E]', ring: 'ring-[#B45309]/25', text: 'text-[#92400E]', softBg: 'bg-amber-50', softBorder: 'border-amber-200', hex: '#B45309', borderHex: '#92400E' },
+  // Units 36–40: Rich, high-contrast colors for crisp white text (#FFFFFF)
+  { bg: 'bg-[#581C87]', border: 'border-[#3B0764]', ring: 'ring-[#581C87]/25', text: 'text-[#581C87]', softBg: 'bg-purple-50', softBorder: 'border-purple-200', hex: '#581C87', borderHex: '#3B0764' },
+  { bg: 'bg-[#881337]', border: 'border-[#4C0519]', ring: 'ring-[#881337]/25', text: 'text-[#881337]', softBg: 'bg-rose-50', softBorder: 'border-rose-200', hex: '#881337', borderHex: '#4C0519' },
+  { bg: 'bg-[#1E1B4B]', border: 'border-[#0F0E2E]', ring: 'ring-[#1E1B4B]/25', text: 'text-[#1E1B4B]', softBg: 'bg-indigo-50', softBorder: 'border-indigo-200', hex: '#1E1B4B', borderHex: '#0F0E2E' },
+  { bg: 'bg-[#115E59]', border: 'border-[#0D4A46]', ring: 'ring-[#115E59]/25', text: 'text-[#115E59]', softBg: 'bg-teal-50', softBorder: 'border-teal-200', hex: '#115E59', borderHex: '#0D4A46' },
+  { bg: 'bg-[#78350F]', border: 'border-[#451A03]', ring: 'ring-[#78350F]/25', text: 'text-[#78350F]', softBg: 'bg-amber-50', softBorder: 'border-amber-200', hex: '#78350F', borderHex: '#451A03' },
+] as const;
+
+function extractHexFromTwClass(cls: string | undefined): string | null {
+  if (!cls) return null;
+  const m = cls.match(/#([0-9A-Fa-f]{6})/);
+  return m ? `#${m[1].toUpperCase()}` : null;
+}
+
+/**
+ * Resolves a guaranteed high-contrast unit banner & node theme with modulo fallback
+ * (`unitIndex % UNIT_BANNER_PALETTE.length`) so no unit ever renders with a blank/white banner.
+ */
+export function resolveUnitTheme(
+  unit: Partial<Unit> & { color?: string; borderColor?: string } | null | undefined,
+  unitIndex: number
+): UnitBannerPaletteEntry {
+  const safeIdx =
+    ((Math.floor(Number(unitIndex) || 0) % UNIT_BANNER_PALETTE.length) +
+      UNIT_BANNER_PALETTE.length) %
+    UNIT_BANNER_PALETTE.length;
+  const fallback = UNIT_BANNER_PALETTE[safeIdx];
+  const bg = unit?.theme?.bg || unit?.color || fallback.bg;
+  const border = unit?.theme?.border || unit?.borderColor || fallback.border;
+  const hex = extractHexFromTwClass(bg) || fallback.hex;
+  const borderHex = extractHexFromTwClass(border) || fallback.borderHex;
+  return {
+    bg,
+    border,
+    ring: unit?.theme?.ring || fallback.ring,
+    text: unit?.theme?.text || fallback.text,
+    softBg: unit?.theme?.softBg || fallback.softBg,
+    softBorder: unit?.theme?.softBorder || fallback.softBorder,
+    hex,
+    borderHex,
+  };
+}
+
+
 
 

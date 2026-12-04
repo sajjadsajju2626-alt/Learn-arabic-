@@ -8,6 +8,7 @@ import {
   getActiveNodeTargetId,
   isLessonUnlocked,
   isUnitUnlocked,
+  resolveUnitTheme,
   type JumpButtonDirection,
 } from '../utils/learningEngine';
 import { playTone, speakArabic } from '../utils/audio';
@@ -203,6 +204,7 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
   }, [syncScrollIndicators]);
 
   const stickyUnit = UNITS[visibleUnitIndex] ?? UNITS[0];
+  const stickyTheme = resolveUnitTheme(stickyUnit, visibleUnitIndex);
   const stickyUnitUnlocked = isUnitUnlocked(visibleUnitIndex, completedLessons, UNITS);
   const stickyUnitCompletedCount = stickyUnit.lessons.filter((l) =>
     completedLessons.includes(l.id)
@@ -214,7 +216,8 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
       <div
         data-testid="sticky-unit-banner"
         data-unit-number={stickyUnit.number}
-        className={`sticky top-14 lg:top-16 z-20 rounded-2xl px-4 py-3 sm:px-5 sm:py-4 text-white border-b-4 shadow-md transition-colors duration-200 ${stickyUnit.theme.bg} ${stickyUnit.theme.border}`}
+        className={`sticky top-14 lg:top-16 z-20 rounded-2xl px-4 py-3 sm:px-5 sm:py-4 text-white border-b-4 shadow-md transition-colors duration-200 ${stickyTheme.bg} ${stickyTheme.border}`}
+        style={{ backgroundColor: stickyTheme.hex, borderBottomColor: stickyTheme.borderHex, color: '#ffffff' }}
       >
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -262,6 +265,7 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
       </div>
 
       {UNITS.map((unit, uIdx) => {
+        const unitTheme = resolveUnitTheme(unit, uIdx);
         const unitUnlocked = isUnitUnlocked(uIdx, completedLessons, UNITS);
         const unitCompletedCount = unit.lessons.filter((l) =>
           completedLessons.includes(l.id)
@@ -424,9 +428,14 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                                   ? 'bg-gradient-to-b from-[#0EA5E9] to-[#0284C7] border-[#0369A1] text-white ring-8 ring-sky-200/85 dark:ring-sky-900/60'
                                   : isRoleplayCloze
                                     ? 'bg-gradient-to-b from-violet-500 to-indigo-600 border-indigo-800 text-white ring-8 ring-indigo-200/85 dark:ring-indigo-900/60'
-                                    : `${unit.theme.bg} ${unit.theme.border} text-white ring-8 ${unit.theme.ring}`
+                                    : `${unitTheme.bg} ${unitTheme.border} text-white ring-8 ${unitTheme.ring}`
                                 : 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed'
                       }`}
+                      style={
+                        !isChest && !isLegendary && !isCompleted && isCurrent && !isVideoCall && !isRoleplayCloze
+                          ? { backgroundColor: unitTheme.hex, borderBottomColor: unitTheme.borderHex }
+                          : undefined
+                      }
                     >
                       {isChest ? (
                         <span aria-hidden="true">{isCompleted ? '✨' : '🎁'}</span>
@@ -618,7 +627,10 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
       )}
 
       {/* Unit Guidebook Modal */}
-      {guidebookUnit && (
+      {guidebookUnit && (() => {
+        const gbIdx = Math.max(0, UNITS.findIndex((u) => u.id === guidebookUnit.id));
+        const gbTheme = resolveUnitTheme(guidebookUnit, gbIdx);
+        return (
         <div
           role="dialog"
           aria-modal="true"
@@ -626,7 +638,10 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
           className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 flex items-center justify-center p-4"
         >
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-transparent dark:border-slate-800 animate-pop">
-            <div className={`${guidebookUnit.theme.bg} text-white p-5 flex items-start justify-between gap-3`}>
+            <div
+              className={`${gbTheme.bg} text-white p-5 flex items-start justify-between gap-3`}
+              style={{ backgroundColor: gbTheme.hex, color: '#ffffff' }}
+            >
               <div>
                 <div className="text-xs font-bold text-white/90">
                   യൂണിറ്റ് {guidebookUnit.number} ഗൈഡ്‌ബുക്ക്
@@ -681,7 +696,8 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

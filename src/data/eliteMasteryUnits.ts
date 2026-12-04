@@ -18,12 +18,12 @@ export const ELITE_MASTERY_UNITS: Unit[] = [
     title: 'യൂണിറ്റ് 36: സാഹിത്യവും പഴഞ്ചൊല്ലുകളും (الْأَدَبُ وَالْأَمْثَالُ)',
     subtitle: 'الحَال (അവസ്ഥാ വിശേഷണം), التَّمْيِيز (വ്യക്തത), الاِسْتِثْنَاء (إِلَّا، غَيْر، سِوَى)',
     theme: {
-      bg: 'bg-[#B45309]',
-      border: 'border-[#92400E]',
-      ring: 'ring-[#B45309]/25',
-      text: 'text-[#92400E]',
-      softBg: 'bg-amber-50',
-      softBorder: 'border-amber-200',
+      bg: 'bg-[#581C87]',
+      border: 'border-[#3B0764]',
+      ring: 'ring-[#581C87]/25',
+      text: 'text-[#581C87]',
+      softBg: 'bg-purple-50',
+      softBorder: 'border-purple-200',
     },
     lessons: [
       {
@@ -232,12 +232,12 @@ export const ELITE_MASTERY_UNITS: Unit[] = [
     title: 'യൂണിറ്റ് 37: വാർത്തകളും സാമ്പത്തിക ലോകവും (الْأَخْبَارُ وَالِاقْتِصَادُ)',
     subtitle: 'المَبْنِيّ لِلْمَجْهُول (കർമ്മണി പ്രയോഗം), نَائِبُ الفَاعِل, ശർത്തീയ വാക്യങ്ങൾ (إِنْ، إِذَا، لَوْ، مَنْ)',
     theme: {
-      bg: 'bg-[#0F766E]',
-      border: 'border-[#115E59]',
-      ring: 'ring-[#0F766E]/25',
-      text: 'text-[#115E59]',
-      softBg: 'bg-teal-50',
-      softBorder: 'border-teal-200',
+      bg: 'bg-[#881337]',
+      border: 'border-[#4C0519]',
+      ring: 'ring-[#881337]/25',
+      text: 'text-[#881337]',
+      softBg: 'bg-rose-50',
+      softBorder: 'border-rose-200',
     },
     lessons: [
       {
@@ -447,12 +447,12 @@ export const ELITE_MASTERY_UNITS: Unit[] = [
     title: 'യൂണിറ്റ് 38: ശാസ്ത്രവും പരിസ്ഥിതിയും AI-യും (الْعُلُومُ وَالْبِيئَةُ وَالتِّقْنِيَةُ)',
     subtitle: 'إِنَّ وَأَخَوَاتُهَا & كَانَ وَأَخَوَاتُهَا — ശാസ്ത്ര-പരിസ്ഥിതി-AI വാക്യങ്ങളിലെ ഇഅ്റാബ് വ്യത്യാസങ്ങൾ',
     theme: {
-      bg: 'bg-[#1D4ED8]',
-      border: 'border-[#1E40AF]',
-      ring: 'ring-[#1D4ED8]/25',
-      text: 'text-[#1E40AF]',
-      softBg: 'bg-blue-50',
-      softBorder: 'border-blue-200',
+      bg: 'bg-[#1E1B4B]',
+      border: 'border-[#0F0E2E]',
+      ring: 'ring-[#1E1B4B]/25',
+      text: 'text-[#1E1B4B]',
+      softBg: 'bg-indigo-50',
+      softBorder: 'border-indigo-200',
     },
     lessons: [
       {
@@ -664,12 +664,12 @@ export const ELITE_MASTERY_UNITS: Unit[] = [
     title: 'യൂണിറ്റ് 39: ചരിത്രവും നാഗരികതയും സംസ്കാരവും (التَّارِيخُ وَالْحَضَارَةُ)',
     subtitle: 'المَمْنُوعُ مِنَ الصَّرْف (തൻവീൻ ഇല്ലാത്ത നാമങ്ങൾ) & العَدَدُ وَالمَعْدُودُ (സംഖ്യാ-നാമ നിയമങ്ങൾ)',
     theme: {
-      bg: 'bg-[#7E22CE]',
-      border: 'border-[#6B21A8]',
-      ring: 'ring-[#7E22CE]/25',
-      text: 'text-[#6B21A8]',
-      softBg: 'bg-purple-50',
-      softBorder: 'border-purple-200',
+      bg: 'bg-[#115E59]',
+      border: 'border-[#0D4A46]',
+      ring: 'ring-[#115E59]/25',
+      text: 'text-[#115E59]',
+      softBg: 'bg-teal-50',
+      softBorder: 'border-teal-200',
     },
     lessons: [
       {
@@ -878,12 +878,12 @@ export const ELITE_MASTERY_UNITS: Unit[] = [
     title: 'യൂണിറ്റ് 40: സംവാദവും ഔപചാരിക പ്രസംഗവും (الْمُنَاظَرَةُ وَالْخَطَابَةُ)',
     subtitle: 'المُضَارِع المَنْصُوب وَالمَجْزُوم (أَنْ، لَنْ، كَيْ، لَمْ) — സങ്കീർണ്ണ വാക്യങ്ങളും 40-യൂണിറ്റ് ക്യാപ്‌സ്റ്റോണും',
     theme: {
-      bg: 'bg-[#BE123C]',
-      border: 'border-[#9F1239]',
-      ring: 'ring-[#BE123C]/25',
-      text: 'text-[#9F1239]',
-      softBg: 'bg-rose-50',
-      softBorder: 'border-rose-200',
+      bg: 'bg-[#78350F]',
+      border: 'border-[#451A03]',
+      ring: 'ring-[#78350F]/25',
+      text: 'text-[#78350F]',
+      softBg: 'bg-amber-50',
+      softBorder: 'border-amber-200',
     },
     lessons: [
       {

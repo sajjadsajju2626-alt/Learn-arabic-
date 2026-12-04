@@ -113,6 +113,7 @@ import {
   prepareStorySteps,
   resolveCurrentUnitId,
   resolvePairTapSelection,
+  resolveUnitTheme,
   REVIEW_QUESTION_COUNT,
   REVIEW_XP_REWARD,
   shouldShowArabicPromptCard,
@@ -121,6 +122,7 @@ import {
   SPEAK_MIN_UNIT_NUMBER,
   STORY_WRITING_BONUS_XP,
   STORY_XP_REWARD,
+  UNIT_BANNER_PALETTE,
   unlockLessonsUpToUnit,
   VIDEO_CALL_BASE_XP,
   VIDEO_CALL_MAX_BONUS_XP,
@@ -3253,6 +3255,19 @@ test('Units 36-40 Advanced Mastery cover literature, economy, science/AI, herita
     eliteUnits.map((u) => u.id),
     ['u36', 'u37', 'u38', 'u39', 'u40']
   );
+
+  // Verify Units 36-40 have distinct, rich high-contrast banner colors for white text
+  const expectedEliteHex = ['#581C87', '#881337', '#1E1B4B', '#115E59', '#78350F'];
+  eliteUnits.forEach((unit, idx) => {
+    const resolved = resolveUnitTheme(unit, 35 + idx);
+    assert.equal(resolved.hex, expectedEliteHex[idx]);
+    assert.ok(resolved.bg.includes(expectedEliteHex[idx]));
+    assert.ok(resolved.border.startsWith('border-[#'));
+  });
+  // Modulo wrapping fallback for any unit index without explicit theme
+  const wrapped = resolveUnitTheme(undefined, UNIT_BANNER_PALETTE.length + 35);
+  assert.equal(wrapped.hex, '#581C87');
+  assert.equal(wrapped.bg, 'bg-[#581C87]');
 
   // Verify Units 36-40 cover distinct advanced grammar & vocabulary themes
   const serialized = JSON.stringify(eliteUnits);

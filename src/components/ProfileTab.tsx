@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { AVATAR_OPTIONS, UNITS } from '../data/curriculum';
 import type { UserState } from '../types/learning';
-import { getAllLessonIds, MAX_HEARTS } from '../utils/learningEngine';
+import { getAllLessonIds, MAX_HEARTS, resolveUnitTheme } from '../utils/learningEngine';
 import { playTone } from '../utils/audio';
 
 interface ProfileTabProps {
@@ -202,7 +202,8 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           യൂണിറ്റ് പുരോഗതി ({UNITS.length} യൂണിറ്റുകൾ)
         </h2>
         <div className="space-y-3.5">
-          {UNITS.map((unit) => {
+          {UNITS.map((unit, uIdx) => {
+            const unitTheme = resolveUnitTheme(unit, uIdx);
             const done = unit.lessons.filter((l) => user.completedLessons.includes(l.id)).length;
             const pct = Math.round((done / unit.lessons.length) * 100);
             return (
@@ -215,8 +216,8 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                 </div>
                 <div className="h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all duration-300 ${unit.theme.bg}`}
-                    style={{ width: `${pct}%` }}
+                    className={`h-full rounded-full transition-all duration-300 ${unitTheme.bg}`}
+                    style={{ width: `${pct}%`, backgroundColor: unitTheme.hex }}
                   />
                 </div>
               </div>
