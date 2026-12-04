@@ -8,6 +8,7 @@ import { OFFLINE_VIDEO_CALLS_PART_2 } from './offlineVideoCallPart2';
 import { OFFLINE_VIDEO_CALL_PART_3 } from './offlineVideoCallPart3';
 import { OFFLINE_VIDEO_CALL_PART_4 } from './offlineVideoCallPart4';
 import { OFFLINE_VIDEO_CALL_PART_5 } from './offlineVideoCallPart5';
+import { OFFLINE_VIDEO_CALL_PART_6 } from './offlineVideoCallPart6';
 
 export type { OfflineVideoCallTemplate };
 
@@ -19,6 +20,7 @@ export const OFFLINE_VIDEO_CALL_SCENARIOS: OfflineVideoCallTemplate[] = [
   ...OFFLINE_VIDEO_CALL_PART_3,
   ...OFFLINE_VIDEO_CALL_PART_4,
   ...OFFLINE_VIDEO_CALL_PART_5,
+  ...OFFLINE_VIDEO_CALL_PART_6,
 ];
 
 export interface StorageLike {
@@ -77,9 +79,9 @@ export function markOfflineVideoCallCompleted(
 }
 
 /**
- * Selects the next uncompleted offline conversation scenario from the 35 unique
+ * Selects the next uncompleted offline conversation scenario from the 50 unique
  * 5-turn scenarios tracked under `localStorage['completed_video_calls']`.
- * Once all 35 scenarios are completed, cleanly resets the rotation cycle.
+ * Once all 50 scenarios are completed, cleanly resets the rotation cycle.
  */
 export function selectNextOfflineVideoCallScenario(
   baseScenario: VideoCallScenario,

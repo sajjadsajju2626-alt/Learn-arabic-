@@ -3,6 +3,7 @@ import { READ_RESPOND_PART1, type CompactReadRespondItem } from './unitReadRespo
 import { READ_RESPOND_PART2 } from './unitReadRespondPart2';
 import { READ_RESPOND_PART3 } from './unitReadRespondPart3';
 import { READ_RESPOND_PART4 } from './unitReadRespondPart4';
+import { READ_RESPOND_PART5 } from './unitReadRespondPart5';
 
 export const READ_RESPOND_GRADUAL_MIN_UNIT = 11;
 export const READ_RESPOND_CORE_MIN_UNIT = 16;
@@ -15,6 +16,7 @@ const ALL_COMPACT_READ_RESPOND: Record<string, CompactReadRespondItem[]> = {
   ...READ_RESPOND_PART2,
   ...READ_RESPOND_PART3,
   ...READ_RESPOND_PART4,
+  ...READ_RESPOND_PART5,
 };
 
 function hydrateReadRespondItem(item: CompactReadRespondItem): ReadRespondQuestion {

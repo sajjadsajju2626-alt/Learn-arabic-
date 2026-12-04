@@ -7,6 +7,7 @@ import { CORE_GRAMMAR_UNITS } from './coreGrammarUnits';
 import { SYNTAX_UNITS } from './syntaxUnits';
 import { ELITE_MASTERY_UNITS } from './eliteMasteryUnits';
 import { EXPERT_CLASSICAL_UNITS } from './expertClassicalUnits';
+import { FINAL_MASTERY_UNITS } from './finalMasteryUnits';
 import { expandUnitsToEightNodes } from './unitExpansion';
 
 export const AVATAR_OPTIONS = [
@@ -573,6 +574,7 @@ const BASE_UNITS: Unit[] = [
   ...SYNTAX_UNITS,
   ...ELITE_MASTERY_UNITS,
   ...EXPERT_CLASSICAL_UNITS,
+  ...FINAL_MASTERY_UNITS,
 ];
 
 export const UNITS: Unit[] = expandUnitsToEightNodes(BASE_UNITS);

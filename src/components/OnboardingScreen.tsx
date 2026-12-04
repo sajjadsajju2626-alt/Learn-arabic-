@@ -58,7 +58,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             <div className="flex items-start gap-3">
               <BookOpen className="w-5 h-5 shrink-0 mt-0.5 text-white/90" aria-hidden="true" />
               <div className="text-sm">
-                <div className="font-bold">45 യൂണിറ്റുകൾ · 436 ഘട്ടങ്ങൾ</div>
+                <div className="font-bold">50 യൂണിറ്റുകൾ · 486 ഘട്ടങ്ങൾ</div>
                 <div className="text-white/80 text-xs mt-0.5">
                   അലിഫ്-ബാ മുതൽ സാഹിത്യവും സംവാദവും സമ്പൂർണ്ണ അറബി പ്രാവീണ്യവും വരെ
                 </div>

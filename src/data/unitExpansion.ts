@@ -5,6 +5,7 @@ import { UNIT_VIDEO_CALLS } from './unitVideoCalls';
 import { buildUnitRoleplayClozeQuestions } from './unitRoleplayCloze';
 import { ELITE_UNIT_EXPANSION_PACKS, ELITE_UNIT_FILL_BLANK_QUESTIONS } from './eliteUnitExpansion';
 import { EXPERT_UNIT_EXPANSION_PACKS, EXPERT_UNIT_FILL_BLANK_QUESTIONS } from './expertUnitExpansion';
+import { FINAL_UNIT_EXPANSION_PACKS, FINAL_UNIT_FILL_BLANK_QUESTIONS } from './finalUnitExpansion';
 
 export const TREASURE_CHEST_XP = 25;
 export const TREASURE_CHEST_HEARTS = 1;
@@ -3830,6 +3831,7 @@ export const UNIT_EXPANSION_PACKS: Record<string, UnitExpansionPack> = {
   },
   ...ELITE_UNIT_EXPANSION_PACKS,
   ...EXPERT_UNIT_EXPANSION_PACKS,
+  ...FINAL_UNIT_EXPANSION_PACKS,
 };
 
 export const UNIT_FILL_BLANK_QUESTIONS: Record<
@@ -5308,6 +5310,7 @@ export const UNIT_FILL_BLANK_QUESTIONS: Record<
   ],
   ...ELITE_UNIT_FILL_BLANK_QUESTIONS,
   ...EXPERT_UNIT_FILL_BLANK_QUESTIONS,
+  ...FINAL_UNIT_FILL_BLANK_QUESTIONS,
 };
 
 function cloneQuestions(qs: LessonQuestion[]): LessonQuestion[] {

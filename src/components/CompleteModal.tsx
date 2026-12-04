@@ -68,6 +68,8 @@ export const CompleteModal: React.FC<CompleteModalProps> = ({
     return () => window.cancelAnimationFrame(rafId);
   }, [soundEnabled]);
 
+  const isGrandGraduation = result.lessonId === 'u50_n8';
+
   return (
     <div
       role="dialog"
@@ -83,12 +85,29 @@ export const CompleteModal: React.FC<CompleteModalProps> = ({
 
       <div className="relative z-20 max-w-md w-full space-y-8 animate-pop">
         <div>
-          <div className="text-7xl mb-4" aria-hidden="true">
-            {result.emoji}
-          </div>
+          {isGrandGraduation ? (
+            <div
+              className="mx-auto mb-5 w-28 h-28 rounded-3xl flex flex-col items-center justify-center text-white shadow-xl border-b-4 border-[#78350F] ring-8 ring-amber-300/60"
+              style={{ background: 'linear-gradient(135deg, #92400E 0%, #B45309 100%)' }}
+              aria-hidden="true"
+            >
+              <span className="text-5xl">🏆</span>
+              <span className="text-[10px] font-extrabold tracking-wider uppercase mt-1 text-amber-100">
+                50 UNITS
+              </span>
+            </div>
+          ) : (
+            <div className="text-7xl mb-4" aria-hidden="true">
+              {result.emoji}
+            </div>
+          )}
           <h2
             id="complete-modal-title"
-            className="text-2xl sm:text-3xl font-extrabold text-[#357A00] dark:text-emerald-400 text-balance"
+            className={`text-2xl sm:text-3xl font-extrabold text-balance ${
+              isGrandGraduation
+                ? 'text-amber-800 dark:text-amber-300'
+                : 'text-[#357A00] dark:text-emerald-400'
+            }`}
           >
             {result.title}
           </h2>
@@ -121,7 +140,16 @@ export const CompleteModal: React.FC<CompleteModalProps> = ({
             playTone('tap', soundEnabled);
             onDone();
           }}
-          className="btn-3d w-full py-4 rounded-2xl bg-[#4AA802] border-b-4 border-[#388000] hover:bg-[#429602] text-white font-extrabold text-base"
+          className={`btn-3d w-full py-4 rounded-2xl border-b-4 text-white font-extrabold text-base ${
+            isGrandGraduation
+              ? 'border-[#78350F] hover:brightness-110'
+              : 'bg-[#4AA802] border-[#388000] hover:bg-[#429602]'
+          }`}
+          style={
+            isGrandGraduation
+              ? { background: 'linear-gradient(135deg, #92400E 0%, #B45309 100%)' }
+              : undefined
+          }
         >
           തുടരുക
         </button>

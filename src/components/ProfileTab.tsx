@@ -196,6 +196,65 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         </div>
       </div>
 
+      {/* Golden 50-Unit Graduation Trophy Milestone Card */}
+      {(() => {
+        const hasGrandTrophy = user.completedLessons.includes('u50_n8');
+        const completedUnitsCount = UNITS.filter((u) =>
+          u.lessons.every((l) => user.completedLessons.includes(l.id))
+        ).length;
+        return (
+          <div
+            data-testid="golden-graduation-trophy-card"
+            className={`rounded-2xl p-5 border-2 transition-colors ${
+              hasGrandTrophy
+                ? 'border-amber-400 text-white shadow-lg'
+                : 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-800/60 text-slate-900 dark:text-slate-100'
+            }`}
+            style={
+              hasGrandTrophy
+                ? { background: 'linear-gradient(135deg, #92400E 0%, #B45309 100%)' }
+                : undefined
+            }
+          >
+            <div className="flex items-center gap-4">
+              <div
+                className={`w-16 h-16 rounded-2xl flex items-center justify-center text-3xl shrink-0 border-2 ${
+                  hasGrandTrophy
+                    ? 'bg-white/20 border-amber-200/60 shadow-inner'
+                    : 'bg-amber-100 dark:bg-amber-900/40 border-amber-300 dark:border-amber-700/70 opacity-80'
+                }`}
+                aria-hidden="true"
+              >
+                {hasGrandTrophy ? '🏆' : '🎓'}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div
+                  className={`text-[11px] font-extrabold uppercase tracking-wider ${
+                    hasGrandTrophy ? 'text-amber-100' : 'text-amber-700 dark:text-amber-400'
+                  }`}
+                >
+                  {hasGrandTrophy
+                    ? '👑 സമ്പൂർണ്ണ പ്രാവീണ്യ ബഹുമതി നേടി!'
+                    : `50-യൂണിറ്റ് ഗ്രാജ്വേഷൻ ലക്ഷ്യം · ${completedUnitsCount}/50 യൂണിറ്റുകൾ`}
+                </div>
+                <h2 className="text-base sm:text-lg font-extrabold leading-snug mt-0.5">
+                  50-യൂണിറ്റ് ഗോൾഡൻ ഗ്രാജ്വേഷൻ ട്രോഫി
+                </h2>
+                <p
+                  className={`text-xs mt-1 leading-relaxed ${
+                    hasGrandTrophy ? 'text-white/90' : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  {hasGrandTrophy
+                    ? 'അഭിനന്ദനങ്ങൾ! അക്ഷരമാല മുതൽ ക്ലാസിക്കൽ സാഹിത്യവും ബലാഗയും വരെ 50 യൂണിറ്റുകളും വിജയകരമായി പൂർത്തിയാക്കി.'
+                    : 'യൂണിറ്റ് 50-ലെ സുവർണ്ണ ട്രോഫി പരീക്ഷ പൂർത്തിയാക്കി ഈ സുവർണ്ണ ബിരുദ ബഹുമതി സ്വന്തമാക്കൂ.'}
+                </p>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Unit Mastery Breakdown */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 transition-colors">
         <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
@@ -217,7 +276,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                 <div className="h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${unitTheme.bg}`}
-                    style={{ width: `${pct}%`, backgroundColor: unitTheme.hex }}
+                    style={{ width: `${pct}%`, background: unitTheme.gradient || unitTheme.hex }}
                   />
                 </div>
               </div>

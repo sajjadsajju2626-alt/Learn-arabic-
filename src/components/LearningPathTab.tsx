@@ -217,7 +217,7 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
         data-testid="sticky-unit-banner"
         data-unit-number={stickyUnit.number}
         className={`sticky top-14 lg:top-16 z-20 rounded-2xl px-4 py-3 sm:px-5 sm:py-4 text-white border-b-4 shadow-md transition-colors duration-200 ${stickyTheme.bg} ${stickyTheme.border}`}
-        style={{ backgroundColor: stickyTheme.hex, borderBottomColor: stickyTheme.borderHex, color: '#ffffff' }}
+        style={{ background: stickyTheme.gradient || stickyTheme.hex, borderBottomColor: stickyTheme.borderHex, color: '#ffffff' }}
       >
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -281,7 +281,7 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
             aria-labelledby={`unit-heading-${unit.id}`}
             className="space-y-4 scroll-mt-32"
           >
-            {/* Clean Unit Chapter Divider for Units 2–35 (Unit 1 leads directly under Sticky Banner) */}
+            {/* Clean Unit Chapter Divider for Units 2–50 (Unit 1 leads directly under Sticky Banner) */}
             {uIdx === 0 ? (
               <h2 id={`unit-heading-${unit.id}`} className="sr-only">
                 {unit.title}
@@ -334,6 +334,7 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                 const isStory = lesson.nodeType === 'story';
                 const isVideoCall = lesson.nodeType === 'video_call';
                 const isRoleplayCloze = lesson.nodeType === 'roleplay_cloze';
+                const isGoldenGradTrophy = lesson.id === 'u50_n8';
                 const isPopoverOpen = activePopoverId === lesson.id;
                 const curve =
                   unit.lessons.length >= 10
@@ -358,24 +359,28 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                         className={`animate-bounce-slow mb-2 bg-white dark:bg-slate-900 font-extrabold text-xs px-3.5 py-1 rounded-xl border-2 border-slate-200 dark:border-slate-700 shadow-sm tracking-wide ${
                           isChest
                             ? 'text-amber-600 dark:text-amber-400'
-                            : isVideoCall
-                              ? 'text-[#0284C7] dark:text-sky-400'
-                              : isRoleplayCloze
-                                ? 'text-indigo-700 dark:text-indigo-300'
-                                : isStory
-                                  ? 'text-violet-700 dark:text-violet-300'
-                                  : 'text-[#357A00] dark:text-emerald-400'
+                            : isGoldenGradTrophy
+                              ? 'text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                              : isVideoCall
+                                ? 'text-[#0284C7] dark:text-sky-400'
+                                : isRoleplayCloze
+                                  ? 'text-indigo-700 dark:text-indigo-300'
+                                  : isStory
+                                    ? 'text-violet-700 dark:text-violet-300'
+                                    : 'text-[#357A00] dark:text-emerald-400'
                         }`}
                       >
                         {isChest
                           ? 'തുറക്കുക!'
-                          : isVideoCall
-                            ? '📹 വീഡിയോ കോൾ'
-                            : isRoleplayCloze
-                              ? '🎭 റോൾപ്ലേ & വ്യാകരണം'
-                              : isStory
-                                ? '📖 കഥ വായിക്കാം'
-                                : 'തുടങ്ങുക'}
+                          : isGoldenGradTrophy
+                            ? '🏆 50-യൂണിറ്റ് ഗോൾഡൻ ട്രോഫി!'
+                            : isVideoCall
+                              ? '📹 വീഡിയോ കോൾ'
+                              : isRoleplayCloze
+                                ? '🎭 റോൾപ്ലേ & വ്യാകരണം'
+                                : isStory
+                                  ? '📖 കഥ വായിക്കാം'
+                                  : 'തുടങ്ങുക'}
                       </div>
                     )}
 
@@ -421,26 +426,32 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                               : 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed'
                           : isLegendary
                             ? 'bg-gradient-to-b from-purple-500 via-violet-600 to-indigo-700 border-purple-900 text-amber-300 ring-4 ring-amber-300/85 shadow-lg shadow-purple-400/50'
-                            : isCompleted
-                              ? 'bg-amber-400 border-amber-600 text-white hover:bg-amber-400/95'
-                              : isCurrent
-                                ? isVideoCall
-                                  ? 'bg-gradient-to-b from-[#0EA5E9] to-[#0284C7] border-[#0369A1] text-white ring-8 ring-sky-200/85 dark:ring-sky-900/60'
-                                  : isRoleplayCloze
-                                    ? 'bg-gradient-to-b from-violet-500 to-indigo-600 border-indigo-800 text-white ring-8 ring-indigo-200/85 dark:ring-indigo-900/60'
-                                    : `${unitTheme.bg} ${unitTheme.border} text-white ring-8 ${unitTheme.ring}`
-                                : 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                            : isGoldenGradTrophy && isUnlocked
+                              ? 'border-[#78350F] text-white ring-8 ring-amber-300/75 shadow-lg shadow-amber-500/35'
+                              : isCompleted
+                                ? 'bg-amber-400 border-amber-600 text-white hover:bg-amber-400/95'
+                                : isCurrent
+                                  ? isVideoCall
+                                    ? 'bg-gradient-to-b from-[#0EA5E9] to-[#0284C7] border-[#0369A1] text-white ring-8 ring-sky-200/85 dark:ring-sky-900/60'
+                                    : isRoleplayCloze
+                                      ? 'bg-gradient-to-b from-violet-500 to-indigo-600 border-indigo-800 text-white ring-8 ring-indigo-200/85 dark:ring-indigo-900/60'
+                                      : `${unitTheme.bg} ${unitTheme.border} text-white ring-8 ${unitTheme.ring}`
+                                  : 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed'
                       }`}
                       style={
-                        !isChest && !isLegendary && !isCompleted && isCurrent && !isVideoCall && !isRoleplayCloze
-                          ? { backgroundColor: unitTheme.hex, borderBottomColor: unitTheme.borderHex }
-                          : undefined
+                        isGoldenGradTrophy && isUnlocked && !isLegendary
+                          ? { background: 'linear-gradient(135deg, #92400E 0%, #D97706 55%, #B45309 100%)', borderBottomColor: '#78350F' }
+                          : !isChest && !isLegendary && !isCompleted && isCurrent && !isVideoCall && !isRoleplayCloze
+                            ? { background: unitTheme.gradient || unitTheme.hex, borderBottomColor: unitTheme.borderHex }
+                            : undefined
                       }
                     >
                       {isChest ? (
                         <span aria-hidden="true">{isCompleted ? '✨' : '🎁'}</span>
                       ) : isLegendary ? (
                         <span aria-hidden="true">👑</span>
+                      ) : isGoldenGradTrophy && isUnlocked ? (
+                        <span aria-hidden="true">🏆</span>
                       ) : isCompleted ? (
                         isTrophy ? (
                           <span aria-hidden="true">🏆</span>
@@ -467,10 +478,14 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                         <span
                           aria-hidden="true"
                           className={`absolute -bottom-1 -right-1 w-7 h-7 rounded-full border-2 border-white dark:border-slate-950 flex items-center justify-center text-white ${
-                            isLegendary ? 'bg-amber-400 text-purple-900 text-xs font-extrabold' : 'bg-[#4AA802]'
+                            isLegendary
+                              ? 'bg-amber-400 text-purple-900 text-xs font-extrabold'
+                              : isGoldenGradTrophy
+                                ? 'bg-amber-500 text-white text-xs font-extrabold'
+                                : 'bg-[#4AA802]'
                           }`}
                         >
-                          {isLegendary ? '★' : <Check className="w-4 h-4 stroke-[3]" />}
+                          {isLegendary ? '★' : isGoldenGradTrophy ? '🎓' : <Check className="w-4 h-4 stroke-[3]" />}
                         </span>
                       )}
                     </button>
@@ -640,7 +655,7 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-transparent dark:border-slate-800 animate-pop">
             <div
               className={`${gbTheme.bg} text-white p-5 flex items-start justify-between gap-3`}
-              style={{ backgroundColor: gbTheme.hex, color: '#ffffff' }}
+              style={{ background: gbTheme.gradient || gbTheme.hex, color: '#ffffff' }}
             >
               <div>
                 <div className="text-xs font-bold text-white/90">

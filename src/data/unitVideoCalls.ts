@@ -153,7 +153,7 @@ function buildOpenTopicTariqScenario(unitNumber: number): VideoCallScenario {
 }
 
 export const UNIT_VIDEO_CALLS: Record<string, VideoCallScenario> = Object.fromEntries(
-  Array.from({ length: 31 }, (_, idx) => {
+  Array.from({ length: 36 }, (_, idx) => {
     const unitNumber = 15 + idx;
     return [`u${unitNumber}`, buildOpenTopicTariqScenario(unitNumber)];
   })

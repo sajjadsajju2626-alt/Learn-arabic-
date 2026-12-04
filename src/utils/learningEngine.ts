@@ -871,6 +871,22 @@ export function evaluateSessionOutcome(params: {
     };
   }
 
+  if (lessonId === 'u50_n8') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '50-യൂണിറ്റ് ഗോൾഡൻ ഗ്രാജ്വേഷൻ ട്രോഫി! 🎓🏆',
+      subtitle: 'അഭിനന്ദനങ്ങൾ! 50 യൂണിറ്റുകളും പൂർത്തിയാക്കി നിങ്ങൾ അറബി പ്രാവീണ്യത്തിന്റെ സുവർണ്ണ കിരീടം നേടിയിരിക്കുന്നു.',
+      emoji: '🏆',
+    };
+  }
+
   return {
     mode: 'lesson',
     variant: 'standard',
@@ -1847,7 +1863,7 @@ export function buildLessonSessionQuestions(
           releaseAccepted(removed);
         } else {
           let swappedHandcrafted = false;
-          for (let i = handcrafted.length - 1; i >= 1; i--) {
+          for (let i = handcrafted.length - 1; i >= 0; i--) {
             const item = handcrafted[i];
             if (item.type === 'speak' || isPodcastQuestion(item)) continue;
             if ((countsByType[item.type] ?? 0) > 1) {
@@ -1875,7 +1891,7 @@ export function buildLessonSessionQuestions(
 
   // 4e. Mix Duolingo-style "Read and respond" paragraph comprehension exercises:
   //     Gradual in Units 11-15 (1/session), Core in Units 16-35 (2/session, 1 in listening),
-  //     and Advanced Mastery in Units 36-40 (3/session, 1 in listening)
+  //     and Advanced Mastery in Units 36-50 (3/session, 1 in listening)
   const allowReadRespond = Boolean(unit && unit.number >= READ_RESPOND_GRADUAL_MIN_UNIT);
   const desiredReadRespondCount = !allowReadRespond
     ? 0
@@ -1914,7 +1930,7 @@ export function buildLessonSessionQuestions(
           releaseAccepted(removed);
         } else {
           let swappedHandcrafted = false;
-          for (let i = handcrafted.length - 1; i >= 1; i--) {
+          for (let i = handcrafted.length - 1; i >= 0; i--) {
             const item = handcrafted[i];
             if (item.type === 'read_respond' || item.type === 'speak' || isPodcastQuestion(item)) {
               continue;
@@ -2825,6 +2841,7 @@ export interface UnitBannerPaletteEntry {
   softBorder: string;
   hex: string;
   borderHex: string;
+  gradient?: string;
 }
 
 export const UNIT_BANNER_PALETTE: readonly UnitBannerPaletteEntry[] = [
@@ -2875,6 +2892,12 @@ export const UNIT_BANNER_PALETTE: readonly UnitBannerPaletteEntry[] = [
   { bg: 'bg-[#064E3B]', border: 'border-[#022C22]', ring: 'ring-[#064E3B]/25', text: 'text-[#064E3B]', softBg: 'bg-emerald-50', softBorder: 'border-emerald-200', hex: '#064E3B', borderHex: '#022C22' },
   { bg: 'bg-[#7C2D12]', border: 'border-[#431407]', ring: 'ring-[#7C2D12]/25', text: 'text-[#7C2D12]', softBg: 'bg-orange-50', softBorder: 'border-orange-200', hex: '#7C2D12', borderHex: '#431407' },
   { bg: 'bg-[#312E81]', border: 'border-[#1E1B4B]', ring: 'ring-[#312E81]/25', text: 'text-[#312E81]', softBg: 'bg-indigo-50', softBorder: 'border-indigo-200', hex: '#312E81', borderHex: '#1E1B4B' },
+  // Units 46–50: Final Grand Curriculum Mastery & Unit 50 Royal Gold-Bronze Graduation Capstone
+  { bg: 'bg-[#0F766E]', border: 'border-[#115E59]', ring: 'ring-[#0F766E]/25', text: 'text-[#0F766E]', softBg: 'bg-teal-50', softBorder: 'border-teal-200', hex: '#0F766E', borderHex: '#115E59' },
+  { bg: 'bg-[#1D4ED8]', border: 'border-[#1E40AF]', ring: 'ring-[#1D4ED8]/25', text: 'text-[#1D4ED8]', softBg: 'bg-blue-50', softBorder: 'border-blue-200', hex: '#1D4ED8', borderHex: '#1E40AF' },
+  { bg: 'bg-[#7F1D1D]', border: 'border-[#450A0A]', ring: 'ring-[#7F1D1D]/25', text: 'text-[#7F1D1D]', softBg: 'bg-red-50', softBorder: 'border-red-200', hex: '#7F1D1D', borderHex: '#450A0A' },
+  { bg: 'bg-[#3B0764]', border: 'border-[#240046]', ring: 'ring-[#3B0764]/25', text: 'text-[#3B0764]', softBg: 'bg-purple-50', softBorder: 'border-purple-200', hex: '#3B0764', borderHex: '#240046' },
+  { bg: 'bg-[#92400E]', border: 'border-[#78350F]', ring: 'ring-[#B45309]/35', text: 'text-[#92400E]', softBg: 'bg-amber-50', softBorder: 'border-amber-300', hex: '#92400E', borderHex: '#78350F', gradient: 'linear-gradient(135deg, #92400E 0%, #B45309 100%)' },
 ] as const;
 
 function extractHexFromTwClass(cls: string | undefined): string | null {
@@ -2909,6 +2932,7 @@ export function resolveUnitTheme(
     softBorder: unit?.theme?.softBorder || fallback.softBorder,
     hex,
     borderHex,
+    gradient: fallback.gradient,
   };
 }
 

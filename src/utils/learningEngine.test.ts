@@ -164,9 +164,9 @@ const baseUser: UserState = {
   onboarded: true,
 };
 
-test('curriculum contains 45 units and 436 winding nodes (9 per unit in Units 1-14, 10 with Video Call + Roleplay & Cloze in Units 15-45) with 28 Arabic letters', () => {
-  assert.equal(UNITS.length, 45);
-  assert.equal(getAllLessonIds().length, 436);
+test('curriculum contains 50 units and 486 winding nodes (9 per unit in Units 1-14, 10 with Video Call + Roleplay & Cloze in Units 15-50) with 28 Arabic letters', () => {
+  assert.equal(UNITS.length, 50);
+  assert.equal(getAllLessonIds().length, 486);
   assert.equal(ARABIC_ALPHABET.length, 28);
 
   const expectedIcons9 = ['⭐', '📖', '🧩', '🎁', '📖', '🎧', '🎭', '⚡', '🏆'];
@@ -207,9 +207,9 @@ test('curriculum contains 45 units and 436 winding nodes (9 per unit in Units 1-
   }
 });
 
-test('Units 5 to 45 quiz nodes have Harakat, Malayalam transliteration, and mixed question types', () => {
+test('Units 5 to 50 quiz nodes have Harakat, Malayalam transliteration, and mixed question types', () => {
   const advanced = UNITS.slice(4);
-  assert.equal(advanced.length, 41);
+  assert.equal(advanced.length, 46);
   for (const unit of advanced) {
     assert.equal(unit.lessons.length, unit.number >= VIDEO_CALL_MIN_UNIT_NUMBER ? 10 : 9);
     for (const lesson of unit.lessons) {
@@ -781,7 +781,7 @@ test('all 35 units include fill_blank questions in Lessons 2, 4, 5, and 7 (nodes
     }
   }
 
-  assert.equal(totalFillBlank, 180, 'Expected 180 fill_blank questions (4 per unit across 45 units)');
+  assert.equal(totalFillBlank, 200, 'Expected 200 fill_blank questions (4 per unit across 50 units)');
 
   // Verify Unit 7 includes the canonical masjid preposition sentence
   const u7n5 = UNITS[6].lessons.find((l) => l.id === 'u7_n5');
@@ -1165,7 +1165,7 @@ test('fill_blank supports buildFilledSentence, Fisher-Yates shuffling, audio pre
   assert.equal(enqueueMistakeForReview([sampleFb], sampleFb, 'jump').length, 1);
 });
 
-test('buildLessonSessionQuestions delivers 10-12 unique balanced 5-type questions across all 315 non-chest nodes in all 45 units', () => {
+test('buildLessonSessionQuestions delivers 10-12 unique balanced 5-type questions across all 350 non-chest nodes in all 50 units', () => {
   let deterministicSeed = 42;
   const seededRng = () => {
     deterministicSeed = (deterministicSeed * 1664525 + 1013904223) % 4294967296;
@@ -1250,7 +1250,7 @@ test('buildLessonSessionQuestions delivers 10-12 unique balanced 5-type question
       }
     }
   }
-  assert.equal(checkedNodes, 315, 'Expected 315 non-chest lesson nodes across 45 units');
+  assert.equal(checkedNodes, 350, 'Expected 350 non-chest lesson nodes across 50 units');
 
   // Verify the exact Unit 8 price question and Unit 6 green tree question have Arabic options and no spoiling prompt card
   const u8n2 = UNITS[7].lessons[1];
@@ -1268,8 +1268,8 @@ test('buildLessonSessionQuestions delivers 10-12 unique balanced 5-type question
   assert.equal(shouldShowArabicPromptCard(greenTreeQ), false);
 });
 
-test('all 45 units have Interactive Arabic Story on Node 5 with 5-6 vocalized lines, 2 checks, audio extraction, and Unit 15 Missing Passport story', () => {
-  assert.equal(Object.keys(UNIT_STORIES).length, 45);
+test('all 50 units have Interactive Arabic Story on Node 5 with 5-6 vocalized lines, 2 checks, audio extraction, and Unit 15 Missing Passport story', () => {
+  assert.equal(Object.keys(UNIT_STORIES).length, 50);
 
   for (const unit of UNITS) {
     const node5 = unit.lessons[4];
@@ -1753,7 +1753,7 @@ test('Dictation ("Type What You Hear") Harakat-insensitive normalization, quick-
 
 test('Auto-scroll progress helpers accurately resolve active lesson node, sticky unit banner index, and floating jump direction', () => {
   const allIds = getAllLessonIds();
-  assert.equal(allIds.length, 436);
+  assert.equal(allIds.length, 486);
 
   // 1. Fresh learner starts on u1_n1
   assert.equal(getActiveNodeTargetId([], UNITS), 'u1_n1');
@@ -1769,8 +1769,8 @@ test('Auto-scroll progress helpers accurately resolve active lesson node, sticky
     'u12_n3'
   );
 
-  // 4. Completing all 436 nodes falls back safely to the final capstone trophy node u45_n8
-  assert.equal(getActiveNodeTargetId(allIds, UNITS), 'u45_n8');
+  // 4. Completing all 486 nodes falls back safely to the final capstone trophy node u50_n8
+  assert.equal(getActiveNodeTargetId(allIds, UNITS), 'u50_n8');
 
   // 5. Sticky Unit Banner index tracks whichever unit intersects the top anchor line (anchorY = 140)
   const sampleRects = [
@@ -1973,14 +1973,14 @@ test('Instant synchronous localStorage persistence, pre-render hydration, and mo
   assert.deepEqual(newerMerge.state.legendaryLessons, ['u15_n1']);
 });
 
-test('Video Call Roleplay (video_call) appears EXCLUSIVELY in Units 15 to 45 as open-topic Tariq calls with unified title, open greeting, and word-count bonus XP', () => {
+test('Video Call Roleplay (video_call) appears EXCLUSIVELY in Units 15 to 50 as open-topic Tariq calls with unified title, open greeting, and word-count bonus XP', () => {
   assert.equal(VIDEO_CALL_MIN_UNIT_NUMBER, 15);
   assert.equal(VIDEO_CALL_BASE_XP, 15);
   assert.equal(VIDEO_CALL_XP_PER_WORD, 2);
   assert.equal(VIDEO_CALL_MAX_BONUS_XP, 35);
-  assert.equal(Object.keys(UNIT_VIDEO_CALLS).length, 31);
+  assert.equal(Object.keys(UNIT_VIDEO_CALLS).length, 36);
 
-  // 1. Units 1-14 must have ZERO video_call nodes; Units 15-45 must each have 1 open-topic Tariq video_call node
+  // 1. Units 1-14 must have ZERO video_call nodes; Units 15-50 must each have 1 open-topic Tariq video_call node
   for (const unit of UNITS) {
     const vcNodes = unit.lessons.filter((l) => l.nodeType === 'video_call');
     if (unit.number < 15) {
@@ -2828,18 +2828,18 @@ test('all 35 units include dedicated Roleplay & Cloze (🎭) node with zero dupl
   assert.equal(enqueueMistakeForReview([drumSample], drumSample, 'lesson').length, 2);
 });
 
-test('Read and Respond bank covers Units 11-45 with 115 unique vocalized paragraphs, dotted word hints, and 3 summary options', () => {
+test('Read and Respond bank covers Units 11-50 with 135 unique vocalized paragraphs, dotted word hints, and 3 summary options', () => {
   assert.equal(READ_RESPOND_GRADUAL_MIN_UNIT, 11);
   assert.equal(READ_RESPOND_CORE_MIN_UNIT, 16);
   assert.equal(READ_RESPOND_ADVANCED_MIN_UNIT, 36);
 
   const unitIds = Object.keys(UNIT_READ_RESPOND_QUESTIONS);
-  assert.equal(unitIds.length, 35, 'Units 11-45 must all have Read & Respond banks');
+  assert.equal(unitIds.length, 40, 'Units 11-50 must all have Read & Respond banks');
 
   const globalParagraphKeys = new Set<string>();
   let totalParagraphs = 0;
 
-  for (let num = 11; num <= 45; num++) {
+  for (let num = 11; num <= 50; num++) {
     const unitId = `u${num}`;
     const qs = getUnitReadRespondQuestions(unitId);
     const expectedBankSize = num >= READ_RESPOND_ADVANCED_MIN_UNIT ? 4 : 3;
@@ -2907,10 +2907,10 @@ test('Read and Respond bank covers Units 11-45 with 115 unique vocalized paragra
     }
   }
 
-  assert.equal(totalParagraphs, 115);
+  assert.equal(totalParagraphs, 135);
 });
 
-test('Read and Respond exercises start gradually in Units 11-15 (1/session), become core in Units 16-35 (2/session), intensify in Units 36-45 (3/session), never appear in Units 1-10, and never duplicate paragraphs', () => {
+test('Read and Respond exercises start gradually in Units 11-15 (1/session), become core in Units 16-35 (2/session), intensify in Units 36-50 (3/session), never appear in Units 1-10, and never duplicate paragraphs', () => {
   let seed = 2026;
   const rng = () => {
     seed = (seed * 1664525 + 1013904223) % 4294967296;
@@ -3295,12 +3295,12 @@ test('Units 36-40 Advanced Mastery cover literature, economy, science/AI, herita
   const jumpTo40 = buildUnitJumpQuestions(39, UNITS);
   assert.equal(jumpTo40.length, JUMP_TEST_QUESTION_COUNT);
 
-  // Units 1-15 stories stay unchanged without writingChallenge; Units 36-45 all include +10 BONUS XP writingChallenge
+  // Units 1-15 stories stay unchanged without writingChallenge; Units 36-50 all include +10 BONUS XP writingChallenge
   for (let n = 1; n <= 15; n++) {
     assert.equal(UNIT_STORIES[`u${n}`].writingChallenge, undefined, `u${n} story must stay unchanged`);
   }
   assert.equal(STORY_WRITING_BONUS_XP, 10);
-  for (let n = 36; n <= 45; n++) {
+  for (let n = 36; n <= 50; n++) {
     const story = UNIT_STORIES[`u${n}`];
     assert.ok(story.writingChallenge, `u${n} story must include an end-of-story writingChallenge`);
     const ch = story.writingChallenge;
@@ -3329,8 +3329,8 @@ test('Units 36-40 Advanced Mastery cover literature, economy, science/AI, herita
   }
 });
 
-test('Units 41-45 Expert & Classical Mastery cover Law, Medicine/Psychology, Rhetoric/Balagha, Classical Poetry, and Diplomacy with 45 total units, distinct themes, and Unit 45 Jump-Ahead', () => {
-  assert.equal(UNITS.length, 45);
+test('Units 41-45 Expert & Classical Mastery cover Law, Medicine/Psychology, Rhetoric/Balagha, Classical Poetry, and Diplomacy with distinct themes and Unit 45 Jump-Ahead', () => {
+  assert.equal(UNITS.length, 50);
   const expertUnits = UNITS.slice(40, 45);
   assert.equal(expertUnits.length, 5);
   assert.deepEqual(
@@ -3376,6 +3376,67 @@ test('Units 41-45 Expert & Classical Mastery cover Law, Medicine/Psychology, Rhe
   // Verify Placement Test remains compact at 8 questions
   assert.equal(PLACEMENT_QUESTIONS.length, 8);
 });
+
+test('Units 46-50 Final Grand Mastery cover Architecture, Astronomy, Philosophy, Calligraphy, and Golden Capstone with 50 total units, Royal Gold-Bronze Unit 50 gradient, Unit 50 Jump-Ahead, and Golden Trophy outcome', () => {
+  assert.equal(UNITS.length, 50);
+  const finalUnits = UNITS.slice(45, 50);
+  assert.equal(finalUnits.length, 5);
+  assert.deepEqual(
+    finalUnits.map((u) => u.id),
+    ['u46', 'u47', 'u48', 'u49', 'u50']
+  );
+
+  const expectedFinalHex = ['#0F766E', '#1D4ED8', '#7F1D1D', '#3B0764', '#92400E'];
+  finalUnits.forEach((unit, idx) => {
+    const resolved = resolveUnitTheme(unit, 45 + idx);
+    assert.equal(resolved.hex, expectedFinalHex[idx]);
+    assert.ok(resolved.bg.includes(expectedFinalHex[idx]));
+    if (unit.id === 'u50') {
+      assert.equal(resolved.gradient, 'linear-gradient(135deg, #92400E 0%, #B45309 100%)');
+    } else {
+      assert.equal(resolved.gradient, undefined);
+    }
+  });
+
+  const serialized = JSON.stringify(finalUnits);
+  const expectedFinalTerms = [
+    'بِالْمِسْطَرَةِ',
+    'مَوْقِعِ',
+    'مُتَنَاهٍ',
+    'فَضِيلَةً',
+    'لَا كَنْزَ',
+    'اللُّغَةَ الْعَرَبِيَّةَ أَتْقَنْتَهَا',
+    'خِرِّيجِي الْوَحَدَاتِ الْخَمْسِينَ',
+  ];
+  for (const term of expectedFinalTerms) {
+    assert.ok(serialized.includes(term), `Units 46-50 missing required mastery term: ${term}`);
+  }
+
+  // Unit 50 (index 49) Jump-Ahead unlock math: 14*9 + 35*10 = 476 nodes before Unit 50
+  const unlockedUpTo50 = unlockLessonsUpToUnit([], 49);
+  assert.equal(unlockedUpTo50.length, 476);
+  assert.equal(isUnitUnlocked(49, unlockedUpTo50), true);
+  assert.equal(isLessonUnlocked('u50_n1', unlockedUpTo50), true);
+  assert.equal(isLessonUnlocked('u50_n2', unlockedUpTo50), false);
+
+  const jumpTo50 = buildUnitJumpQuestions(49, UNITS);
+  assert.equal(jumpTo50.length, JUMP_TEST_QUESTION_COUNT);
+
+  // Golden 50-Unit Graduation Trophy outcome for u50_n8
+  const gradResult = evaluateSessionOutcome({
+    mode: 'lesson',
+    variant: 'standard',
+    lessonId: 'u50_n8',
+    targetUnitIndex: null,
+    score: 12,
+    totalQuestions: 12,
+    xpReward: 25,
+  });
+  assert.equal(gradResult.lessonId, 'u50_n8');
+  assert.ok(gradResult.title.includes('50-യൂണിറ്റ് ഗോൾഡൻ ഗ്രാജ്വേഷൻ ട്രോഫി'));
+  assert.equal(gradResult.emoji, '🏆');
+});
+
 
 
 
