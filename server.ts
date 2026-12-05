@@ -18,7 +18,7 @@ import {
   parseValidatedVideoCallBody,
   resolveServerGeminiApiKey,
   sanitizeGeminiVideoCallPayload,
-} from './src/utils/videoCallPrompt';
+} from './src/utils/videoCallPrompt.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
