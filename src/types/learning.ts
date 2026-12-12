@@ -422,6 +422,8 @@ export type AppTab = 'path' | 'alphabet' | 'grammar' | 'leaderboard' | 'profile'
 
 export interface UserState {
   id: string;
+  uid?: string | null;
+  deviceId?: string;
   name: string;
   avatar: string;
   xp: number;
@@ -469,10 +471,13 @@ export interface SessionResult {
 
 export interface LeaderboardEntry {
   id: string;
+  uid?: string;
+  deviceId?: string;
   name: string;
   avatar: string;
   xp: number;
   streak: number;
   lessonsCount: number;
+  lastActive?: string;
   isCurrentUser?: boolean;
 }

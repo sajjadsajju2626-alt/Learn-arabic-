@@ -4,7 +4,14 @@ import {
   buildVerbQuickDrillQuestions,
   type VerbConjugationEntry,
 } from './data/verbConjugations';
-import type { AppTab, Lesson, SessionConfig, SessionResult, UserState } from './types/learning';
+import type {
+  AppTab,
+  LeaderboardEntry,
+  Lesson,
+  SessionConfig,
+  SessionResult,
+  UserState,
+} from './types/learning';
 import {
   applySessionResult,
   buildLegendarySessionQuestions,
@@ -12,7 +19,9 @@ import {
   buildReviewSessionQuestions,
   buildUnitJumpQuestions,
   claimTreasureChest,
+  getOrCreateDeviceId,
   hydratePersistedUserState,
+  isValidRealLearnerName,
   JUMP_TEST_HEARTS,
   JUMP_TEST_PASS_SCORE,
   JUMP_TEST_QUESTION_COUNT,
@@ -20,12 +29,20 @@ import {
   LEGENDARY_XP_REWARD,
   MAX_HEARTS,
   mergeAndSortLeaderboard,
+  mergeCloudUserState,
   normalizeAppTab,
   persistUserStateSync,
   prepareSessionQuestions,
   resolveCurrentUnitId,
   REVIEW_XP_REWARD,
 } from './utils/learningEngine';
+import {
+  ensureFirebaseLearnerAuth,
+  fetchCloudLearnerDoc,
+  fetchLiveLeaderboardOnce,
+  subscribeLiveLeaderboard,
+  syncLearnerProfileToFirestore,
+} from './utils/firebaseLeaderboard';
 import { OnboardingScreen } from './components/OnboardingScreen';
 import { AppShell } from './components/AppShell';
 import { LearningPathTab } from './components/LearningPathTab';
@@ -69,9 +86,14 @@ function createInitialUserState(): UserState {
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('autostart') === '1';
 
+  const storage = getSafeLocalStorage();
+  const deviceId = getOrCreateDeviceId(storage);
+
   const fallback: UserState = {
-    id: 'local_learner',
-    name: autostart ? 'അഹമ്മദ്' : '',
+    id: deviceId,
+    deviceId,
+    uid: null,
+    name: '',
     avatar: '🧕',
     xp: 0,
     streak: 1,
@@ -85,10 +107,16 @@ function createInitialUserState(): UserState {
     currentUnitId: UNITS[0]?.id ?? 'u1',
   };
 
-  return hydratePersistedUserState(getSafeLocalStorage(), STORAGE_KEY, fallback, {
+  const hydrated = hydratePersistedUserState(storage, STORAGE_KEY, fallback, {
     autostart,
     units: UNITS,
   });
+
+  return {
+    ...hydrated,
+    deviceId: hydrated.deviceId || deviceId,
+    id: hydrated.uid || hydrated.deviceId || deviceId,
+  };
 }
 
 export default function App() {
@@ -103,6 +131,8 @@ export default function App() {
   const [activeVideoCallLesson, setActiveVideoCallLesson] = useState<Lesson | null>(null);
   const [completeResult, setCompleteResult] = useState<SessionResult | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [remoteLearners, setRemoteLearners] = useState<LeaderboardEntry[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(true);
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const initial = readPersistedTheme(getSafeLocalStorage());
     if (typeof document !== 'undefined') {
@@ -132,6 +162,55 @@ export default function App() {
       return next;
     });
   }, []);
+
+  // Connect Firebase Auth + live real-time Firestore leaderboard listener
+  useEffect(() => {
+    let active = true;
+
+    void ensureFirebaseLearnerAuth().then(async (uid) => {
+      if (!active || !uid) return;
+      const cloudDoc = await fetchCloudLearnerDoc(uid);
+      if (!active) return;
+      updateUserSync((prev) => {
+        const withUid: UserState = { ...prev, uid, id: uid };
+        if (!cloudDoc) return withUid;
+        const merged = mergeCloudUserState(withUid, cloudDoc, UNITS);
+        return merged.changed ? merged.state : withUid;
+      });
+    });
+
+    const unsubscribe = subscribeLiveLeaderboard(
+      (entries) => {
+        if (!active) return;
+        setRemoteLearners(entries);
+        setLeaderboardLoading(false);
+      },
+      () => {
+        if (!active) return;
+        setLeaderboardLoading(false);
+      }
+    );
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [updateUserSync]);
+
+  // Sync real learner profile & progress to Firestore immediately on meaningful updates
+  useEffect(() => {
+    if (!isValidRealLearnerName(user.name)) return;
+    void syncLearnerProfileToFirestore(user);
+  }, [
+    user.name,
+    user.avatar,
+    user.xp,
+    user.streak,
+    user.completedLessons.length,
+    user.legendaryLessons?.length,
+    user.uid,
+    user.deviceId,
+  ]);
 
   const handleSelectTab = useCallback(
     (tab: AppTab) => {
@@ -178,14 +257,44 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  const leaderboard = useMemo(() => mergeAndSortLeaderboard(user), [user]);
+  const leaderboard = useMemo(
+    () => mergeAndSortLeaderboard(user, remoteLearners),
+    [user, remoteLearners]
+  );
+
+  const handleRefreshLeaderboard = useCallback(async () => {
+    setLeaderboardLoading(true);
+    try {
+      if (isValidRealLearnerName(userRef.current.name)) {
+        await syncLearnerProfileToFirestore(userRef.current);
+      }
+      const latest = await fetchLiveLeaderboardOnce();
+      setRemoteLearners(latest);
+    } finally {
+      setLeaderboardLoading(false);
+    }
+  }, []);
 
   const showToast = (msg: string) => setToast(msg);
+
+  const handleSaveRealName = useCallback(
+    (rawName: string) => {
+      const trimmed = rawName.trim().replace(/\s+/g, ' ');
+      if (!isValidRealLearnerName(trimmed)) return;
+      updateUserSync((prev) => ({
+        ...prev,
+        name: trimmed,
+        onboarded: true,
+      }));
+      showToast('പേര് സേവ് ചെയ്തു! ലീഡർബോർഡിൽ ചേർത്തിരിക്കുന്നു.');
+    },
+    [updateUserSync]
+  );
 
   const handleOnboardingComplete = (name: string, avatar: string, takePlacement: boolean) => {
     updateUserSync((prev) => ({
       ...prev,
-      name,
+      name: name.trim().replace(/\s+/g, ' '),
       avatar,
       onboarded: true,
       activeTab: 'path',
@@ -396,7 +505,14 @@ export default function App() {
         )}
 
         {activeTab === 'leaderboard' && (
-          <LeaderboardTab entries={leaderboard} />
+          <LeaderboardTab
+            entries={leaderboard}
+            currentUserName={user.name}
+            loading={leaderboardLoading}
+            soundEnabled={user.soundEnabled}
+            onSaveRealName={handleSaveRealName}
+            onRefresh={handleRefreshLeaderboard}
+          />
         )}
 
         {activeTab === 'profile' && (

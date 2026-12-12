@@ -326,24 +326,30 @@ export const AppShell: React.FC<AppShellProps> = ({
                   </button>
                 </div>
                 <div className="space-y-2.5">
-                  {topThree.map((entry, idx) => (
-                    <div
-                      key={entry.id}
-                      className="flex items-center justify-between text-xs gap-2"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-base" aria-hidden="true">
-                          {idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}
-                        </span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
-                          {entry.name}
+                  {topThree.length === 0 ? (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                      യഥാർത്ഥ പേര് നൽകിയ പഠിതാക്കൾ തത്സമയം ഇവിടെ കാണിക്കും.
+                    </p>
+                  ) : (
+                    topThree.map((entry, idx) => (
+                      <div
+                        key={entry.id}
+                        className="flex items-center justify-between text-xs gap-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-base" aria-hidden="true">
+                            {idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}
+                          </span>
+                          <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                            {entry.name}
+                          </span>
+                        </div>
+                        <span className="font-extrabold text-amber-600 dark:text-amber-400 font-latin tabular-nums shrink-0">
+                          {entry.xp} XP
                         </span>
                       </div>
-                      <span className="font-extrabold text-amber-600 dark:text-amber-400 font-latin tabular-nums shrink-0">
-                        {entry.xp} XP
-                      </span>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
             )}

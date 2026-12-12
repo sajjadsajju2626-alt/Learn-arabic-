@@ -1,4 +1,4 @@
-import { COMMUNITY_LEARNERS, UNITS } from '../data/curriculum';
+import { UNITS } from '../data/curriculum';
 import {
   READ_RESPOND_ADVANCED_MIN_UNIT,
   READ_RESPOND_CORE_MIN_UNIT,
@@ -2533,32 +2533,302 @@ export function deterministicShuffle<T>(items: T[], seed: number): T[] {
   return arr;
 }
 
+export const DEVICE_ID_STORAGE_KEY = 'arabic_ml_device_id_v1';
+
+export const INVALID_LEARNER_NAMES = new Set<string>([
+  'പഠിതാവ്',
+  'നിങ്ങൾ',
+  'അജ്ഞാതൻ',
+  'learner',
+  'guest',
+  'anonymous',
+  'anon',
+  'student',
+  'user',
+  'you',
+  'arabic learner',
+  'unnamed',
+  'unknown',
+  'default',
+  'test',
+  'test user',
+  'demo',
+  'demo user',
+  'bot',
+  'admin',
+  'null',
+  'undefined',
+  'n/a',
+  'none',
+  'friend',
+]);
+
+export function normalizeLeaderboardName(name: unknown): string {
+  if (typeof name !== 'string') return '';
+  return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function isValidRealLearnerName(name: unknown): boolean {
+  if (typeof name !== 'string') return false;
+  const cleaned = name.normalize('NFC').trim().replace(/\s+/g, ' ');
+  if (cleaned.length < 2) return false;
+  if (!/[\p{L}]/u.test(cleaned)) return false;
+  if (INVALID_LEARNER_NAMES.has(cleaned.toLowerCase())) return false;
+  if (/^(guest|learner|user|student|anon|anonymous|test|demo|bot)[\s_\-#]*\d*$/i.test(cleaned)) {
+    return false;
+  }
+  return true;
+}
+
+export function isValidLeaderboardIdentity(id: unknown): boolean {
+  if (typeof id !== 'string') return false;
+  const trimmed = id.trim();
+  if (!trimmed) return false;
+  const lower = trimmed.toLowerCase();
+  if (
+    lower === 'local' ||
+    lower === 'local_learner' ||
+    lower === 'anonymous' ||
+    lower === 'guest'
+  ) {
+    return false;
+  }
+  if (/^(seed|mock|bot|dummy)_/i.test(trimmed)) return false;
+  return true;
+}
+
+export function getOrCreateDeviceId(storage?: StorageLike | null): string {
+  try {
+    const existing = storage?.getItem(DEVICE_ID_STORAGE_KEY);
+    if (existing && isValidLeaderboardIdentity(existing)) {
+      return existing.trim();
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+
+  let generated = '';
+  try {
+    if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.randomUUID === 'function') {
+      generated = `dev_${globalThis.crypto.randomUUID().replace(/-/g, '')}`;
+    }
+  } catch {
+    // Fallback below
+  }
+  if (!generated) {
+    generated = `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+  }
+
+  try {
+    storage?.setItem(DEVICE_ID_STORAGE_KEY, generated);
+  } catch {
+    // Ignore storage write errors
+  }
+  return generated;
+}
+
+export function isValidLeaderboardEntry(
+  entry: Partial<LeaderboardEntry> | null | undefined
+): boolean {
+  if (!entry || typeof entry !== 'object') return false;
+  if (!isValidRealLearnerName(entry.name)) return false;
+
+  const hasIdentity =
+    isValidLeaderboardIdentity(entry.uid) ||
+    isValidLeaderboardIdentity(entry.deviceId) ||
+    isValidLeaderboardIdentity(entry.id);
+  if (!hasIdentity) return false;
+
+  const rawXp: unknown = entry.xp;
+  if (rawXp === null || rawXp === undefined || (typeof rawXp === 'string' && rawXp.trim() === '')) {
+    return false;
+  }
+  const numericXp = Number(rawXp);
+  if (!Number.isFinite(numericXp) || numericXp < 0) return false;
+
+  return true;
+}
+
+function compareLeaderboardPreference(a: LeaderboardEntry, b: LeaderboardEntry): number {
+  if (b.xp !== a.xp) return b.xp - a.xp;
+  if (b.streak !== a.streak) return b.streak - a.streak;
+  const aTime = a.lastActive ? Date.parse(a.lastActive) || 0 : 0;
+  const bTime = b.lastActive ? Date.parse(b.lastActive) || 0 : 0;
+  if (bTime !== aTime) return bTime - aTime;
+  if (Boolean(a.isCurrentUser) !== Boolean(b.isCurrentUser)) {
+    return a.isCurrentUser ? -1 : 1;
+  }
+  return a.name.localeCompare(b.name);
+}
+
+function mergeDuplicateEntries(existing: LeaderboardEntry, incoming: LeaderboardEntry): LeaderboardEntry {
+  const preferIncoming = compareLeaderboardPreference(incoming, existing) < 0;
+  const primary = preferIncoming ? incoming : existing;
+  const secondary = preferIncoming ? existing : incoming;
+  const isCurrentUser = Boolean(existing.isCurrentUser || incoming.isCurrentUser);
+  const currentSource = incoming.isCurrentUser
+    ? incoming
+    : existing.isCurrentUser
+      ? existing
+      : primary;
+
+  return {
+    ...primary,
+    id: isCurrentUser ? currentSource.id : primary.id,
+    uid: currentSource.uid || primary.uid || secondary.uid,
+    deviceId: currentSource.deviceId || primary.deviceId || secondary.deviceId,
+    name: isCurrentUser ? currentSource.name : primary.name,
+    avatar: isCurrentUser ? currentSource.avatar : primary.avatar,
+    xp: Math.max(existing.xp, incoming.xp),
+    streak: Math.max(existing.streak, incoming.streak),
+    lessonsCount: Math.max(existing.lessonsCount, incoming.lessonsCount),
+    lastActive: primary.lastActive || secondary.lastActive,
+    isCurrentUser,
+  };
+}
+
+export function deduplicateAndSortLeaderboard(
+  entries: readonly Partial<LeaderboardEntry>[],
+  currentIdentity?: { id?: string; uid?: string | null; deviceId?: string | null }
+): LeaderboardEntry[] {
+  const curUid = isValidLeaderboardIdentity(currentIdentity?.uid)
+    ? String(currentIdentity?.uid).trim()
+    : '';
+  const curDeviceId = isValidLeaderboardIdentity(currentIdentity?.deviceId)
+    ? String(currentIdentity?.deviceId).trim()
+    : '';
+  const curId = isValidLeaderboardIdentity(currentIdentity?.id)
+    ? String(currentIdentity?.id).trim()
+    : '';
+
+  const normalized: LeaderboardEntry[] = [];
+  for (const raw of entries) {
+    if (!isValidLeaderboardEntry(raw)) continue;
+    const uid = isValidLeaderboardIdentity(raw.uid) ? String(raw.uid).trim() : undefined;
+    const deviceId = isValidLeaderboardIdentity(raw.deviceId) ? String(raw.deviceId).trim() : undefined;
+    const id = isValidLeaderboardIdentity(raw.id)
+      ? String(raw.id).trim()
+      : uid || deviceId || '';
+    if (!id) continue;
+
+    const isCurrentUser = Boolean(
+      raw.isCurrentUser ||
+        (curUid && (uid === curUid || id === curUid)) ||
+        (curDeviceId && (deviceId === curDeviceId || id === curDeviceId)) ||
+        (curId && (id === curId || uid === curId))
+    );
+
+    normalized.push({
+      id,
+      uid: uid || id,
+      ...(deviceId ? { deviceId } : {}),
+      name: String(raw.name).trim().replace(/\s+/g, ' '),
+      avatar: typeof raw.avatar === 'string' && raw.avatar.trim() ? raw.avatar.trim() : '🧑',
+      xp: Math.max(0, Math.floor(Number(raw.xp))),
+      streak: Math.max(1, Math.floor(Number(raw.streak) || 1)),
+      lessonsCount: Math.max(0, Math.floor(Number(raw.lessonsCount) || 0)),
+      ...(typeof raw.lastActive === 'string' && raw.lastActive ? { lastActive: raw.lastActive } : {}),
+      isCurrentUser,
+    });
+  }
+
+  // Pass 1: Deduplicate by canonical uid / id
+  const byUid = new Map<string, LeaderboardEntry>();
+  for (const entry of normalized) {
+    const uidKey = entry.uid || entry.id;
+    const prev = byUid.get(uidKey);
+    byUid.set(uidKey, prev ? mergeDuplicateEntries(prev, entry) : entry);
+  }
+
+  // Pass 2: Deduplicate by persistent deviceId (same learner across auth sessions)
+  const byDevice = new Map<string, LeaderboardEntry>();
+  const withoutDevice: LeaderboardEntry[] = [];
+  for (const entry of byUid.values()) {
+    if (entry.deviceId) {
+      const prev = byDevice.get(entry.deviceId);
+      byDevice.set(entry.deviceId, prev ? mergeDuplicateEntries(prev, entry) : entry);
+    } else {
+      withoutDevice.push(entry);
+    }
+  }
+
+  // Pass 3: Clean up legacy pre-deviceId duplicates sharing an exact normalized name,
+  // while NEVER merging two distinct learners who have different deviceIds.
+  const withDeviceList = Array.from(byDevice.values());
+  const withDeviceByName = new Map<string, LeaderboardEntry>();
+  for (const entry of withDeviceList) {
+    const key = normalizeLeaderboardName(entry.name);
+    const prev = withDeviceByName.get(key);
+    if (!prev || compareLeaderboardPreference(entry, prev) < 0) {
+      withDeviceByName.set(key, entry);
+    }
+  }
+
+  const legacyByName = new Map<string, LeaderboardEntry>();
+  for (const legacy of withoutDevice) {
+    const key = normalizeLeaderboardName(legacy.name);
+    const activeMatch = withDeviceByName.get(key);
+    if (activeMatch) {
+      // Collapse legacy pre-deviceId duplicate into the active device record keeping highest XP
+      const merged = mergeDuplicateEntries(activeMatch, legacy);
+      if (merged.deviceId) {
+        byDevice.set(merged.deviceId, merged);
+        withDeviceByName.set(key, merged);
+      }
+      continue;
+    }
+    const prevLegacy = legacyByName.get(key);
+    legacyByName.set(key, prevLegacy ? mergeDuplicateEntries(prevLegacy, legacy) : legacy);
+  }
+
+  const result = [...byDevice.values(), ...legacyByName.values()];
+  result.sort(compareLeaderboardPreference);
+  return result;
+}
+
 export function mergeAndSortLeaderboard(
   user: UserState,
-  community: LeaderboardEntry[] = COMMUNITY_LEARNERS
+  remoteLearners: LeaderboardEntry[] = []
 ): LeaderboardEntry[] {
-  const currentEntry: LeaderboardEntry = {
+  const currentUid = isValidLeaderboardIdentity(user.uid)
+    ? String(user.uid).trim()
+    : isValidLeaderboardIdentity(user.id)
+      ? String(user.id).trim()
+      : '';
+  const currentDeviceId = isValidLeaderboardIdentity(user.deviceId)
+    ? String(user.deviceId).trim()
+    : '';
+
+  const candidates: Partial<LeaderboardEntry>[] = remoteLearners.map((c) => ({
+    ...c,
+    isCurrentUser: false,
+  }));
+
+  if (
+    isValidRealLearnerName(user.name) &&
+    (currentUid || currentDeviceId) &&
+    Number.isFinite(Number(user.xp)) &&
+    Number(user.xp) >= 0
+  ) {
+    candidates.push({
+      id: currentUid || currentDeviceId,
+      uid: currentUid || currentDeviceId,
+      ...(currentDeviceId ? { deviceId: currentDeviceId } : {}),
+      name: user.name.trim().replace(/\s+/g, ' '),
+      avatar: user.avatar || '🧕',
+      xp: Math.max(0, Math.floor(Number(user.xp))),
+      streak: Math.max(1, Math.floor(Number(user.streak) || 1)),
+      lessonsCount: Array.isArray(user.completedLessons) ? user.completedLessons.length : 0,
+      lastActive: new Date().toISOString(),
+      isCurrentUser: true,
+    });
+  }
+
+  return deduplicateAndSortLeaderboard(candidates, {
     id: user.id,
-    name: user.name || 'നിങ്ങൾ',
-    avatar: user.avatar,
-    xp: user.xp,
-    streak: user.streak,
-    lessonsCount: user.completedLessons.length,
-    isCurrentUser: true,
-  };
-
-  const merged = [
-    ...community.filter((c) => c.id !== user.id).map((c) => ({ ...c, isCurrentUser: false })),
-    currentEntry,
-  ];
-
-  merged.sort((a, b) => {
-    if (b.xp !== a.xp) return b.xp - a.xp;
-    if (b.streak !== a.streak) return b.streak - a.streak;
-    return a.isCurrentUser ? -1 : 1;
+    uid: currentUid || undefined,
+    deviceId: currentDeviceId || undefined,
   });
-
-  return merged;
 }
 
 /**
@@ -2717,8 +2987,8 @@ export function hydratePersistedUserState(
       legendaryLessons,
       activeTab: normalizeAppTab(parsed.activeTab),
       currentUnitId: resolvedUnitId,
-      onboarded: Boolean(parsed.onboarded && parsed.name) || autostart,
-      name: parsed.name || (autostart ? 'അഹമ്മദ്' : ''),
+      onboarded: Boolean(parsed.onboarded && isValidRealLearnerName(parsed.name)) || autostart,
+      name: isValidRealLearnerName(parsed.name) ? String(parsed.name).trim() : '',
     };
 
     const streakCheck = computeStreakUpdate(merged, now);
@@ -2774,7 +3044,11 @@ export function mergeCloudUserState(
       legendaryLessons: mergedLegendary,
       xp: nextXp,
       streak: nextStreak,
-      name: local.name || cloud.name || '',
+      name: isValidRealLearnerName(local.name)
+        ? local.name.trim()
+        : isValidRealLearnerName(cloud.name)
+          ? String(cloud.name).trim()
+          : '',
       avatar: local.avatar || cloud.avatar || '🧕',
       currentUnitId: nextCurrentUnitId,
     },

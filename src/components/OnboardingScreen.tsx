@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BookOpen, Moon, Rocket, Sprout, Sun, Volume2 } from 'lucide-react';
 import { AVATAR_OPTIONS } from '../data/curriculum';
 import { playTone } from '../utils/audio';
+import { isValidRealLearnerName } from '../utils/learningEngine';
 import type { ThemeMode } from '../utils/theme';
 
 interface OnboardingScreenProps {
@@ -23,9 +24,14 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const isDark = theme === 'dark';
 
   const handleSubmit = (takePlacement: boolean) => {
-    const trimmed = name.trim();
+    const trimmed = name.trim().replace(/\s+/g, ' ');
     if (!trimmed) {
-      setError('ദയവായി നിങ്ങളുടെ പേര് നൽകുക!');
+      setError('ദയവായി നിങ്ങളുടെ യഥാർത്ഥ പേര് നൽകുക!');
+      playTone('wrong', soundEnabled);
+      return;
+    }
+    if (!isValidRealLearnerName(trimmed)) {
+      setError('"പഠിതാവ്", "Guest", "Learner" പോലുള്ള പേരുകൾക്ക് പകരം നിങ്ങളുടെ യഥാർത്ഥ പേര് നൽകുക!');
       playTone('wrong', soundEnabled);
       return;
     }

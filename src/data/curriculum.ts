@@ -1,4 +1,4 @@
-import type { ArabicLetter, LeaderboardEntry, LessonQuestion, Unit } from '../types/learning';
+import type { ArabicLetter, LessonQuestion, Unit } from '../types/learning';
 import { ADVANCED_UNITS } from './advancedUnits';
 import { MASTERY_UNITS } from './masteryUnits';
 import { GRAMMAR_UNITS } from './grammarUnits';
@@ -644,14 +644,4 @@ export const PLACEMENT_QUESTIONS: LessonQuestion[] = [
     words: ['ദയവായി', 'എനിക്ക്', 'ചായ', 'വേണം', 'വെള്ളം'],
     answer: ['ദയവായി', 'എനിക്ക്', 'ചായ', 'വേണം'],
   },
-];
-
-export const COMMUNITY_LEARNERS: LeaderboardEntry[] = [
-  { id: 'seed_1', name: 'ഫാത്തിമ നസ്റിൻ', avatar: '🧕', xp: 485, streak: 18, lessonsCount: 28 },
-  { id: 'seed_2', name: 'മുഹമ്മദ് റഷീദ്', avatar: '👳‍♂️', xp: 360, streak: 12, lessonsCount: 22 },
-  { id: 'seed_3', name: 'ആയിഷ ഹനാൻ', avatar: '🧑‍🎓', xp: 245, streak: 9, lessonsCount: 15 },
-  { id: 'seed_4', name: 'സൽമാൻ ഫാരിസ്', avatar: '🦁', xp: 165, streak: 6, lessonsCount: 10 },
-  { id: 'seed_5', name: 'നജ്മ തസ്നീം', avatar: '🌟', xp: 95, streak: 4, lessonsCount: 6 },
-  { id: 'seed_6', name: 'അനസ് കോഴിക്കോട്', avatar: '🧑‍🎓', xp: 45, streak: 3, lessonsCount: 3 },
-  { id: 'seed_7', name: 'ഹന്ന മറിയം', avatar: '🧕', xp: 20, streak: 2, lessonsCount: 1 },
 ];

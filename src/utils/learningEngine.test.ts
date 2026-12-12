@@ -71,7 +71,9 @@ import {
   computeStreakUpdate,
   computeVisibleUnitIndex,
   countSpokenArabicWords,
+  deduplicateAndSortLeaderboard,
   deduplicateSessionQuestions,
+  DEVICE_ID_STORAGE_KEY,
   enqueueMistakeForReview,
   evaluateQuestionAnswer,
   evaluateSessionOutcome,
@@ -82,6 +84,7 @@ import {
   getActiveNodeTargetId,
   getAllLessonIds,
   getLetterDisplay,
+  getOrCreateDeviceId,
   getQuestionArabicSourceKey,
   getQuestionFingerprint,
   getUnitNumberFromLessonId,
@@ -92,6 +95,9 @@ import {
   isPairsQuestion,
   isPodcastQuestion,
   isUnitUnlocked,
+  isValidLeaderboardEntry,
+  isValidLeaderboardIdentity,
+  isValidRealLearnerName,
   JUMP_TEST_HEARTS,
   JUMP_TEST_PASS_SCORE,
   JUMP_TEST_QUESTION_COUNT,
@@ -436,13 +442,117 @@ test('computeStreakUpdate increments consecutive day, refills hearts, and resets
   assert.equal(broken.hearts, 5);
 });
 
-test('mergeAndSortLeaderboard ranks user dynamically by XP', () => {
-  const rankedLow = mergeAndSortLeaderboard({ ...baseUser, xp: 15 });
+test('real-user leaderboard has zero mock/seed fallbacks, strictly filters placeholder names, deduplicates cleanly, and preserves >30 learners', () => {
+  // 1. Strict name & identity validation
+  assert.equal(isValidRealLearnerName(''), false);
+  assert.equal(isValidRealLearnerName('   '), false);
+  assert.equal(isValidRealLearnerName('പഠിതാവ്'), false);
+  assert.equal(isValidRealLearnerName('നിങ്ങൾ'), false);
+  assert.equal(isValidRealLearnerName('Learner'), false);
+  assert.equal(isValidRealLearnerName('Guest'), false);
+  assert.equal(isValidRealLearnerName('Guest 123'), false);
+  assert.equal(isValidRealLearnerName('Anonymous'), false);
+  assert.equal(isValidRealLearnerName('12345'), false);
+  assert.equal(isValidRealLearnerName('സജ്ജാദ്'), true);
+  assert.equal(isValidRealLearnerName('Sajjad'), true);
+  assert.equal(isValidRealLearnerName('ഫാത്തിമ'), true);
+
+  assert.equal(isValidLeaderboardIdentity('seed_1'), false);
+  assert.equal(isValidLeaderboardIdentity('mock_user'), false);
+  assert.equal(isValidLeaderboardIdentity('local'), false);
+  assert.equal(isValidLeaderboardIdentity('local_learner'), false);
+  assert.equal(isValidLeaderboardIdentity('uid_real_abc123'), true);
+  assert.equal(isValidLeaderboardIdentity('dev_abc12345'), true);
+
+  // 2. Zero hardcoded/seed fallbacks when remote list is empty
+  const unnamedResult = mergeAndSortLeaderboard({
+    ...baseUser,
+    id: 'uid_unnamed_1',
+    uid: 'uid_unnamed_1',
+    deviceId: 'dev_unnamed_1',
+    name: 'പഠിതാവ്',
+    xp: 2400,
+  });
+  assert.equal(unnamedResult.length, 0);
+
+  const realUser = {
+    ...baseUser,
+    id: 'uid_ahmad_1',
+    uid: 'uid_ahmad_1',
+    deviceId: 'dev_ahmad_1',
+    name: 'അഹമ്മദ്',
+    xp: 15,
+  };
+  const soloReal = mergeAndSortLeaderboard(realUser);
+  assert.equal(soloReal.length, 1);
+  assert.equal(soloReal[0].isCurrentUser, true);
+  assert.equal(soloReal[0].name, 'അഹമ്മദ്');
+
+  // 3. Filter out dummy/placeholder/negative-XP remote docs & deduplicate cleanly
+  const remoteMixed = [
+    // Dummy/invalid docs that must be stripped
+    { id: 'seed_1', name: 'ഫാത്തിമ', avatar: '🧕', xp: 2400, streak: 7, lessonsCount: 20 },
+    { id: 'uid_bot1', uid: 'uid_bot1', name: 'പഠിതാവ്', avatar: '🧑', xp: 2400, streak: 7, lessonsCount: 5 },
+    { id: 'uid_bot2', uid: 'uid_bot2', name: 'Guest', avatar: '🧑', xp: 1500, streak: 3, lessonsCount: 4 },
+    { id: 'uid_bot3', uid: 'uid_bot3', name: 'Anonymous', avatar: '🧑', xp: 900, streak: 2, lessonsCount: 2 },
+    { id: 'uid_neg', uid: 'uid_neg', name: 'കരീം', avatar: '👨', xp: -10, streak: 1, lessonsCount: 0 },
+    // Duplicate entries for the same deviceId across two anonymous auth sessions -> collapse to highest XP
+    { id: 'uid_sajjad_old', uid: 'uid_sajjad_old', deviceId: 'dev_sajjad_phone', name: 'Sajjad', avatar: '👨', xp: 120, streak: 2, lessonsCount: 4 },
+    { id: 'uid_sajjad_new', uid: 'uid_sajjad_new', deviceId: 'dev_sajjad_phone', name: 'Sajjad', avatar: '👨', xp: 450, streak: 6, lessonsCount: 15 },
+    // Legacy pre-deviceId duplicate for Sajjad -> collapse into active device keeping highest XP
+    { id: 'uid_sajjad_legacy', uid: 'uid_sajjad_legacy', name: 'Sajjad', avatar: '👨', xp: 80, streak: 1, lessonsCount: 2 },
+    // Two distinct real learners who happen to share the same name on DIFFERENT devices -> BOTH preserved!
+    { id: 'uid_fathima_a', uid: 'uid_fathima_a', deviceId: 'dev_phone_a', name: 'ഫാത്തിമ', avatar: '👩', xp: 320, streak: 4, lessonsCount: 10 },
+    { id: 'uid_fathima_b', uid: 'uid_fathima_b', deviceId: 'dev_phone_b', name: 'ഫാത്തിമ', avatar: '🧕', xp: 210, streak: 3, lessonsCount: 7 },
+  ];
+
+  const rankedLow = mergeAndSortLeaderboard({ ...realUser, xp: 15 }, remoteMixed);
+  assert.equal(rankedLow.length, 4);
+  assert.deepEqual(
+    rankedLow.map((e) => [e.name, e.xp]),
+    [
+      ['Sajjad', 450],
+      ['ഫാത്തിമ', 320],
+      ['ഫാത്തിമ', 210],
+      ['അഹമ്മദ്', 15],
+    ]
+  );
   assert.equal(rankedLow[rankedLow.length - 1].isCurrentUser, true);
 
-  const rankedTop = mergeAndSortLeaderboard({ ...baseUser, xp: 600 });
+  const rankedTop = mergeAndSortLeaderboard({ ...realUser, xp: 600 }, remoteMixed);
   assert.equal(rankedTop[0].isCurrentUser, true);
   assert.equal(rankedTop[0].name, 'അഹമ്മദ്');
+  assert.equal(rankedTop[0].xp, 600);
+
+  // 4. Verify no artificial 30-learner cap
+  const fortyFiveLearners = Array.from({ length: 45 }, (_, idx) => ({
+    id: `uid_real_${idx + 1}`,
+    uid: `uid_real_${idx + 1}`,
+    deviceId: `dev_real_${idx + 1}`,
+    name: `പഠിതാവ് അല്ല ${idx + 1}`,
+    avatar: '🧑',
+    xp: (idx + 1) * 10,
+    streak: 2,
+    lessonsCount: idx + 1,
+  }));
+  const allRanked = deduplicateAndSortLeaderboard(fortyFiveLearners);
+  assert.equal(allRanked.length, 45);
+  assert.equal(allRanked[0].xp, 450);
+  assert.equal(allRanked[44].xp, 10);
+
+  // 5. Verify persistent deterministic getOrCreateDeviceId
+  const mem = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      mem.set(k, v);
+    },
+  };
+  const d1 = getOrCreateDeviceId(mockStorage);
+  const d2 = getOrCreateDeviceId(mockStorage);
+  assert.equal(d1, d2);
+  assert.equal(mem.get(DEVICE_ID_STORAGE_KEY), d1);
+  assert.equal(isValidLeaderboardEntry({ id: d1, name: 'അനസ്', xp: 0 }), true);
 });
 
 test('fisherYatesShuffle preserves elements, does not mutate input, and distributes positions randomly', () => {

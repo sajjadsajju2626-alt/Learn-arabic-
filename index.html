@@ -511,15 +511,32 @@
 
           <!-- TAB 3: LEADERBOARD -->
           <section id="tab-leaderboard" class="hidden space-y-5">
-            <div class="bg-gradient-to-r from-amber-500 to-orange-500 rounded-2xl p-5 text-white border-b-4 border-orange-700 flex items-center justify-between gap-3">
+            <div class="bg-gradient-to-r from-amber-500 to-orange-500 rounded-2xl p-5 text-white border-b-4 border-orange-700 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 class="text-xl font-extrabold">ലീഡർബോർഡ് 🏆</h2>
-                <p class="text-xs text-amber-50 mt-0.5">ഏറ്റവും കൂടുതൽ XP നേടിയ പഠിതാക്കൾ (Firestore Live Sync)</p>
+                <div id="leaderboard-count-badge" class="text-[11px] font-bold text-amber-50">തത്സമയ പഠന ലീഗ് · യഥാർത്ഥ പഠിതാക്കൾ മാത്രം</div>
+                <h2 class="text-xl font-extrabold mt-0.5">ലീഡർബോർഡ് 🏆</h2>
+                <p class="text-xs text-amber-50 mt-0.5">പാഠങ്ങൾ പൂർത്തിയാക്കി കൂടുതൽ XP നേടി ഒന്നാം സ്ഥാനത്തേക്ക് എത്തൂ</p>
               </div>
-              <button id="refresh-lb-btn" type="button" class="btn-3d bg-white/20 hover:bg-white/30 px-3.5 py-2 rounded-xl text-xs font-extrabold border-b-2 border-white/30">🔄 പുതുക്കുക</button>
+              <div class="flex items-center gap-2">
+                <div id="leaderboard-user-rank-badge" class="hidden bg-white/15 border border-white/25 rounded-xl px-3 py-1.5 text-center">
+                  <div class="text-[10px] font-semibold text-amber-50">നിങ്ങളുടെ റാങ്ക്</div>
+                  <div id="leaderboard-user-rank-val" class="text-lg font-extrabold font-latin leading-tight">#1</div>
+                </div>
+                <button id="refresh-lb-btn" type="button" class="btn-3d bg-white/20 hover:bg-white/30 px-3.5 py-2 rounded-xl text-xs font-extrabold border-b-2 border-white/30">🔄 പുതുക്കുക</button>
+              </div>
             </div>
+
+            <!-- Inline Real-Name Prompt Banner -->
+            <div id="leaderboard-name-prompt" class="hidden bg-sky-50 dark:bg-sky-950/40 border-2 border-sky-200 dark:border-sky-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-extrabold text-slate-900 dark:text-slate-100">ലീഡർബോർഡിൽ നിങ്ങളുടെ പേര് ചേർക്കൂ</div>
+                <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">യഥാർത്ഥ പേര് നൽകിയ പഠിതാക്കൾ മാത്രമാണ് റാങ്ക് പട്ടികയിൽ കാണിക്കുക.</p>
+              </div>
+              <button id="open-lb-name-btn" type="button" class="btn-3d px-4 py-2 rounded-xl bg-[#58CC02] border-b-4 border-[#46A302] text-white font-extrabold text-xs whitespace-nowrap">പേര് നൽകുക</button>
+            </div>
+
             <div id="leaderboard-list" class="space-y-2.5">
-              <div class="text-center py-10 text-slate-400 dark:text-slate-500 text-sm">ലോഡ് ചെയ്യുന്നു...</div>
+              <div class="text-center py-10 text-slate-400 dark:text-slate-500 text-sm">പഠിതാക്കളുടെ വിവരങ്ങൾ ലോഡ് ചെയ്യുന്നു...</div>
             </div>
           </section>
 
@@ -969,6 +986,34 @@
     </div>
   </div>
 
+  <!-- Leaderboard Real-Name Entry Modal -->
+  <div id="leaderboard-name-modal" role="dialog" aria-modal="true" aria-labelledby="lb-name-modal-title" class="hidden fixed inset-0 z-50 bg-slate-900/55 dark:bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 animate-pop">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl shrink-0">🏆</div>
+          <div>
+            <h3 id="lb-name-modal-title" class="text-lg font-extrabold text-slate-900 dark:text-slate-100">ലീഡർബോർഡിൽ ചേരാം</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">യഥാർത്ഥ പേര് നൽകിയ പഠിതാക്കൾ മാത്രം</p>
+          </div>
+        </div>
+        <button id="lb-name-close-btn" type="button" aria-label="അടയ്ക്കുക" class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        നിങ്ങളുടെ സ്കോറും റാങ്കും മറ്റ് പഠിതാക്കളോടൊപ്പം തത്സമയം കാണിക്കാൻ ദയവായി നിങ്ങളുടെ യഥാർത്ഥ പേര് നൽകുക.
+      </p>
+      <div>
+        <label for="lb-name-input" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">നിങ്ങളുടെ പേര്</label>
+        <input id="lb-name-input" type="text" maxlength="25" placeholder="ഉദാ: സജ്ജാദ്, ഫാത്തിമ, ആഇശ..." class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-bold text-sm focus:outline-none focus:border-[#58CC02]" />
+        <p id="lb-name-error" role="alert" class="hidden text-xs font-bold text-rose-600 dark:text-rose-400 mt-1.5"></p>
+      </div>
+      <div class="flex gap-2.5 pt-1">
+        <button id="lb-name-cancel-btn" type="button" class="flex-1 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 font-bold text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">പിന്നീട്</button>
+        <button id="lb-name-save-btn" type="button" class="btn-3d flex-1 py-3 rounded-xl bg-[#58CC02] border-b-4 border-[#46A302] text-white font-extrabold text-sm">സേവ് ചെയ്ത് ചേരുക</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Banner -->
   <div id="toast-banner" class="hidden fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 bg-slate-900 dark:bg-slate-800 text-white border border-transparent dark:border-slate-700 text-sm font-bold px-4 py-3 rounded-xl shadow-lg animate-pop"></div>
 
@@ -1013,6 +1058,209 @@
       return String(str ?? "").replace(/[&<>"']/g, ch => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
       }[ch]));
+    }
+
+    // ================= REAL-USER LEADERBOARD FILTER & DEVICE ID =================
+    const DEVICE_ID_STORAGE_KEY = "arabic_ml_device_id_v1";
+    const INVALID_LEARNER_NAMES = new Set([
+      "പഠിതാവ്",
+      "നിങ്ങൾ",
+      "അജ്ഞാതൻ",
+      "learner",
+      "guest",
+      "anonymous",
+      "anon",
+      "student",
+      "user",
+      "you",
+      "arabic learner",
+      "unnamed",
+      "unknown",
+      "default",
+      "test",
+      "test user",
+      "demo",
+      "demo user",
+      "bot",
+      "admin",
+      "null",
+      "undefined",
+      "n/a",
+      "none",
+      "friend"
+    ]);
+
+    function normalizeLeaderboardName(name) {
+      return String(name ?? "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+    }
+
+    function isValidRealLearnerName(name) {
+      if (typeof name !== "string") return false;
+      const cleaned = name.normalize("NFC").trim().replace(/\s+/g, " ");
+      if (cleaned.length < 2) return false;
+      const normalized = cleaned.toLowerCase();
+      if (INVALID_LEARNER_NAMES.has(normalized)) return false;
+      if (/^[\s._\-–—!@#$%^&*()+=\[\]{};:'",<>/?\\|`~0-9]+$/.test(cleaned)) return false;
+      if (/^(guest|learner|user|student|anon|anonymous|test|demo|bot)[\s_\-#]*\d*$/i.test(cleaned)) return false;
+      return true;
+    }
+
+    function isValidLeaderboardIdentity(id) {
+      if (typeof id !== "string") return false;
+      const trimmed = id.trim();
+      if (!trimmed || trimmed.length < 3) return false;
+      const lower = trimmed.toLowerCase();
+      if (lower === "local" || lower === "local_learner" || lower === "guest" || lower === "anonymous") return false;
+      if (lower.startsWith("seed_") || lower.startsWith("mock_") || lower.startsWith("dummy_") || lower.startsWith("bot_")) return false;
+      return true;
+    }
+
+    function getOrCreateDeviceId() {
+      try {
+        const existing = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+        if (isValidLeaderboardIdentity(existing)) return existing.trim();
+      } catch (e) {}
+      let generated = "";
+      try {
+        if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+          generated = "dev_" + crypto.randomUUID().replace(/-/g, "");
+        }
+      } catch (e) {}
+      if (!generated) {
+        generated = "dev_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 12);
+      }
+      try { localStorage.setItem(DEVICE_ID_STORAGE_KEY, generated); } catch (e) {}
+      return generated;
+    }
+
+    function getCanonicalUserDocId() {
+      if (isValidLeaderboardIdentity(userState.uid)) return String(userState.uid).trim();
+      if (isValidLeaderboardIdentity(userState.deviceId)) return String(userState.deviceId).trim();
+      userState.deviceId = getOrCreateDeviceId();
+      return userState.deviceId;
+    }
+
+    function isValidLeaderboardEntry(entry) {
+      if (!entry || typeof entry !== "object") return false;
+      if (!isValidRealLearnerName(entry.name)) return false;
+      const hasValidId = isValidLeaderboardIdentity(entry.uid) || isValidLeaderboardIdentity(entry.deviceId) || isValidLeaderboardIdentity(entry.id);
+      if (!hasValidId) return false;
+      const xp = Number(entry.xp);
+      if (!Number.isFinite(xp) || xp < 0) return false;
+      return true;
+    }
+
+    function compareLeaderboardPreference(a, b) {
+      if (b.xp !== a.xp) return b.xp - a.xp;
+      if (b.streak !== a.streak) return b.streak - a.streak;
+      if (b.lessonsCount !== a.lessonsCount) return b.lessonsCount - a.lessonsCount;
+      return a.name.localeCompare(b.name);
+    }
+
+    function mergeDuplicateLeaderboardEntries(a, b) {
+      const winner = compareLeaderboardPreference(a, b) <= 0 ? a : b;
+      const other = winner === a ? b : a;
+      return {
+        ...winner,
+        uid: winner.uid || other.uid,
+        deviceId: winner.deviceId || other.deviceId,
+        avatar: winner.avatar || other.avatar || "🧑",
+        xp: Math.max(a.xp, b.xp),
+        streak: Math.max(a.streak, b.streak),
+        lessonsCount: Math.max(a.lessonsCount, b.lessonsCount),
+        lastActive: (winner.lastActive && other.lastActive)
+          ? (winner.lastActive >= other.lastActive ? winner.lastActive : other.lastActive)
+          : (winner.lastActive || other.lastActive),
+        isCurrentUser: Boolean(a.isCurrentUser || b.isCurrentUser)
+      };
+    }
+
+    function deduplicateAndSortLeaderboard(rawEntries, currentUser) {
+      const curUid = isValidLeaderboardIdentity(currentUser?.uid) ? String(currentUser.uid).trim() : "";
+      const curDeviceId = isValidLeaderboardIdentity(currentUser?.deviceId) ? String(currentUser.deviceId).trim() : "";
+      const normalized = [];
+
+      for (const raw of rawEntries || []) {
+        if (!isValidLeaderboardEntry(raw)) continue;
+        const uid = isValidLeaderboardIdentity(raw.uid) ? String(raw.uid).trim() : "";
+        const deviceId = isValidLeaderboardIdentity(raw.deviceId) ? String(raw.deviceId).trim() : "";
+        const id = uid || (isValidLeaderboardIdentity(raw.id) ? String(raw.id).trim() : "") || deviceId;
+        if (!id) continue;
+
+        const completedLen = Array.isArray(raw.completedLessons) ? raw.completedLessons.length : 0;
+        const rawLessonsCount = Number(raw.lessonsCount);
+        const lessonsCount = Number.isFinite(rawLessonsCount) ? Math.max(0, Math.floor(rawLessonsCount)) : completedLen;
+
+        const isMe = Boolean(
+          raw.isCurrentUser ||
+          (curUid && (uid === curUid || id === curUid)) ||
+          (curDeviceId && (deviceId === curDeviceId || id === curDeviceId))
+        );
+
+        normalized.push({
+          id,
+          uid: uid || id,
+          ...(deviceId ? { deviceId } : {}),
+          name: String(raw.name).trim().replace(/\s+/g, " "),
+          avatar: typeof raw.avatar === "string" && raw.avatar.trim() ? raw.avatar.trim() : "🧑",
+          xp: Math.max(0, Math.floor(Number(raw.xp))),
+          streak: Math.max(1, Math.floor(Number(raw.streak) || 1)),
+          lessonsCount,
+          lastActive: typeof raw.lastActive === "string" ? raw.lastActive : (typeof raw.updatedAt === "string" ? raw.updatedAt : ""),
+          isCurrentUser: isMe
+        });
+      }
+
+      // Pass 1: Deduplicate by uid / id
+      const byUid = new Map();
+      for (const entry of normalized) {
+        const key = entry.uid || entry.id;
+        const prev = byUid.get(key);
+        byUid.set(key, prev ? mergeDuplicateLeaderboardEntries(prev, entry) : entry);
+      }
+
+      // Pass 2: Deduplicate by persistent deviceId (same device across auth sessions)
+      const byDevice = new Map();
+      const withoutDevice = [];
+      for (const entry of byUid.values()) {
+        if (entry.deviceId) {
+          const prev = byDevice.get(entry.deviceId);
+          byDevice.set(entry.deviceId, prev ? mergeDuplicateLeaderboardEntries(prev, entry) : entry);
+        } else {
+          withoutDevice.push(entry);
+        }
+      }
+
+      // Pass 3: Collapse legacy pre-deviceId duplicates sharing exact normalized name,
+      // while NEVER merging two distinct real learners who have different deviceIds.
+      const withDeviceByName = new Map();
+      for (const entry of byDevice.values()) {
+        const nameKey = normalizeLeaderboardName(entry.name);
+        const prev = withDeviceByName.get(nameKey);
+        if (!prev || compareLeaderboardPreference(entry, prev) < 0) {
+          withDeviceByName.set(nameKey, entry);
+        }
+      }
+
+      const legacyByName = new Map();
+      for (const legacy of withoutDevice) {
+        const nameKey = normalizeLeaderboardName(legacy.name);
+        const activeMatch = withDeviceByName.get(nameKey);
+        if (activeMatch) {
+          const merged = mergeDuplicateLeaderboardEntries(activeMatch, legacy);
+          if (merged.deviceId) {
+            byDevice.set(merged.deviceId, merged);
+            withDeviceByName.set(nameKey, merged);
+          }
+          continue;
+        }
+        const prevLegacy = legacyByName.get(nameKey);
+        legacyByName.set(nameKey, prevLegacy ? mergeDuplicateLeaderboardEntries(prevLegacy, legacy) : legacy);
+      }
+
+      const result = [...byDevice.values(), ...legacyByName.values()];
+      result.sort(compareLeaderboardPreference);
+      return result;
     }
 
     // ================= 28 ARABIC LETTERS + HARAKAT =================
@@ -4086,7 +4334,7 @@
     const JUMP_TEST_HEARTS = 3;
 
     let userState = {
-      uid: null, name: "", avatar: "🧕", xp: 0, streak: 1, hearts: 5,
+      uid: null, deviceId: getOrCreateDeviceId(), name: "", avatar: "🧕", xp: 0, streak: 1, hearts: 5,
       completedLessons: [], legendaryLessons: [], lastActiveDate: new Date().toDateString(),
       soundEnabled: true, activeTab: "path", currentUnitId: "u1"
     };
@@ -4843,12 +5091,22 @@
 
     function loadLocalState() {
       const autostart = new URLSearchParams(window.location.search).get("autostart") === "1";
+      userState.deviceId = getOrCreateDeviceId();
       let saved = null;
       try { saved = localStorage.getItem(STORAGE_KEY); } catch (e) {}
       if (saved) {
         try {
           userState = { ...userState, ...JSON.parse(saved) };
         } catch (e) {}
+        if (!isValidLeaderboardIdentity(userState.deviceId)) {
+          userState.deviceId = getOrCreateDeviceId();
+        }
+        // Purge any previously stored placeholder/dummy names like "പഠിതാവ്"
+        if (!isValidRealLearnerName(userState.name)) {
+          userState.name = "";
+        } else {
+          userState.name = String(userState.name).trim().replace(/\s+/g, " ");
+        }
         userState.completedLessons = migrateLegacyCompletedIds(userState.completedLessons);
         userState.legendaryLessons = Array.isArray(userState.legendaryLessons) ? userState.legendaryLessons : [];
         userState.activeTab = normalizeAppTab(userState.activeTab);
@@ -4857,10 +5115,10 @@
           userState.currentUnitId = resolveCurrentUnitIdFromCompleted(userState.completedLessons);
         }
         checkStreak();
-        return Boolean(userState.name);
+        return isValidRealLearnerName(userState.name) || autostart;
       }
       if (autostart) {
-        userState.name = "അഹമ്മദ്";
+        userState.name = "";
         userState.activeTab = "path";
         userState.currentUnitId = resolveCurrentUnitIdFromCompleted(userState.completedLessons);
         persistLocalStateSync();
@@ -4880,24 +5138,55 @@
       }
     }
 
-    async function saveState() {
+    let authInFlightPromise = null;
+
+    async function saveState(options = {}) {
+      const skipAuthEnsure = Boolean(options && options.skipAuthEnsure);
+      userState.deviceId = isValidLeaderboardIdentity(userState.deviceId) ? userState.deviceId : getOrCreateDeviceId();
       userState.currentUnitId = resolveCurrentUnitIdFromCompleted(userState.completedLessons);
       persistLocalStateSync();
       updateStatsUI();
-      if (db && fbApi && userState.uid && userState.name) {
+
+      // Never sync unnamed or placeholder users ("പഠിതാവ്", "Guest", "Learner", etc.) to Firestore
+      if (!isValidRealLearnerName(userState.name)) {
+        return;
+      }
+
+      if ((!db || !fbApi || !userState.uid) && !skipAuthEnsure) {
+        await ensureFirebaseAuth();
+      }
+
+      if (db && fbApi) {
+        const docId = getCanonicalUserDocId();
+        if (!docId) return;
+        const nowIso = new Date().toISOString();
+        const cleanName = String(userState.name).trim().replace(/\s+/g, " ");
         try {
-          await fbApi.setDoc(fbApi.doc(db, "users", userState.uid), {
-            name: userState.name, avatar: userState.avatar, xp: userState.xp,
-            streak: userState.streak, hearts: userState.hearts,
-            completedLessons: userState.completedLessons,
-            legendaryLessons: userState.legendaryLessons || [],
+          await fbApi.setDoc(fbApi.doc(db, "users", docId), {
+            uid: docId,
+            deviceId: userState.deviceId,
+            name: cleanName,
+            avatar: userState.avatar || "🧕",
+            xp: Math.max(0, Math.floor(Number(userState.xp) || 0)),
+            streak: Math.max(1, Math.floor(Number(userState.streak) || 1)),
+            hearts: Number.isFinite(Number(userState.hearts)) ? Number(userState.hearts) : 5,
+            lessonsCount: Array.isArray(userState.completedLessons) ? userState.completedLessons.length : 0,
+            completedLessons: Array.isArray(userState.completedLessons) ? userState.completedLessons : [],
+            legendaryLessons: Array.isArray(userState.legendaryLessons) ? userState.legendaryLessons : [],
             currentUnitId: userState.currentUnitId,
             activeTab: userState.activeTab,
-            lastActiveDate: userState.lastActiveDate, updatedAt: new Date().toISOString()
+            lastActiveDate: userState.lastActiveDate,
+            lastActive: nowIso,
+            updatedAt: nowIso
           }, { merge: true });
         } catch (err) {
           console.warn("Firestore sync offline:", err);
         }
+      }
+
+      const lbTab = document.getElementById("tab-leaderboard");
+      if (lbTab && !lbTab.classList.contains("hidden")) {
+        renderLeaderboardList(leaderboardCachedRemote);
       }
     }
 
@@ -4922,18 +5211,21 @@
         const prevLegCount = (userState.legendaryLessons || []).length;
         const nextXp = Math.max(Number(userState.xp) || 0, Number(cloud.xp) || 0);
         const nextStreak = Math.max(Number(userState.streak) || 1, Number(cloud.streak) || 1);
+        const cloudRealName = isValidRealLearnerName(cloud.name) ? String(cloud.name).trim().replace(/\s+/g, " ") : "";
+        const adoptCloudName = !isValidRealLearnerName(userState.name) && Boolean(cloudRealName);
         const changed =
           mergedCompleted.length > prevCount ||
           mergedLegendary.length > prevLegCount ||
           nextXp !== userState.xp ||
-          nextStreak !== userState.streak;
+          nextStreak !== userState.streak ||
+          adoptCloudName;
 
         if (changed) {
           userState.completedLessons = mergedCompleted;
           userState.legendaryLessons = mergedLegendary;
           userState.xp = nextXp;
           userState.streak = nextStreak;
-          if (!userState.name && cloud.name) userState.name = cloud.name;
+          if (adoptCloudName) userState.name = cloudRealName;
           if (cloud.avatar && !userState.avatar) userState.avatar = cloud.avatar;
           userState.currentUnitId = resolveCurrentUnitIdFromCompleted(mergedCompleted);
           persistLocalStateSync();
@@ -4952,31 +5244,54 @@
     }
 
     async function ensureFirebaseAuth() {
-      const ready = await initFirebase();
-      if (!ready || !auth || !fbApi) return null;
-      return new Promise(resolve => {
-        let settled = false;
-        const finish = (val) => { if (!settled) { settled = true; resolve(val); } };
-        const timer = setTimeout(() => finish(null), 4000);
-        const unsub = fbApi.onAuthStateChanged(auth, async user => {
-          unsub();
-          clearTimeout(timer);
-          if (user) {
-            userState.uid = user.uid;
-            await syncCloudProgressFromFirestore(user.uid);
-            saveState();
-            finish(user);
-          } else {
-            try {
-              const cred = await fbApi.signInAnonymously(auth);
-              userState.uid = cred.user.uid;
-              await syncCloudProgressFromFirestore(cred.user.uid);
-              saveState();
-              finish(cred.user);
-            } catch (e) { finish(null); }
-          }
+      if (auth && auth.currentUser && auth.currentUser.uid) {
+        userState.uid = auth.currentUser.uid;
+        return auth.currentUser;
+      }
+      if (authInFlightPromise) return authInFlightPromise;
+
+      authInFlightPromise = (async () => {
+        const ready = await initFirebase();
+        if (!ready || !auth || !fbApi) return null;
+        return new Promise(resolve => {
+          let settled = false;
+          const finish = (val) => { if (!settled) { settled = true; resolve(val); } };
+          const timer = setTimeout(() => finish(null), 5000);
+          const unsub = fbApi.onAuthStateChanged(auth, async user => {
+            unsub();
+            clearTimeout(timer);
+            const previousLocalUid = isValidLeaderboardIdentity(userState.uid) ? String(userState.uid).trim() : null;
+            let activeUser = user;
+            if (!activeUser) {
+              try {
+                const cred = await fbApi.signInAnonymously(auth);
+                activeUser = cred.user;
+              } catch (e) {
+                finish(null);
+                return;
+              }
+            }
+            if (activeUser && activeUser.uid) {
+              if (previousLocalUid && previousLocalUid !== activeUser.uid) {
+                await syncCloudProgressFromFirestore(previousLocalUid);
+              }
+              userState.uid = activeUser.uid;
+              await syncCloudProgressFromFirestore(activeUser.uid);
+              persistLocalStateSync();
+              if (isValidRealLearnerName(userState.name)) {
+                await saveState({ skipAuthEnsure: true });
+              }
+              finish(activeUser);
+            } else {
+              finish(null);
+            }
+          });
         });
+      })().finally(() => {
+        authInFlightPromise = null;
       });
+
+      return authInFlightPromise;
     }
 
     // ================= ONBOARDING =================
@@ -4990,18 +5305,29 @@
     });
 
     function completeOnboarding(takePlacement) {
-      const nameVal = document.getElementById("onboarding-name").value.trim();
+      const nameVal = document.getElementById("onboarding-name").value.trim().replace(/\s+/g, " ");
       const err = document.getElementById("name-error");
-      if (!nameVal) { err.classList.remove("hidden"); playTone("wrong"); return; }
+      if (!nameVal) {
+        err.textContent = "ദയവായി നിങ്ങളുടെ യഥാർത്ഥ പേര് നൽകുക!";
+        err.classList.remove("hidden");
+        playTone("wrong");
+        return;
+      }
+      if (!isValidRealLearnerName(nameVal)) {
+        err.textContent = '"പഠിതാവ്", "Guest", "Learner" പോലുള്ള പേരുകൾക്ക് പകരം നിങ്ങളുടെ യഥാർത്ഥ പേര് നൽകുക!';
+        err.classList.remove("hidden");
+        playTone("wrong");
+        return;
+      }
       err.classList.add("hidden"); playTone("tap");
       userState.name = nameVal; userState.avatar = selectedAvatar;
+      userState.deviceId = getOrCreateDeviceId();
       userState.lastActiveDate = new Date().toDateString();
       document.getElementById("onboarding-screen").classList.add("hidden");
-      saveState();
       renderLearningPath();
       if (takePlacement) startPlacementTest();
       else scheduleScrollToActiveLesson("smooth");
-      ensureFirebaseAuth();
+      saveState();
     }
     document.getElementById("start-basics-btn").addEventListener("click", () => completeOnboarding(false));
     document.getElementById("start-placement-btn").addEventListener("click", () => completeOnboarding(true));
@@ -5745,43 +6071,240 @@
       });
     });
 
-    // ================= LEADERBOARD =================
-    async function loadLeaderboard() {
+    // ================= LIVE REAL-USER LEADERBOARD (FIRESTORE ONSNAPSHOT) =================
+    let leaderboardUnsubscribe = null;
+    let leaderboardCachedRemote = [];
+    let leaderboardHasLoadedOnce = false;
+    let leaderboardPromptDismissed = false;
+
+    function openLeaderboardNameModal() {
+      const modal = document.getElementById("leaderboard-name-modal");
+      const input = document.getElementById("lb-name-input");
+      const errEl = document.getElementById("lb-name-error");
+      if (!modal || !input) return;
+      input.value = isValidRealLearnerName(userState.name) ? userState.name : "";
+      if (errEl) { errEl.textContent = ""; errEl.classList.add("hidden"); }
+      modal.classList.remove("hidden");
+      setTimeout(() => input.focus(), 40);
+    }
+
+    function closeLeaderboardNameModal(markDismissed = true) {
+      const modal = document.getElementById("leaderboard-name-modal");
+      if (modal) modal.classList.add("hidden");
+      if (markDismissed) leaderboardPromptDismissed = true;
+    }
+
+    async function saveLeaderboardModalName() {
+      const input = document.getElementById("lb-name-input");
+      const errEl = document.getElementById("lb-name-error");
+      const val = (input ? input.value : "").trim().replace(/\s+/g, " ");
+      if (!val) {
+        if (errEl) {
+          errEl.textContent = "ദയവായി നിങ്ങളുടെ യഥാർത്ഥ പേര് നൽകുക.";
+          errEl.classList.remove("hidden");
+        }
+        playTone("wrong");
+        return;
+      }
+      if (!isValidRealLearnerName(val)) {
+        if (errEl) {
+          errEl.textContent = '"പഠിതാവ്", "Guest", "Learner" പോലുള്ള പൊതുവായ പേരുകൾ ഉപയോഗിക്കരുത് — നിങ്ങളുടെ യഥാർത്ഥ പേര് നൽകുക.';
+          errEl.classList.remove("hidden");
+        }
+        playTone("wrong");
+        return;
+      }
+      if (errEl) errEl.classList.add("hidden");
+      userState.name = val;
+      userState.deviceId = getOrCreateDeviceId();
+      leaderboardPromptDismissed = false;
+      closeLeaderboardNameModal(false);
+      playTone("correct");
+      await saveState();
+      renderLeaderboardList(leaderboardCachedRemote);
+      showToast("പേര് സേവ് ചെയ്തു! ലീഡർബോർഡിൽ ചേർത്തിരിക്കുന്നു.");
+    }
+
+    document.getElementById("lb-name-save-btn")?.addEventListener("click", () => saveLeaderboardModalName());
+    document.getElementById("lb-name-cancel-btn")?.addEventListener("click", () => closeLeaderboardNameModal(true));
+    document.getElementById("lb-name-close-btn")?.addEventListener("click", () => closeLeaderboardNameModal(true));
+    document.getElementById("lb-name-input")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") saveLeaderboardModalName();
+      if (e.key === "Escape") closeLeaderboardNameModal(true);
+    });
+    document.getElementById("open-lb-name-btn")?.addEventListener("click", () => {
+      playTone("tap");
+      openLeaderboardNameModal();
+    });
+
+    function renderLeaderboardList(remoteRows) {
       const listEl = document.getElementById("leaderboard-list");
-      listEl.innerHTML = `<div class="text-center py-8 text-slate-400 dark:text-slate-500 text-sm">റാങ്ക് പട്ടിക ലോഡ് ചെയ്യുന്നു...</div>`;
-      await initFirebase();
-      let users = [];
-      if (db && fbApi) {
-        try {
-          const snap = await fbApi.getDocs(fbApi.query(fbApi.collection(db, "users"), fbApi.orderBy("xp", "desc"), fbApi.limit(30)));
-          snap.forEach(d => users.push({ id: d.id, ...d.data() }));
-        } catch (e) { console.warn("Leaderboard offline fallback:", e); }
+      const countBadge = document.getElementById("leaderboard-count-badge");
+      const rankBadge = document.getElementById("leaderboard-user-rank-badge");
+      const rankVal = document.getElementById("leaderboard-user-rank-val");
+      const namePrompt = document.getElementById("leaderboard-name-prompt");
+      if (!listEl) return;
+
+      const hasRealName = isValidRealLearnerName(userState.name);
+      if (namePrompt) {
+        namePrompt.classList.toggle("hidden", hasRealName);
       }
-      if (!users.some(u => u.id === userState.uid)) {
-        users.push({ id: userState.uid || "local", name: userState.name || "നിങ്ങൾ", avatar: userState.avatar, xp: userState.xp, streak: userState.streak });
-        users.sort((a, b) => (b.xp || 0) - (a.xp || 0));
+
+      const candidates = Array.isArray(remoteRows) ? remoteRows.map(r => ({ ...r, isCurrentUser: false })) : [];
+      const myDocId = getCanonicalUserDocId();
+      if (hasRealName && myDocId && Number.isFinite(Number(userState.xp)) && Number(userState.xp) >= 0) {
+        candidates.push({
+          id: myDocId,
+          uid: myDocId,
+          deviceId: userState.deviceId,
+          name: String(userState.name).trim().replace(/\s+/g, " "),
+          avatar: userState.avatar || "🧕",
+          xp: Math.max(0, Math.floor(Number(userState.xp))),
+          streak: Math.max(1, Math.floor(Number(userState.streak) || 1)),
+          lessonsCount: Array.isArray(userState.completedLessons) ? userState.completedLessons.length : 0,
+          lastActive: new Date().toISOString(),
+          isCurrentUser: true
+        });
       }
+
+      const entries = deduplicateAndSortLeaderboard(candidates, {
+        uid: userState.uid || myDocId,
+        deviceId: userState.deviceId
+      });
+
+      if (countBadge) {
+        countBadge.textContent = `തത്സമയ പഠന ലീഗ് · ${entries.length} യഥാർത്ഥ പഠിതാക്കൾ`;
+      }
+
+      const myRank = entries.findIndex(e => e.isCurrentUser) + 1;
+      if (rankBadge && rankVal) {
+        if (myRank > 0) {
+          rankVal.textContent = `#${myRank}`;
+          rankBadge.classList.remove("hidden");
+        } else {
+          rankBadge.classList.add("hidden");
+        }
+      }
+
+      if (!leaderboardHasLoadedOnce && entries.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-10 text-slate-400 dark:text-slate-500 text-sm">പഠിതാക്കളുടെ വിവരങ്ങൾ ലോഡ് ചെയ്യുന്നു...</div>`;
+        return;
+      }
+
+      if (entries.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 text-center space-y-2.5">
+            <div class="text-3xl" aria-hidden="true">🏆</div>
+            <div class="text-sm font-extrabold text-slate-800 dark:text-slate-100">ഇതുവരെ ആരും ലീഡർബോർഡിൽ ചേർന്നിട്ടില്ല</div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">നിങ്ങളുടെ യഥാർത്ഥ പേര് നൽകി പാഠങ്ങൾ പഠിച്ചു തുടങ്ങൂ — തത്സമയം റാങ്ക് പട്ടികയിൽ എത്താം.</p>
+          </div>`;
+        return;
+      }
+
       listEl.innerHTML = "";
-      users.forEach((u, i) => {
-        const isMe = u.id === userState.uid || (u.id === "local" && !userState.uid);
-        const badges = ["🥇", "🥈", "🥉"];
-        const rankHtml = i < 3 ? `<span class="text-2xl">${badges[i]}</span>` : `<span class="font-extrabold text-slate-500 dark:text-slate-400 w-7 text-center font-latin">${i + 1}</span>`;
+      const badges = ["🥇", "🥈", "🥉"];
+      entries.forEach((u, i) => {
+        const isMe = Boolean(u.isCurrentUser);
+        const rankHtml = i < 3
+          ? `<span class="text-2xl" aria-label="റാങ്ക് ${i + 1}">${badges[i]}</span>`
+          : `<span class="font-extrabold text-slate-500 dark:text-slate-400 w-7 text-center font-latin tabular-nums">${i + 1}</span>`;
         const row = document.createElement("div");
-        row.className = `flex items-center justify-between p-4 rounded-2xl border-2 ${isMe ? "bg-green-50 dark:bg-emerald-950/45 border-[#58CC02] dark:border-emerald-500" : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"}`;
+        row.className = `flex items-center justify-between gap-3 p-4 rounded-2xl border-2 ${isMe ? "bg-green-50 dark:bg-emerald-950/45 border-[#58CC02] dark:border-emerald-500" : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"}`;
         row.innerHTML = `
           <div class="flex items-center gap-3 min-w-0">
             ${rankHtml}
             <div class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xl shrink-0">${escapeHtml(u.avatar || "🧑")}</div>
             <div class="min-w-0">
-              <div class="font-extrabold text-sm text-slate-900 dark:text-slate-100 truncate">${escapeHtml(u.name || "പഠിതാവ്")} ${isMe ? '<span class="text-xs text-[#357A00] dark:text-emerald-400 ml-1">· നിങ്ങൾ</span>' : ""}</div>
-              <div class="text-xs text-slate-500 dark:text-slate-400 font-latin">🔥 ${Number(u.streak) || 1} ദിവസം</div>
+              <div class="font-extrabold text-sm text-slate-900 dark:text-slate-100 truncate">${escapeHtml(u.name)} ${isMe ? '<span class="text-xs text-[#357A00] dark:text-emerald-400 ml-1">· നിങ്ങൾ</span>' : ""}</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 font-latin tabular-nums">🔥 ${u.streak} ദിവസം · ${u.lessonsCount} പാഠങ്ങൾ</div>
             </div>
           </div>
-          <div class="font-extrabold text-amber-600 dark:text-amber-400 text-sm font-latin shrink-0">${Number(u.xp) || 0} XP</div>`;
+          <div class="font-extrabold text-amber-600 dark:text-amber-400 text-sm font-latin tabular-nums shrink-0">${u.xp} XP</div>`;
         listEl.appendChild(row);
       });
     }
-    document.getElementById("refresh-lb-btn").addEventListener("click", () => { playTone("tap"); loadLeaderboard(); });
+
+    async function subscribeLiveLeaderboard() {
+      if (leaderboardUnsubscribe) return;
+      const ready = await initFirebase();
+      if (!ready || !db || !fbApi) {
+        leaderboardHasLoadedOnce = true;
+        renderLeaderboardList(leaderboardCachedRemote);
+        return;
+      }
+      await ensureFirebaseAuth();
+      if (leaderboardUnsubscribe) return;
+
+      const handleSnap = (snap) => {
+        const rows = [];
+        snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
+        leaderboardCachedRemote = rows;
+        leaderboardHasLoadedOnce = true;
+        renderLeaderboardList(rows);
+      };
+
+      const attachUnorderedFallback = () => {
+        try {
+          leaderboardUnsubscribe = fbApi.onSnapshot(
+            fbApi.collection(db, "users"),
+            handleSnap,
+            (err) => {
+              console.warn("Leaderboard live listener fallback error:", err);
+              leaderboardHasLoadedOnce = true;
+              renderLeaderboardList(leaderboardCachedRemote);
+            }
+          );
+        } catch (err) {
+          leaderboardHasLoadedOnce = true;
+          renderLeaderboardList(leaderboardCachedRemote);
+        }
+      };
+
+      try {
+        const q = fbApi.query(fbApi.collection(db, "users"), fbApi.orderBy("xp", "desc"));
+        leaderboardUnsubscribe = fbApi.onSnapshot(q, handleSnap, () => {
+          if (leaderboardUnsubscribe) {
+            leaderboardUnsubscribe();
+            leaderboardUnsubscribe = null;
+          }
+          attachUnorderedFallback();
+        });
+      } catch (e) {
+        attachUnorderedFallback();
+      }
+    }
+
+    async function loadLeaderboard(forceRefresh = false) {
+      if (!isValidRealLearnerName(userState.name) && !leaderboardPromptDismissed) {
+        openLeaderboardNameModal();
+      }
+      renderLeaderboardList(leaderboardCachedRemote);
+      await subscribeLiveLeaderboard();
+
+      if (forceRefresh) {
+        if (isValidRealLearnerName(userState.name)) {
+          await saveState();
+        }
+        if (db && fbApi) {
+          try {
+            let snap;
+            try {
+              snap = await fbApi.getDocs(fbApi.query(fbApi.collection(db, "users"), fbApi.orderBy("xp", "desc")));
+            } catch {
+              snap = await fbApi.getDocs(fbApi.collection(db, "users"));
+            }
+            const rows = [];
+            snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
+            leaderboardCachedRemote = rows;
+            leaderboardHasLoadedOnce = true;
+            renderLeaderboardList(rows);
+          } catch (e) {
+            console.warn("Leaderboard manual refresh skipped:", e);
+          }
+        }
+      }
+    }
+    document.getElementById("refresh-lb-btn").addEventListener("click", () => { playTone("tap"); loadLeaderboard(true); });
 
     // ================= LESSON / TEST ENGINE =================
     function shuffleArray(arr) {
@@ -12962,11 +13485,11 @@
       document.getElementById("rail-bar").style.width = `${pct}%`;
       document.getElementById("rail-lessons-text").textContent = `${done} / ${total} ഘട്ടങ്ങൾ പൂർത്തിയായി`;
       document.getElementById("side-avatar").textContent = userState.avatar;
-      document.getElementById("side-name").textContent = userState.name || "പഠിതാവ്";
+      document.getElementById("side-name").textContent = isValidRealLearnerName(userState.name) ? userState.name : "പേര് നൽകുക";
       document.getElementById("side-progress").textContent = `${userState.xp} XP · ${done} / ${total}`;
 
       document.getElementById("profile-avatar").textContent = userState.avatar;
-      document.getElementById("profile-name").textContent = userState.name || "പഠിതാവ്";
+      document.getElementById("profile-name").textContent = isValidRealLearnerName(userState.name) ? userState.name : "പേര് നൽകുക";
       document.getElementById("profile-uid").textContent = userState.uid ? `Cloud ID: ${userState.uid.slice(0, 8)}...` : "Offline Mode";
       document.getElementById("prof-streak").textContent = userState.streak;
       document.getElementById("prof-xp").textContent = userState.xp;
@@ -13055,9 +13578,15 @@
       document.getElementById("profile-name-view").classList.remove("hidden");
     });
     document.getElementById("save-name-btn").addEventListener("click", () => {
-      const val = document.getElementById("edit-name-input").value.trim();
-      if (!val) return;
-      userState.name = val; saveState();
+      const val = document.getElementById("edit-name-input").value.trim().replace(/\s+/g, " ");
+      if (!val || !isValidRealLearnerName(val)) {
+        playTone("wrong");
+        showToast('"പഠിതാവ്", "Guest" പോലുള്ള പേരുകൾക്ക് പകരം യഥാർത്ഥ പേര് നൽകുക!');
+        return;
+      }
+      userState.name = val;
+      leaderboardPromptDismissed = false;
+      saveState();
       document.getElementById("profile-name-edit").classList.add("hidden");
       document.getElementById("profile-name-view").classList.remove("hidden");
       showToast("പേര് അപ്‌ഡേറ്റ് ചെയ്തിരിക്കുന്നു!");
@@ -13088,7 +13617,8 @@
 
     // Android Hardware / Gesture Back Button Handler
     window.addEventListener("popstate", () => {
-      if (!document.getElementById("guidebook-modal").classList.contains("hidden")) closeGuidebookModal();
+      if (!document.getElementById("leaderboard-name-modal").classList.contains("hidden")) closeLeaderboardNameModal(true);
+      else if (!document.getElementById("guidebook-modal").classList.contains("hidden")) closeGuidebookModal();
       else if (!document.getElementById("chest-modal").classList.contains("hidden")) closeChestModal();
       else if (!document.getElementById("video-call-modal").classList.contains("hidden")) closeVideoCallModal();
       else if (!document.getElementById("story-modal").classList.contains("hidden")) closeStoryModal();
@@ -13117,7 +13647,6 @@
       let hasProfile = loadLocalState();
       const autoStart = new URLSearchParams(window.location.search).get("autostart") === "1";
       if (!hasProfile && autoStart) {
-        userState.name = userState.name || "പഠിതാവ്";
         userState.avatar = userState.avatar || "🧕";
         persistLocalStateSync();
         hasProfile = true;
@@ -13133,7 +13662,10 @@
         const savedTab = normalizeAppTab(userState.activeTab);
         switchTab(savedTab, { silent: true, scrollBehavior: "auto" });
         await ensureFirebaseAuth();
-        saveState();
+        if (isValidRealLearnerName(userState.name)) {
+          await saveState({ skipAuthEnsure: true });
+        }
+        subscribeLiveLeaderboard();
       }
     }
     initApp();

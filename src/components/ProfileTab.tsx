@@ -14,7 +14,12 @@ import {
 } from 'lucide-react';
 import { AVATAR_OPTIONS, UNITS } from '../data/curriculum';
 import type { UserState } from '../types/learning';
-import { getAllLessonIds, MAX_HEARTS, resolveUnitTheme } from '../utils/learningEngine';
+import {
+  getAllLessonIds,
+  isValidRealLearnerName,
+  MAX_HEARTS,
+  resolveUnitTheme,
+} from '../utils/learningEngine';
 import { playTone } from '../utils/audio';
 
 interface ProfileTabProps {
@@ -44,9 +49,13 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   const totalLessons = getAllLessonIds(UNITS).length;
 
   const handleSaveName = () => {
-    const trimmed = draftName.trim();
+    const trimmed = draftName.trim().replace(/\s+/g, ' ');
     if (!trimmed) {
       setNameError('പേര് ഒഴിഞ്ഞുകിടക്കാൻ പാടില്ല');
+      return;
+    }
+    if (!isValidRealLearnerName(trimmed)) {
+      setNameError('"പഠിതാവ്", "Guest", "Learner" പോലുള്ള പേരുകൾക്ക് പകരം നിങ്ങളുടെ യഥാർത്ഥ പേര് നൽകുക');
       return;
     }
     setNameError(null);
