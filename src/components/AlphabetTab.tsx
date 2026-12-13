@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Loader2, Search, Turtle, Volume2, X } from 'lucide-react';
 import { ARABIC_ALPHABET } from '../data/curriculum';
 import { UNITS_51_TO_55_VOCABULARY } from '../data/units51to55';
+import { UNITS_56_TO_60_VOCABULARY } from '../data/units56to60';
 import type { ArabicLetter, VowelMode } from '../types/learning';
 import { getLetterDisplay } from '../utils/learningEngine';
 import {
@@ -28,13 +29,20 @@ const VOWEL_TABS: { id: VowelMode; label: string; sample: string; note: string }
   { id: 'tanween', label: 'തൻവീൻ ( ً )', sample: 'بًا تًا', note: "ഇരട്ട ഫത്ഹ് — 'അൻ' ശബ്ദം" },
 ];
 
+const ALL_ADVANCED_VOCABULARY = [...UNITS_51_TO_55_VOCABULARY, ...UNITS_56_TO_60_VOCABULARY];
+
 const VOCAB_UNIT_FILTERS: { unit: number | 'all'; label: string }[] = [
-  { unit: 'all', label: 'എല്ലാം (90)' },
+  { unit: 'all', label: `എല്ലാം (${ALL_ADVANCED_VOCABULARY.length})` },
   { unit: 51, label: 'U51 കായികം' },
   { unit: 52, label: 'U52 കൃഷി & സമുദ്രം' },
   { unit: 53, label: 'U53 സിനിമ & നാടകം' },
   { unit: 54, label: 'U54 സന്നദ്ധസേവനം' },
   { unit: 55, label: 'U55 പുരാവസ്തു' },
+  { unit: 56, label: 'U56 ഏവിയേഷൻ & സമുദ്രം' },
+  { unit: 57, label: 'U57 കരകൗശലം & സുഗന്ധം' },
+  { unit: 58, label: 'U58 സൈബർ & മാധ്യമം' },
+  { unit: 59, label: 'U59 ഭൂവിജ്ഞാനീയം & ഊർജ്ജം' },
+  { unit: 60, label: 'U60 വന്യജീവി & സസ്യശാസ്ത്രം' },
 ];
 
 export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
@@ -63,7 +71,7 @@ export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
 
   const filteredVocab = useMemo(() => {
     const q = vocabSearch.trim().toLowerCase();
-    return UNITS_51_TO_55_VOCABULARY.filter((item) => {
+    return ALL_ADVANCED_VOCABULARY.filter((item) => {
       if (vocabUnitFilter !== 'all' && item.unitNumber !== vocabUnitFilter) return false;
       if (!q) return true;
       return (
@@ -95,12 +103,12 @@ export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50">
             {subView === 'letters'
               ? 'അറബി അക്ഷരമാലയും ഹറകത്തുകളും'
-              : 'നൂതന അറബി പദശേഖരം · യൂണിറ്റ് 51–55'}
+              : 'നൂതന അറബി പദശേഖരം · യൂണിറ്റ് 51–60'}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
             {subView === 'letters'
               ? 'ഉച്ചാരണം കേൾക്കാൻ ഓരോ അക്ഷരത്തിലും തൊടുക · വലത്തുനിന്ന് ഇടത്തോട്ട് (RTL) വായിക്കാം'
-              : 'കായികം, കൃഷി, സിനിമ, സന്നദ്ധസേവനം, പുരാവസ്തുശാസ്ത്രം എന്നീ 5 നൂതന മേഖലകളിലെ 90 ഹറകത്തുള്ള പദങ്ങൾ'}
+              : 'കായികം, കൃഷി, സിനിമ, സന്നദ്ധസേവനം, പുരാവസ്തു, ഏവിയേഷൻ, കരകൗശലം, സൈബർ സുരക്ഷ, ഭൂവിജ്ഞാനീയം, വന്യജീവി എന്നീ 10 നൂതന മേഖലകളിലെ 180 ഹറകത്തുള്ള പദങ്ങൾ'}
           </p>
         </div>
 
@@ -140,7 +148,7 @@ export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
-            നൂതന പദങ്ങൾ · U51–55 ({UNITS_51_TO_55_VOCABULARY.length})
+            നൂതന പദങ്ങൾ · U51–60 ({ALL_ADVANCED_VOCABULARY.length})
           </button>
         </div>
       </div>

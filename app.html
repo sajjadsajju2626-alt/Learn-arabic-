@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ml">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>മലയാളത്തിലൂടെ അറബി പഠിക്കാം | Learn Arabic</title>
+    <meta
+      name="description"
+      content="കളികളിലൂടെയും ക്വിസുകളിലൂടെയും മലയാളത്തിലൂടെ എളുപ്പത്തിൽ അറബി ഭാഷ, അക്ഷരമാല, ഹറകത്തുകൾ, സംഭാഷണങ്ങൾ എന്നിവ പഠിക്കാം."
+    />
+    <meta property="og:title" content="മലയാളത്തിലൂടെ അറബി പഠിക്കാം | Learn Arabic" />
+    <meta
+      property="og:description"
+      content="കളികളിലൂടെയും ക്വിസുകളിലൂടെയും മലയാളത്തിലൂടെ എളുപ്പത്തിൽ അറബി ഭാഷ, അക്ഷരമാല, ഹറകത്തുകൾ, സംഭാഷണങ്ങൾ എന്നിവ പഠിക്കാം."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@500;700;800&family=Noto+Sans+Malayalam:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          if (window.localStorage.getItem('arabic_ml_theme_v1') === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+
+        function showFatalFallback(detail) {
+          try {
+            var root = document.getElementById('root');
+            if (window.__ARABIC_APP_MOUNTED__ && root && root.childElementCount > 0) {
+              return;
+            }
+            var box = document.getElementById('global-error-fallback');
+            var msgEl = document.getElementById('global-error-detail');
+            if (box) {
+              box.style.display = 'flex';
+            }
+            if (msgEl && detail) {
+              msgEl.textContent = String(detail).slice(0, 260);
+            }
+          } catch (err) {}
+        }
+
+        window.addEventListener('error', function (event) {
+          var detail =
+            (event && event.message) ||
+            (event && event.error && event.error.message) ||
+            'Script failed to load.';
+          showFatalFallback(detail);
+        });
+
+        window.addEventListener('unhandledrejection', function (event) {
+          var reason = event && event.reason;
+          var detail =
+            (reason && reason.message) ||
+            (typeof reason === 'string' ? reason : 'Unhandled startup rejection.');
+          showFatalFallback(detail);
+        });
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>
+      <div
+        style="max-width:440px;margin:48px auto;padding:24px;border-radius:16px;border:1px solid #cbd5e1;font-family:sans-serif;text-align:center;"
+      >
+        <h1 style="margin:0 0 8px;font-size:18px;">JavaScript ആവശ്യമാണ്</h1>
+        <p style="margin:0;font-size:14px;color:#475569;">
+          അറബി പഠിക്കാം ആപ്പ് പ്രവർത്തിക്കാൻ ബ്രൗസറിൽ JavaScript ഓൺ ആക്കുക.
+        </p>
+      </div>
+    </noscript>
+    <div
+      id="global-error-fallback"
+      style="display:none;min-height:100vh;align-items:center;justify-content:center;padding:24px;background:#f8fafc;color:#0f172a;font-family:'Noto Sans Malayalam',system-ui,sans-serif;"
+    >
+      <div
+        style="width:100%;max-width:420px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;box-shadow:0 12px 30px rgba(15,23,42,0.08);text-align:center;"
+      >
+        <h1 style="margin:0 0 8px;font-size:18px;font-weight:800;">
+          ആപ്പ് ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല
+        </h1>
+        <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#475569;">
+          ദയവായി പേജ് വീണ്ടും ലോഡ് ചെയ്യുക.
+        </p>
+        <p
+          id="global-error-detail"
+          style="margin:0 0 16px;padding:10px;border-radius:10px;background:#f1f5f9;font-size:12px;color:#334155;word-break:break-word;font-family:monospace;"
+        ></p>
+        <button
+          type="button"
+          onclick="window.location.reload()"
+          style="width:100%;padding:12px 16px;border:none;border-radius:12px;background:#059669;color:#ffffff;font-size:14px;font-weight:700;cursor:pointer;"
+        >
+          വീണ്ടും ലോഡ് ചെയ്യുക
+        </button>
+      </div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -953,6 +953,22 @@ export function evaluateSessionOutcome(params: {
     };
   }
 
+  if (lessonId === 'u60_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '60-യൂണിറ്റ് ഗ്രാൻഡ് മാസ്റ്ററി ഗോൾഡൻ ട്രോഫി! 👑🏆',
+      subtitle: 'മഹത്തായ നേട്ടം! അലിഫ്-ബാ മുതൽ 60 യൂണിറ്റുകളിലെയും സമ്പൂർണ്ണ അറബി വ്യാകരണവും ഭാഷാപ്രാവീണ്യവും നിങ്ങൾ സ്വായത്തമാക്കിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
   return {
     mode: 'lesson',
     variant: 'standard',
@@ -3303,6 +3319,12 @@ export const UNIT_BANNER_PALETTE: readonly UnitBannerPaletteEntry[] = [
   { bg: 'bg-[#701A75]', border: 'border-[#4A044E]', ring: 'ring-[#701A75]/25', text: 'text-[#701A75]', softBg: 'bg-fuchsia-50', softBorder: 'border-fuchsia-200', hex: '#701A75', borderHex: '#4A044E' },
   { bg: 'bg-[#3730A3]', border: 'border-[#1E1B4B]', ring: 'ring-[#3730A3]/25', text: 'text-[#3730A3]', softBg: 'bg-indigo-50', softBorder: 'border-indigo-200', hex: '#3730A3', borderHex: '#1E1B4B' },
   { bg: 'bg-[#1E3A8A]', border: 'border-[#172554]', ring: 'ring-[#1D4ED8]/35', text: 'text-[#1E3A8A]', softBg: 'bg-blue-50', softBorder: 'border-blue-300', hex: '#1E3A8A', borderHex: '#172554', gradient: 'linear-gradient(135deg, #1E3A8A 0%, #0F766E 100%)' },
+  // Units 56–60: Grand Mastery Expansion (Aviation, Crafts, Cybersecurity, Geology, Wildlife & 60-Unit Finale)
+  { bg: 'bg-[#0369A1]', border: 'border-[#075985]', ring: 'ring-[#0369A1]/25', text: 'text-[#0369A1]', softBg: 'bg-sky-50', softBorder: 'border-sky-200', hex: '#0369A1', borderHex: '#075985' },
+  { bg: 'bg-[#B45309]', border: 'border-[#92400E]', ring: 'ring-[#B45309]/25', text: 'text-[#B45309]', softBg: 'bg-amber-50', softBorder: 'border-amber-200', hex: '#B45309', borderHex: '#92400E' },
+  { bg: 'bg-[#4338CA]', border: 'border-[#3730A3]', ring: 'ring-[#4338CA]/25', text: 'text-[#4338CA]', softBg: 'bg-indigo-50', softBorder: 'border-indigo-200', hex: '#4338CA', borderHex: '#3730A3' },
+  { bg: 'bg-[#C2410C]', border: 'border-[#9A3412]', ring: 'ring-[#C2410C]/25', text: 'text-[#C2410C]', softBg: 'bg-orange-50', softBorder: 'border-orange-200', hex: '#C2410C', borderHex: '#9A3412' },
+  { bg: 'bg-[#047857]', border: 'border-[#065F46]', ring: 'ring-[#047857]/35', text: 'text-[#047857]', softBg: 'bg-emerald-50', softBorder: 'border-emerald-300', hex: '#047857', borderHex: '#065F46', gradient: 'linear-gradient(135deg, #047857 0%, #B45309 100%)' },
 ] as const;
 
 function extractHexFromTwClass(cls: string | undefined): string | null {

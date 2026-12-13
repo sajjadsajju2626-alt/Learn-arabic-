@@ -9,6 +9,7 @@ import { ELITE_MASTERY_UNITS } from './eliteMasteryUnits';
 import { EXPERT_CLASSICAL_UNITS } from './expertClassicalUnits';
 import { FINAL_MASTERY_UNITS } from './finalMasteryUnits';
 import { UNITS_51_TO_55 } from './units51to55';
+import { UNITS_56_TO_60 } from './units56to60';
 import { expandUnitsToEightNodes } from './unitExpansion';
 
 export const AVATAR_OPTIONS = [
@@ -578,7 +579,11 @@ const BASE_UNITS: Unit[] = [
   ...FINAL_MASTERY_UNITS,
 ];
 
-export const UNITS: Unit[] = [...expandUnitsToEightNodes(BASE_UNITS), ...UNITS_51_TO_55];
+export const UNITS: Unit[] = [
+  ...expandUnitsToEightNodes(BASE_UNITS),
+  ...UNITS_51_TO_55,
+  ...UNITS_56_TO_60,
+];
 
 export const PLACEMENT_QUESTIONS: LessonQuestion[] = [
   {

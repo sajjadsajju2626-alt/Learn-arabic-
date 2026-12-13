@@ -344,7 +344,8 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                 const isStory = lesson.nodeType === 'story';
                 const isVideoCall = lesson.nodeType === 'video_call';
                 const isRoleplayCloze = lesson.nodeType === 'roleplay_cloze';
-                const isGoldenGradTrophy = lesson.id === 'u50_n8' || lesson.id === 'u55_n7';
+                const isGoldenGradTrophy =
+                  lesson.id === 'u50_n8' || lesson.id === 'u55_n7' || lesson.id === 'u60_n7';
                 const isPopoverOpen = activePopoverId === lesson.id;
                 const curve =
                   unit.lessons.length >= 10
@@ -384,10 +385,12 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                       >
                         {isChest
                           ? 'തുറക്കുക!'
-                          : lesson.id === 'u55_n7'
-                            ? '🏛️ 55-യൂണിറ്റ് പണ്ഡിത ട്രോഫി!'
-                            : isGoldenGradTrophy
-                              ? '🏆 50-യൂണിറ്റ് ഗോൾഡൻ ട്രോഫി!'
+                          : lesson.id === 'u60_n7'
+                            ? '👑 60-യൂണിറ്റ് ഗ്രാൻഡ് മാസ്റ്ററി ട്രോഫി!'
+                            : lesson.id === 'u55_n7'
+                              ? '🏛️ 55-യൂണിറ്റ് പണ്ഡിത ട്രോഫി!'
+                              : isGoldenGradTrophy
+                                ? '🏆 50-യൂണിറ്റ് ഗോൾഡൻ ട്രോഫി!'
                               : isVideoCall
                                 ? '📹 വീഡിയോ കോൾ'
                                 : isRoleplayCloze
