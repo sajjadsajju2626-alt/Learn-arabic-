@@ -417,8 +417,8 @@ export const MASTERY_UNITS: Unit[] = [
             prompt: "'മഖാസ്' (مَقَاسٌ) എന്നതിന്റെ അർത്ഥം എന്താണ്?",
             arabic: 'مَقَاسٌ',
             translit: 'മഖാസുൻ',
-            options: ['സൈസ് (അളവ്)', 'നിറം', 'വില', 'കട'],
-            answer: 'സൈസ് (അളവ്)',
+            options: ['അളവ്', 'നിറം', 'വില', 'കട'],
+            answer: 'അളവ്',
           },
           {
             type: 'pairs',

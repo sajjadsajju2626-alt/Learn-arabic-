@@ -65,6 +65,19 @@ interface WordChip {
   text: string;
 }
 
+function isPureAudioListeningQuestion(q: LessonQuestion): boolean {
+  return (
+    q.type === 'listen' ||
+    (typeof q.prompt === 'string' && q.prompt.includes('ശബ്ദം കേട്ട്'))
+  );
+}
+
+function cleanOptionTranslitHint(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.replace(/\s*\([^)]*\)/g, '').trim();
+  return cleaned || undefined;
+}
+
 interface SpeechRecognitionAltLike {
   transcript: string;
 }
@@ -168,6 +181,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const isRoleplayChoice = question.type === 'roleplay_choice';
   const isDrumCloze = question.type === 'drum_cloze';
   const isReadRespond = question.type === 'read_respond';
+  const isBlindListening = isPureAudioListeningQuestion(question);
   const showArabicPromptCard = shouldShowArabicPromptCard(question);
   const shouldGateTranslit =
     showArabicPromptCard &&
@@ -1137,29 +1151,46 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   })()}
                 </div>
 
-                <div className="text-right flex-1 min-w-0">
-                  <div className="font-arabic text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-100">
-                    {question.arabic}
+                {isBlindListening && !feedback ? (
+                  <div
+                    data-testid="listening-audio-only-prompt"
+                    className="flex-1 min-w-0 text-left sm:text-right"
+                  >
+                    <div className="text-sm sm:text-base font-extrabold text-[#0369A1] dark:text-sky-300">
+                      ശബ്ദം ശ്രദ്ധിച്ച് കേട്ട് ഉത്തരം തിരഞ്ഞെടുക്കുക
+                    </div>
+                    <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
+                      ഉത്തരം പരിശോധിച്ച ശേഷം അറബി വാക്യവും അർത്ഥവും കാണാം
+                    </div>
                   </div>
-                  {!hideTranslit &&
-                    question.translit &&
-                    (!shouldGateTranslit || hintRevealed || Boolean(feedback) ? (
-                      <div className="text-sm font-bold text-[#0369A1] dark:text-sky-300 mt-1">
-                        {question.translit}
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playTone('tap', soundEnabled);
-                          setHintRevealed(true);
-                        }}
-                        className="mt-1.5 text-xs font-bold text-[#0369A1] dark:text-sky-300 hover:underline"
-                      >
-                        ഉച്ചാരണ സൂചന കാണുക
-                      </button>
-                    ))}
-                </div>
+                ) : (
+                  <div className="text-right flex-1 min-w-0">
+                    <div
+                      dir="rtl"
+                      className="font-arabic text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-100"
+                    >
+                      {question.arabic}
+                    </div>
+                    {!hideTranslit &&
+                      question.translit &&
+                      (!shouldGateTranslit || hintRevealed || Boolean(feedback) ? (
+                        <div className="text-sm font-bold text-[#0369A1] dark:text-sky-300 mt-1">
+                          {question.translit}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playTone('tap', soundEnabled);
+                            setHintRevealed(true);
+                          }}
+                          className="mt-1.5 text-xs font-bold text-[#0369A1] dark:text-sky-300 hover:underline"
+                        >
+                          ഉച്ചാരണ സൂചന കാണുക
+                        </button>
+                      ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1175,7 +1206,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               >
                 {shuffledOptions.map((opt) => {
                   const isSelected = selectedOption === opt;
-                  const optTr = question.optionTranslits?.[opt];
+                  const optTr = feedback
+                    ? question.optionTranslits?.[opt]
+                    : cleanOptionTranslitHint(question.optionTranslits?.[opt]);
                   return (
                     <button
                       key={opt}
@@ -1226,7 +1259,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               const parts = question.sentence.split(/_+/);
               const beforeBlank = parts[0] ?? '';
               const afterBlank = parts[1] ?? '';
-              const selectedTr = selectedOption ? question.optionTranslits?.[selectedOption] : null;
+              const selectedTr = selectedOption
+                ? feedback
+                  ? question.optionTranslits?.[selectedOption]
+                  : cleanOptionTranslitHint(question.optionTranslits?.[selectedOption])
+                : null;
               const slotTone = feedback
                 ? feedback.isCorrect
                   ? 'border-[#4AA802] dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-[#2E7D00] dark:text-emerald-300'
@@ -1312,7 +1349,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   >
                     {shuffledOptions.map((opt) => {
                       const isSelected = selectedOption === opt;
-                      const optTr = question.optionTranslits?.[opt];
+                      const optTr = feedback
+                        ? question.optionTranslits?.[opt]
+                        : cleanOptionTranslitHint(question.optionTranslits?.[opt]);
                       return (
                         <button
                           key={opt}
@@ -1362,7 +1401,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                     </span>
                   ) : (
                     wordBankSelected.map((chip, i) => {
-                      const chipTr = question.wordTranslits?.[chip.text];
+                      const chipTr = feedback
+                        ? question.wordTranslits?.[chip.text]
+                        : cleanOptionTranslitHint(question.wordTranslits?.[chip.text]);
                       return (
                         <button
                           key={`${chip.idx}-${i}`}
@@ -1407,7 +1448,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 >
                   {shuffledWordBank.map((chip) => {
                     const isUsed = wordBankSelected.some((w) => w.idx === chip.idx);
-                    const chipTr = question.wordTranslits?.[chip.text];
+                    const chipTr = feedback
+                      ? question.wordTranslits?.[chip.text]
+                      : cleanOptionTranslitHint(question.wordTranslits?.[chip.text]);
                     return (
                       <button
                         key={chip.idx}
@@ -2847,7 +2890,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               const beforeBlank = parts[0] ?? '';
               const afterBlank = parts[1] ?? '';
               const liveWord = selectedOption ?? shuffledDrumOptions[drumActiveIndex] ?? '';
-              const liveTr = liveWord ? question.optionTranslits?.[liveWord] : null;
+              const liveTr = liveWord
+                ? feedback
+                  ? question.optionTranslits?.[liveWord]
+                  : cleanOptionTranslitHint(question.optionTranslits?.[liveWord])
+                : null;
 
               const slotTone = feedback
                 ? feedback.isCorrect
@@ -2997,7 +3044,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                         <div className="h-[62px]" aria-hidden="true" />
                         {shuffledDrumOptions.map((opt, idx) => {
                           const isCentered = idx === drumActiveIndex;
-                          const optTr = question.optionTranslits?.[opt];
+                          const optTr = feedback
+                            ? question.optionTranslits?.[opt]
+                            : cleanOptionTranslitHint(question.optionTranslits?.[opt]);
                           return (
                             <button
                               key={opt}
@@ -3917,11 +3966,34 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   <X className="w-6 h-6 stroke-[3]" aria-hidden="true" />
                 )}
               </div>
-              <div>
+              <div className="min-w-0 flex-1">
                 <h3 className="font-extrabold text-lg">
                   {feedback.isCorrect ? 'മികച്ചത്!' : 'ശരിയല്ല'}
                 </h3>
                 <p className="text-sm font-semibold mt-0.5">{feedback.detail}</p>
+                {isBlindListening && 'arabic' in question && question.arabic && (
+                  <div
+                    data-testid="listening-feedback-reveal"
+                    className="mt-2.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-current/15 px-3.5 py-2.5 space-y-1"
+                  >
+                    <p
+                      dir="rtl"
+                      className="font-arabic text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 leading-relaxed"
+                    >
+                      {question.arabic}
+                    </p>
+                    {question.translit && (
+                      <p className="text-xs font-bold text-[#0369A1] dark:text-sky-300">
+                        {question.translit}
+                      </p>
+                    )}
+                    {question.type === 'listen' && !question.isArabicOption && (
+                      <p className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        അർത്ഥം: {question.answer}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 

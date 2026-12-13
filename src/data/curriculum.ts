@@ -123,7 +123,7 @@ const BASE_UNITS: Unit[] = [
             prompt: 'അക്ഷരത്തിന് മുകളിൽ വരുന്ന ചെറിയ വര ( َ ) ഏതാണ്?',
             arabic: 'بَ',
             translit: 'ബ',
-            options: ['ഫത്ഹ് (Fatha)', 'കസ്റ് (Kasra)', 'ളമ്മ് (Damma)', 'സുക്കൂൻ'],
+            options: ['ഫത്ഹ് (Fatha)', 'കസ്റ് (Kasra)', 'ളമ്മ് (Damma)', 'സുക്കൂൻ (Sukoon)'],
             answer: 'ഫത്ഹ് (Fatha)',
           },
           {
