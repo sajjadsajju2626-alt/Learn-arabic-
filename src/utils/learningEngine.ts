@@ -183,6 +183,7 @@ export function isLessonUnlocked(
   const idx = allIds.indexOf(lessonId);
   if (idx === -1) return false;
   if (idx === 0) return true;
+  if (units.some((u) => u.lessons[0]?.id === lessonId)) return true;
   if (completedLessons.includes(lessonId)) return true;
   return completedLessons.includes(allIds[idx - 1]);
 }
@@ -630,10 +631,18 @@ export function enqueueMistakeForReview(
       cloned.type === 'fill_blank' ||
       cloned.type === 'drum_cloze' ||
       cloned.type === 'read_respond' ||
-      cloned.type === 'radio_mcq') &&
+      cloned.type === 'radio_mcq' ||
+      cloned.type === 'context_cloze' ||
+      cloned.type === 'sentence_transform') &&
     Array.isArray(cloned.options)
   ) {
     cloned.options = shuffleArray(cloned.options, rng);
+  }
+  if (cloned.type === 'irab_fix' && Array.isArray(cloned.choices)) {
+    cloned.choices = shuffleArray(cloned.choices, rng);
+  }
+  if (cloned.type === 'syntax_slot' && Array.isArray(cloned.tagPool)) {
+    cloned.tagPool = shuffleArray(cloned.tagPool, rng);
   }
   if (cloned.type === 'roleplay_choice' && Array.isArray(cloned.options)) {
     cloned.options = shuffleArray(cloned.options, rng);
@@ -711,6 +720,47 @@ export function evaluateQuestionAnswer(
     return {
       correct: result.matched,
       expectedDisplay: question.arabic,
+    };
+  }
+  if (question.type === 'context_cloze') {
+    const slot0 = (wordBankWords[0] ?? '').trim();
+    const slot1 = (wordBankWords[1] ?? '').trim();
+    const ans0 = question.blanks[0].answer.trim();
+    const ans1 = question.blanks[1].answer.trim();
+    const filled = question.templateAr
+      .replace('[1]', question.blanks[0].answer)
+      .replace('[2]', question.blanks[1].answer);
+    return {
+      correct: slot0 === ans0 && slot1 === ans1,
+      expectedDisplay: filled,
+    };
+  }
+  if (question.type === 'irab_fix') {
+    const raw = selectedOption ?? '';
+    const sepIdx = raw.indexOf(':::');
+    const pickedIdx = sepIdx >= 0 ? Number(raw.slice(0, sepIdx)) : -1;
+    const pickedChoice = sepIdx >= 0 ? raw.slice(sepIdx + 3).trim() : '';
+    const wrongWord = question.tokens[question.errorIndex] ?? '';
+    return {
+      correct: pickedIdx === question.errorIndex && pickedChoice === question.answer.trim(),
+      expectedDisplay: `${wrongWord} ← ${question.answer}`,
+    };
+  }
+  if (question.type === 'sentence_transform') {
+    return {
+      correct: (selectedOption ?? '').trim() === question.answer.trim(),
+      expectedDisplay: question.answer,
+    };
+  }
+  if (question.type === 'syntax_slot') {
+    const allMatch =
+      wordBankWords.length === question.rows.length &&
+      question.rows.every((r, idx) => (wordBankWords[idx] ?? '').trim() === r.expectedTag.trim());
+    return {
+      correct: allMatch,
+      expectedDisplay: question.rows
+        .map((r) => `${r.triggerAr} ← ${r.expectedTag}`)
+        .join('  |  '),
     };
   }
   return { correct: true, expectedDisplay: '' };
@@ -887,6 +937,22 @@ export function evaluateSessionOutcome(params: {
     };
   }
 
+  if (lessonId === 'u55_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '55-യൂണിറ്റ് പണ്ഡിത മാസ്റ്ററി ട്രോഫി! 🏛️🏆',
+      subtitle: 'അഭിനന്ദനങ്ങൾ! 55 യൂണിറ്റുകളിലെ മുഴുവൻ ഉന്നത അറബി വ്യാകരണവും പ്രയോഗവും നിങ്ങൾ വിജയകരമായി കീഴടക്കിയിരിക്കുന്നു!',
+      emoji: '🏆',
+    };
+  }
+
   return {
     mode: 'lesson',
     variant: 'standard',
@@ -988,6 +1054,10 @@ export function shouldShowArabicPromptCard(question: LessonQuestion): boolean {
     question.type === 'roleplay_choice' ||
     question.type === 'drum_cloze' ||
     question.type === 'read_respond' ||
+    question.type === 'context_cloze' ||
+    question.type === 'irab_fix' ||
+    question.type === 'sentence_transform' ||
+    question.type === 'syntax_slot' ||
     isPodcastQuestion(question)
   ) {
     return false;
@@ -1038,12 +1108,26 @@ export function prepareSessionQuestions(
         q.type === 'fill_blank' ||
         q.type === 'drum_cloze' ||
         q.type === 'read_respond' ||
-        q.type === 'radio_mcq') &&
+        q.type === 'radio_mcq' ||
+        q.type === 'context_cloze' ||
+        q.type === 'sentence_transform') &&
       Array.isArray(q.options)
     ) {
       return {
         ...q,
         options: shuffleArray(q.options, rng),
+      };
+    }
+    if (q.type === 'irab_fix' && Array.isArray(q.choices)) {
+      return {
+        ...q,
+        choices: shuffleArray(q.choices, rng),
+      };
+    }
+    if (q.type === 'syntax_slot' && Array.isArray(q.tagPool)) {
+      return {
+        ...q,
+        tagPool: shuffleArray(q.tagPool, rng),
       };
     }
     if (q.type === 'roleplay_choice' && Array.isArray(q.options)) {
@@ -1125,6 +1209,21 @@ export function getQuestionArabicSourceKey(
   }
   if (q.type === 'read_respond') {
     return normalizeArabicSentenceKey(q.paragraphAr);
+  }
+  if (q.type === 'context_cloze') {
+    return normalizeArabicSentenceKey(
+      q.templateAr.replace('[1]', q.blanks[0].answer).replace('[2]', q.blanks[1].answer)
+    );
+  }
+  if (q.type === 'irab_fix') {
+    const fixed = q.tokens.map((t, i) => (i === q.errorIndex ? q.answer : t)).join(' ');
+    return normalizeArabicSentenceKey(fixed);
+  }
+  if (q.type === 'sentence_transform') {
+    return normalizeArabicSentenceKey(q.answer || q.sourceAr);
+  }
+  if (q.type === 'syntax_slot') {
+    return normalizeArabicSentenceKey(q.rows.map((r) => r.triggerAr).join(' '));
   }
   if (q.type === 'listen' || q.type === 'dictation' || q.type === 'speak') {
     return normalizeArabicSentenceKey(q.arabic);
@@ -1313,6 +1412,19 @@ export function getQuestionFingerprint(q: LessonQuestion): string {
   }
   if (q.type === 'radio_mcq') {
     return `radio_mcq|${norm(q.arabic)}|${norm(q.answer)}`;
+  }
+  if (q.type === 'context_cloze') {
+    return `context_cloze|${norm(q.templateAr)}|${norm(q.blanks[0].answer)}|${norm(q.blanks[1].answer)}`;
+  }
+  if (q.type === 'irab_fix') {
+    return `irab_fix|${norm(q.tokens.join(' '))}|${q.errorIndex}|${norm(q.answer)}`;
+  }
+  if (q.type === 'sentence_transform') {
+    return `sentence_transform|${norm(q.sourceAr)}|${norm(q.answer)}`;
+  }
+  if (q.type === 'syntax_slot') {
+    const rowSig = q.rows.map((r) => `${norm(r.triggerAr)}:${norm(r.expectedTag)}`).join('|');
+    return `syntax_slot|${rowSig}`;
   }
   const pairSig = q.pairs
     .map((p) => norm(p.ar))
@@ -1634,6 +1746,11 @@ export function buildLessonSessionQuestions(
   const usedSentences = new Set<string>();
   const cloneQ = (q: LessonQuestion): LessonQuestion =>
     JSON.parse(JSON.stringify(q)) as LessonQuestion;
+
+  // Preserve full 15-exercise handcrafted lessons intact for Units 51–55 (or any 14+ handcrafted lesson)
+  if ((unit && unit.number >= 51) || lesson.questions.length >= 14) {
+    return prepareSessionQuestions(lesson.questions.map(cloneQ), rng);
+  }
 
   const disallowBasicAlphabet = Boolean(unit && unit.number > ALPHABET_MAX_UNIT_NUMBER);
 
@@ -1978,6 +2095,10 @@ export function buildLessonSessionQuestions(
     roleplay_choice: 0,
     drum_cloze: 0,
     read_respond: 0,
+    context_cloze: 0,
+    irab_fix: 0,
+    sentence_transform: 0,
+    syntax_slot: 0,
   };
   for (const q of [...handcrafted, ...spacedRepetition, ...reinforcements]) {
     typeCounts[q.type] += 1;
@@ -2125,6 +2246,10 @@ export function buildLegendarySessionQuestions(
   const combined = [...basePool, ...shuffleArray(extraDynamic, rng), ...shuffleArray(fallbackPool, rng)];
 
   const difficultyRank = (q: LessonQuestion): number => {
+    if (q.type === 'irab_fix') return 0;
+    if (q.type === 'context_cloze') return 0;
+    if (q.type === 'sentence_transform') return 1;
+    if (q.type === 'syntax_slot') return 1;
     if (q.type === 'dictation') return 0;
     if (q.type === 'speak') return 1;
     if (q.type === 'read_respond') return 2;
@@ -3172,6 +3297,12 @@ export const UNIT_BANNER_PALETTE: readonly UnitBannerPaletteEntry[] = [
   { bg: 'bg-[#7F1D1D]', border: 'border-[#450A0A]', ring: 'ring-[#7F1D1D]/25', text: 'text-[#7F1D1D]', softBg: 'bg-red-50', softBorder: 'border-red-200', hex: '#7F1D1D', borderHex: '#450A0A' },
   { bg: 'bg-[#3B0764]', border: 'border-[#240046]', ring: 'ring-[#3B0764]/25', text: 'text-[#3B0764]', softBg: 'bg-purple-50', softBorder: 'border-purple-200', hex: '#3B0764', borderHex: '#240046' },
   { bg: 'bg-[#92400E]', border: 'border-[#78350F]', ring: 'ring-[#B45309]/35', text: 'text-[#92400E]', softBg: 'bg-amber-50', softBorder: 'border-amber-300', hex: '#92400E', borderHex: '#78350F', gradient: 'linear-gradient(135deg, #92400E 0%, #B45309 100%)' },
+  // Units 51–55: Advanced Uncovered Grammar & Real-World Mastery Expansion
+  { bg: 'bg-[#065F46]', border: 'border-[#064E3B]', ring: 'ring-[#065F46]/25', text: 'text-[#065F46]', softBg: 'bg-emerald-50', softBorder: 'border-emerald-200', hex: '#065F46', borderHex: '#064E3B' },
+  { bg: 'bg-[#0E7490]', border: 'border-[#155E75]', ring: 'ring-[#0E7490]/25', text: 'text-[#0E7490]', softBg: 'bg-cyan-50', softBorder: 'border-cyan-200', hex: '#0E7490', borderHex: '#155E75' },
+  { bg: 'bg-[#701A75]', border: 'border-[#4A044E]', ring: 'ring-[#701A75]/25', text: 'text-[#701A75]', softBg: 'bg-fuchsia-50', softBorder: 'border-fuchsia-200', hex: '#701A75', borderHex: '#4A044E' },
+  { bg: 'bg-[#3730A3]', border: 'border-[#1E1B4B]', ring: 'ring-[#3730A3]/25', text: 'text-[#3730A3]', softBg: 'bg-indigo-50', softBorder: 'border-indigo-200', hex: '#3730A3', borderHex: '#1E1B4B' },
+  { bg: 'bg-[#1E3A8A]', border: 'border-[#172554]', ring: 'ring-[#1D4ED8]/35', text: 'text-[#1E3A8A]', softBg: 'bg-blue-50', softBorder: 'border-blue-300', hex: '#1E3A8A', borderHex: '#172554', gradient: 'linear-gradient(135deg, #1E3A8A 0%, #0F766E 100%)' },
 ] as const;
 
 function extractHexFromTwClass(cls: string | undefined): string | null {

@@ -62,7 +62,8 @@ import {
   type ThemeMode,
 } from './utils/theme';
 
-const STORAGE_KEY = 'arabic_ml_app_state_v2';
+const STORAGE_KEY = 'arabic_ml_app_state_v3';
+const LEGACY_STORAGE_KEY = 'arabic_ml_app_state_v2';
 
 if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
   try {
@@ -87,6 +88,19 @@ function createInitialUserState(): UserState {
     new URLSearchParams(window.location.search).get('autostart') === '1';
 
   const storage = getSafeLocalStorage();
+  if (storage) {
+    try {
+      if (!storage.getItem(STORAGE_KEY)) {
+        const legacyRaw = storage.getItem(LEGACY_STORAGE_KEY);
+        if (legacyRaw) {
+          storage.setItem(STORAGE_KEY, legacyRaw);
+        }
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }
+
   const deviceId = getOrCreateDeviceId(storage);
 
   const fallback: UserState = {

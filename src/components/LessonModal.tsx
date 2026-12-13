@@ -149,6 +149,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const [drumActiveIndex, setDrumActiveIndex] = useState(0);
   const drumScrollRef = useRef<HTMLDivElement | null>(null);
   const [activeReadHintIdx, setActiveReadHintIdx] = useState<number | null>(null);
+  const [clozeSlots, setClozeSlots] = useState<[string | null, string | null]>([null, null]);
+  const [activeClozeSlot, setActiveClozeSlot] = useState<0 | 1>(0);
+  const [irabPickedTokenIdx, setIrabPickedTokenIdx] = useState<number | null>(null);
+  const [irabPickedChoice, setIrabPickedChoice] = useState<string | null>(null);
+  const [syntaxRowSelections, setSyntaxRowSelections] = useState<Record<number, string>>({});
   const [audioState, setAudioState] = useState<ArabicAudioState>(() => getArabicAudioState());
 
   const question = questionQueue[currentIndex];
@@ -264,6 +269,26 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     return tokenizeParagraphWithHints(question.paragraphAr, question.wordHints);
   }, [question]);
 
+  const shuffledClozeOptions = useMemo(() => {
+    if (question.type !== 'context_cloze') return [];
+    return fisherYatesShuffle(question.options);
+  }, [question, currentIndex]);
+
+  const shuffledIrabChoices = useMemo(() => {
+    if (question.type !== 'irab_fix') return [];
+    return fisherYatesShuffle(question.choices);
+  }, [question, currentIndex]);
+
+  const shuffledTransformOptions = useMemo(() => {
+    if (question.type !== 'sentence_transform') return [];
+    return fisherYatesShuffle(question.options);
+  }, [question, currentIndex]);
+
+  const shuffledSyntaxTags = useMemo(() => {
+    if (question.type !== 'syntax_slot') return [];
+    return fisherYatesShuffle(question.tagPool);
+  }, [question, currentIndex]);
+
   // Preload all Arabic audio clips in this question (prompt, options, word bank, pairs, podcast, roleplay, cloze)
   useEffect(() => {
     preloadArabicAudioBatch(collectQuestionArabicTexts(question));
@@ -294,6 +319,15 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     if (question.type === 'read_respond') {
       const timer = window.setTimeout(() => {
         speakArabic(question.paragraphAr, soundEnabled, 1.0, 'read-respond-normal');
+      }, 160);
+      return () => {
+        window.clearTimeout(timer);
+        stopArabicAudio();
+      };
+    }
+    if (question.type === 'sentence_transform') {
+      const timer = window.setTimeout(() => {
+        speakArabic(question.sourceAr, soundEnabled, 1.0, 'transform-source-normal');
       }, 160);
       return () => {
         window.clearTimeout(timer);
@@ -379,6 +413,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setRoleplayRevealedHints({});
     setDrumActiveIndex(0);
     setActiveReadHintIdx(null);
+    setClozeSlots([null, null]);
+    setActiveClozeSlot(0);
+    setIrabPickedTokenIdx(null);
+    setIrabPickedChoice(null);
+    setSyntaxRowSelections({});
     setFeedback(null);
     setHintRevealed(false);
   };
@@ -813,6 +852,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     question.type === 'fill_blank' ||
     question.type === 'drum_cloze' ||
     question.type === 'read_respond' ||
+    question.type === 'sentence_transform' ||
     question.type === 'radio_tf' ||
     question.type === 'radio_mcq'
       ? selectedOption !== null
@@ -824,7 +864,13 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             ? podcastSelectedWords.length === 3
             : question.type === 'dictation'
               ? dictationInput.trim().length > 0
-              : false);
+              : question.type === 'context_cloze'
+                ? clozeSlots[0] !== null && clozeSlots[1] !== null
+                : question.type === 'irab_fix'
+                  ? irabPickedTokenIdx !== null && irabPickedChoice !== null
+                  : question.type === 'syntax_slot'
+                    ? question.rows.every((_, idx) => Boolean(syntaxRowSelections[idx]))
+                    : false);
 
   const handleCheck = () => {
     if (!canCheck) return;
@@ -832,13 +878,25 @@ export const LessonModal: React.FC<LessonModalProps> = ({
       evaluateRoleplayAnswer(selectedOption);
       return;
     }
-    const evaluation = evaluateQuestionAnswer(
-      question,
-      question.type === 'dictation' ? dictationInput : selectedOption,
+    const selectedPayload =
+      question.type === 'dictation'
+        ? dictationInput
+        : question.type === 'irab_fix'
+          ? `${irabPickedTokenIdx ?? -1}:::${irabPickedChoice ?? ''}`
+          : selectedOption;
+    const arrayPayload =
       question.type === 'radio_select3'
         ? podcastSelectedWords
-        : wordBankSelected.map((w) => w.text)
-    );
+        : question.type === 'context_cloze'
+          ? [clozeSlots[0] ?? '', clozeSlots[1] ?? '']
+          : question.type === 'syntax_slot'
+            ? question.rows.map((_, idx) => syntaxRowSelections[idx] ?? '')
+            : wordBankSelected.map((w) => w.text);
+
+    const evaluation = evaluateQuestionAnswer(question, selectedPayload, arrayPayload);
+    const explanationNote =
+      'explanationMl' in question && question.explanationMl ? question.explanationMl : '';
+
     if (isPodcast) {
       setPodcastTranscriptOpen(true);
     }
@@ -850,10 +908,32 @@ export const LessonModal: React.FC<LessonModalProps> = ({
         window.setTimeout(() => {
           speakArabic(filled, soundEnabled, 1.0, 'lesson-filled');
         }, 160);
+      } else if (question.type === 'context_cloze') {
+        const filled = question.templateAr
+          .replace('[1]', question.blanks[0].answer)
+          .replace('[2]', question.blanks[1].answer);
+        window.setTimeout(() => {
+          speakArabic(filled, soundEnabled, 1.0, 'cloze-filled');
+        }, 160);
+      } else if (question.type === 'irab_fix') {
+        const fixedSentence = question.tokens
+          .map((tok, i) => (i === question.errorIndex ? question.answer : tok))
+          .join(' ');
+        window.setTimeout(() => {
+          speakArabic(fixedSentence, soundEnabled, 1.0, 'irab-fixed');
+        }, 160);
+      } else if (question.type === 'sentence_transform') {
+        window.setTimeout(() => {
+          speakArabic(question.answer, soundEnabled, 1.0, 'transform-answer');
+        }, 160);
       }
       setFeedback({
         isCorrect: true,
-        detail: question.isReview ? 'തെറ്റ് ശരിയാക്കി! മികച്ചത്!' : 'ശരിയായ ഉത്തരം!',
+        detail: explanationNote
+          ? explanationNote
+          : question.isReview
+            ? 'തെറ്റ് ശരിയാക്കി! മികച്ചത്!'
+            : 'ശരിയായ ഉത്തരം!',
       });
     } else {
       playTone('wrong', soundEnabled);
@@ -864,12 +944,14 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           enqueueMistakeForReview(prev, question, session.mode, Math.random, activeUnitNumber)
         );
       }
+      const wrongBase = `ശരിയായ ഉത്തരം: ${evaluation.expectedDisplay}`;
       setFeedback({
         isCorrect: false,
-        detail:
-          session.mode === 'lesson'
-            ? `ശരിയായ ഉത്തരം: ${evaluation.expectedDisplay} · ഈ ചോദ്യം അവസാനം വീണ്ടും വരും`
-            : `ശരിയായ ഉത്തരം: ${evaluation.expectedDisplay}`,
+        detail: explanationNote
+          ? `${wrongBase} — ${explanationNote}`
+          : session.mode === 'lesson'
+            ? `${wrongBase} · ഈ ചോദ്യം അവസാനം വീണ്ടും വരും`
+            : wrongBase,
       });
     }
   };
@@ -3141,11 +3223,18 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                         </div>
                       )}
 
+                      {/* Optional Grammar Focus Cue */}
+                      {question.hintMl && !feedback && (
+                        <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/40 px-3.5 py-2 text-xs font-bold text-amber-900 dark:text-amber-200">
+                          💡 {question.hintMl}
+                        </div>
+                      )}
+
                       {/* Full Paragraph Malayalam Meaning Reveal After Answering */}
                       {feedback && (
                         <div
                           data-testid="read-respond-translation"
-                          className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1 animate-pop"
+                          className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 animate-pop"
                         >
                           <div className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
                             പൂർണ്ണ മലയാളം അർത്ഥം
@@ -3246,6 +3335,558 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 </div>
               );
             })()}
+
+            {/* 1. Dual-Blank Contextual Cloze Paragraph (`context_cloze`) */}
+            {question.type === 'context_cloze' && (() => {
+              const parts = question.templateAr.split(/(\[1\]|\[2\])/);
+              const filledParagraph = question.templateAr
+                .replace('[1]', question.blanks[0].answer)
+                .replace('[2]', question.blanks[1].answer);
+
+              const handlePickClozeOption = (opt: string) => {
+                if (feedback) return;
+                playTone('tap', soundEnabled);
+                speakArabic(opt, soundEnabled, 1.0, 'cloze-opt');
+                setClozeSlots((prev) => {
+                  const next: [string | null, string | null] = [prev[0], prev[1]];
+                  const targetSlot: 0 | 1 =
+                    prev[activeClozeSlot] === null
+                      ? activeClozeSlot
+                      : prev[0] === null
+                        ? 0
+                        : prev[1] === null
+                          ? 1
+                          : activeClozeSlot;
+                  next[targetSlot] = opt;
+                  if (targetSlot === 0 && next[1] === null) {
+                    setActiveClozeSlot(1);
+                  } else if (targetSlot === 1 && next[0] === null) {
+                    setActiveClozeSlot(0);
+                  }
+                  return next;
+                });
+              };
+
+              return (
+                <div data-testid="context-cloze-stage" className="space-y-5">
+                  {question.hintMl && (
+                    <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/40 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200">
+                      💡 {question.hintMl}
+                    </div>
+                  )}
+
+                  {/* Slot Cues */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {([0, 1] as const).map((slotIdx) => {
+                      const val = clozeSlots[slotIdx];
+                      const isActive = !feedback && activeClozeSlot === slotIdx;
+                      const isCorrectSlot =
+                        Boolean(feedback) &&
+                        (val ?? '').trim() === question.blanks[slotIdx].answer.trim();
+                      return (
+                        <button
+                          key={slotIdx}
+                          type="button"
+                          disabled={Boolean(feedback)}
+                          onClick={() => {
+                            playTone('tap', soundEnabled);
+                            if (val) {
+                              setClozeSlots((prev) => {
+                                const next: [string | null, string | null] = [prev[0], prev[1]];
+                                next[slotIdx] = null;
+                                return next;
+                              });
+                            }
+                            setActiveClozeSlot(slotIdx);
+                          }}
+                          className={`rounded-xl border-2 px-3.5 py-2.5 text-left transition flex items-center justify-between gap-2 ${
+                            feedback
+                              ? isCorrectSlot
+                                ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50'
+                                : 'border-rose-500 bg-rose-50 dark:bg-rose-950/50'
+                              : isActive
+                                ? 'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60'
+                                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900'
+                          }`}
+                        >
+                          <span className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
+                            [{slotIdx + 1}] {question.blanks[slotIdx].labelMl}
+                          </span>
+                          <span
+                            dir="rtl"
+                            lang="ar"
+                            className="font-arabic text-lg font-bold text-slate-900 dark:text-slate-100"
+                          >
+                            {val ?? '_____'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Interactive Vocalized Paragraph */}
+                  <div className="rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-4">
+                    <p
+                      dir="rtl"
+                      lang="ar"
+                      className="font-arabic text-2xl sm:text-[28px] font-bold text-slate-900 dark:text-slate-100 leading-[2.4] text-right"
+                    >
+                      {parts.map((part, idx) => {
+                        if (part === '[1]' || part === '[2]') {
+                          const slotIdx: 0 | 1 = part === '[1]' ? 0 : 1;
+                          const val = clozeSlots[slotIdx];
+                          const isActive = !feedback && activeClozeSlot === slotIdx;
+                          const isCorrectSlot =
+                            Boolean(feedback) &&
+                            (val ?? '').trim() === question.blanks[slotIdx].answer.trim();
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              disabled={Boolean(feedback)}
+                              onClick={() => {
+                                playTone('tap', soundEnabled);
+                                if (val) {
+                                  setClozeSlots((prev) => {
+                                    const next: [string | null, string | null] = [prev[0], prev[1]];
+                                    next[slotIdx] = null;
+                                    return next;
+                                  });
+                                }
+                                setActiveClozeSlot(slotIdx);
+                              }}
+                              className={`inline-flex items-center justify-center min-w-[84px] mx-1.5 px-3 py-0.5 rounded-xl border-2 border-dashed font-arabic text-xl sm:text-2xl font-bold transition align-middle ${
+                                feedback
+                                  ? isCorrectSlot
+                                    ? 'border-emerald-500 border-solid bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-200'
+                                    : 'border-rose-500 border-solid bg-rose-100 dark:bg-rose-950/70 text-rose-900 dark:text-rose-200'
+                                  : val
+                                    ? 'border-[#0284C7] border-solid bg-sky-100 dark:bg-sky-900/70 text-[#0369A1] dark:text-sky-100'
+                                    : isActive
+                                      ? 'border-[#0284C7] bg-sky-50 dark:bg-sky-950/60 text-[#0284C7] dark:text-sky-300 ring-2 ring-sky-200 dark:ring-sky-900'
+                                      : 'border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-slate-400'
+                              }`}
+                            >
+                              {val ?? `(${slotIdx + 1})`}
+                            </button>
+                          );
+                        }
+                        return <React.Fragment key={idx}>{part}</React.Fragment>;
+                      })}
+                    </p>
+
+                    {feedback && (
+                      <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2 animate-pop">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                            പൂർണ്ണ മലയാളം അർത്ഥം
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              speakArabic(filledParagraph, soundEnabled, 0.95, 'cloze-full-replay')
+                            }
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/60 text-[#0369A1] dark:text-sky-200 text-xs font-extrabold hover:bg-sky-200/70 transition"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            കേൾക്കുക
+                          </button>
+                        </div>
+                        <p className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 leading-relaxed">
+                          {question.translationMl}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Option Chips Bank */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-extrabold text-slate-500 dark:text-slate-400">
+                      ശരിയായ പദങ്ങൾ തിരഞ്ഞെടുത്ത് [{activeClozeSlot + 1}] പൂരിപ്പിക്കുക:
+                    </div>
+                    <div dir="rtl" className="flex flex-wrap gap-2.5 justify-center">
+                      {shuffledClozeOptions.map((opt) => {
+                        const usedInSlot0 = clozeSlots[0] === opt;
+                        const usedInSlot1 = clozeSlots[1] === opt;
+                        const isUsed = usedInSlot0 || usedInSlot1;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            disabled={Boolean(feedback)}
+                            onClick={() => handlePickClozeOption(opt)}
+                            className={`btn-3d px-4 py-2.5 rounded-2xl border-2 border-b-4 font-arabic text-xl sm:text-2xl font-bold transition ${
+                              isUsed
+                                ? 'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-200'
+                                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* 2. Spot & Fix the I'rab Error (`irab_fix`) */}
+            {question.type === 'irab_fix' && (() => {
+              const correctedSentence = question.tokens
+                .map((tok, i) => (i === question.errorIndex ? question.answer : tok))
+                .join(' ');
+              return (
+                <div data-testid="irab-fix-stage" className="space-y-5">
+                  {question.hintMl && (
+                    <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/40 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200">
+                      💡 {question.hintMl}
+                    </div>
+                  )}
+
+                  {/* Step 1: Tap the Erroneous Word */}
+                  <div className="rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
+                        ഘട്ടം 1: വ്യാകരണ പിഴവുള്ള വാക്ക് തൊടുക
+                      </span>
+                      {irabPickedTokenIdx !== null && !feedback && (
+                        <span className="text-xs font-extrabold text-[#0369A1] dark:text-sky-300">
+                          തിരഞ്ഞെടുത്തത്: <span dir="rtl" className="font-arabic text-base">{question.tokens[irabPickedTokenIdx]}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    <div dir="rtl" lang="ar" className="flex flex-wrap gap-2.5 justify-center py-2">
+                      {question.tokens.map((tok, idx) => {
+                        const isPicked = irabPickedTokenIdx === idx;
+                        const isActualError = idx === question.errorIndex;
+                        let tokenClass =
+                          'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 hover:border-amber-400 hover:bg-amber-50/70 dark:hover:bg-amber-950/40';
+                        if (feedback) {
+                          if (isActualError) {
+                            tokenClass =
+                              'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-300/60';
+                          } else if (isPicked) {
+                            tokenClass =
+                              'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200';
+                          }
+                        } else if (isPicked) {
+                          tokenClass =
+                            'border-amber-500 dark:border-amber-400 bg-amber-50 dark:bg-amber-950/60 text-amber-950 dark:text-amber-100 ring-2 ring-amber-300/60';
+                        }
+                        return (
+                          <button
+                            key={`${tok}-${idx}`}
+                            type="button"
+                            disabled={Boolean(feedback)}
+                            onClick={() => {
+                              playTone('tap', soundEnabled);
+                              speakArabic(tok, soundEnabled, 0.95, `irab-tok-${idx}`);
+                              setIrabPickedTokenIdx(idx);
+                            }}
+                            className={`btn-3d px-3.5 py-2.5 rounded-2xl border-2 border-b-4 font-arabic text-2xl sm:text-3xl font-bold transition ${tokenClass}`}
+                          >
+                            {feedback && isActualError ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                <span className="line-through opacity-55 text-rose-600 dark:text-rose-400">
+                                  {tok}
+                                </span>
+                                <span>{question.answer}</span>
+                              </span>
+                            ) : (
+                              tok
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {feedback && (
+                      <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2 animate-pop">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                            തിരുത്തിയ ശരിയായ വാക്യം & അർത്ഥം
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              speakArabic(correctedSentence, soundEnabled, 0.95, 'irab-replay')
+                            }
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/60 text-[#0369A1] dark:text-sky-200 text-xs font-extrabold hover:bg-sky-200/70 transition"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            കേൾക്കുക
+                          </button>
+                        </div>
+                        <p dir="rtl" lang="ar" className="font-arabic text-xl font-bold text-slate-900 dark:text-slate-100 text-right">
+                          {correctedSentence}
+                        </p>
+                        <p className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200">
+                          {question.translationMl}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Step 2: Choose the Correct Replacement */}
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
+                      {irabPickedTokenIdx !== null
+                        ? 'ഘട്ടം 2: ശരിയായ ഇഅ്റാബ് രൂപം തിരഞ്ഞെടുക്കുക:'
+                        : 'ആദ്യം മുകളിലെ വാക്യത്തിൽ തെറ്റായ വാക്ക് തൊടുക, തുടർന്ന് ശരിയായ രൂപം തിരഞ്ഞെടുക്കാം.'}
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      {shuffledIrabChoices.map((choice) => {
+                        const isSelected = irabPickedChoice === choice;
+                        const isRightChoice = choice.trim() === question.answer.trim();
+                        let choiceStyle =
+                          'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800';
+                        if (feedback) {
+                          if (isRightChoice) {
+                            choiceStyle =
+                              'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-100';
+                          } else if (isSelected) {
+                            choiceStyle =
+                              'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-100';
+                          }
+                        } else if (isSelected) {
+                          choiceStyle =
+                            'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-100';
+                        }
+                        return (
+                          <button
+                            key={choice}
+                            type="button"
+                            disabled={Boolean(feedback) || irabPickedTokenIdx === null}
+                            onClick={() => {
+                              playTone('tap', soundEnabled);
+                              speakArabic(choice, soundEnabled, 1.0, 'irab-choice');
+                              setIrabPickedChoice(choice);
+                            }}
+                            className={`btn-3d py-4 px-3 rounded-2xl border-2 border-b-4 font-arabic text-2xl sm:text-3xl font-bold text-center transition ${
+                              irabPickedTokenIdx === null && !feedback
+                                ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-400'
+                                : choiceStyle
+                            }`}
+                          >
+                            {choice}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* 3. Sentence Transformation Challenge (`sentence_transform`) */}
+            {question.type === 'sentence_transform' && (
+              <div data-testid="sentence-transform-stage" className="space-y-4">
+                {/* Source Sentence Card */}
+                <div className="rounded-2xl border-2 border-sky-200 dark:border-sky-800/70 bg-sky-50/70 dark:bg-sky-950/40 p-4 sm:p-5 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        aria-label="മൂലവാക്യം കേൾക്കുക"
+                        onClick={() =>
+                          speakArabic(question.sourceAr, soundEnabled, 1.0, 'transform-source-normal')
+                        }
+                        className="btn-3d w-11 h-11 rounded-xl bg-[#0284C7] border-b-4 border-[#0369A1] text-white flex items-center justify-center"
+                      >
+                        <Volume2 className="w-5 h-5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="പതുക്കെ കേൾക്കുക"
+                        onClick={() =>
+                          speakArabic(question.sourceAr, soundEnabled, 0.65, 'transform-source-slow')
+                        }
+                        className="btn-3d w-10 h-10 rounded-xl border-2 border-b-4 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center"
+                      >
+                        <Turtle className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <div className="text-right flex-1 min-w-0">
+                      <div
+                        dir="rtl"
+                        lang="ar"
+                        className="font-arabic text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 leading-relaxed"
+                      >
+                        {question.sourceAr}
+                      </div>
+                      {!hideTranslit && question.sourceTr && (
+                        <div className="text-xs font-bold text-[#0369A1] dark:text-sky-300 mt-1">
+                          {question.sourceTr}
+                        </div>
+                      )}
+                      <div className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 mt-1">
+                        {question.sourceMl}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Transformation Task Banner */}
+                  <div className="rounded-xl bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 px-3.5 py-2.5 flex items-center gap-2 text-xs sm:text-sm font-extrabold text-[#0369A1] dark:text-sky-200">
+                    <span aria-hidden="true">🔀</span>
+                    <span>ലക്ഷ്യം: {question.taskMl}</span>
+                  </div>
+
+                  {question.ruleMl && (
+                    <div className="text-xs font-bold text-amber-800 dark:text-amber-300">
+                      💡 {question.ruleMl}
+                    </div>
+                  )}
+                </div>
+
+                {/* 4 Transformed Arabic Options */}
+                <div className="space-y-3">
+                  {shuffledTransformOptions.map((opt, idx) => {
+                    const isSelected = selectedOption === opt;
+                    const isCorrectOpt = opt.trim() === question.answer.trim();
+                    let btnStyle =
+                      'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800';
+                    if (feedback) {
+                      if (isCorrectOpt) {
+                        btnStyle =
+                          'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100';
+                      } else if (isSelected) {
+                        btnStyle =
+                          'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
+                      } else {
+                        btnStyle =
+                          'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-400';
+                      }
+                    } else if (isSelected) {
+                      btnStyle =
+                        'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-100';
+                    }
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        disabled={Boolean(feedback)}
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          playTone('tap', soundEnabled);
+                          speakArabic(opt, soundEnabled, 1.0, `transform-opt-${idx}`);
+                          setSelectedOption(opt);
+                        }}
+                        className={`btn-3d w-full p-4 rounded-2xl border-2 border-b-4 flex items-center justify-between gap-3 transition ${btnStyle}`}
+                      >
+                        <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums">
+                          {idx + 1}
+                        </span>
+                        <span
+                          dir="rtl"
+                          lang="ar"
+                          className="font-arabic text-xl sm:text-2xl font-bold text-right flex-1 leading-relaxed"
+                        >
+                          {opt}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 4. Syntactic Role / Slot Matcher (`syntax_slot`) */}
+            {question.type === 'syntax_slot' && (
+              <div data-testid="syntax-slot-stage" className="space-y-4">
+                {question.ruleMl && (
+                  <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/40 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200">
+                    💡 {question.ruleMl}
+                  </div>
+                )}
+
+                <div className="space-y-3.5">
+                  {question.rows.map((row, rowIdx) => {
+                    const picked = syntaxRowSelections[rowIdx] ?? null;
+                    const isRowCorrect =
+                      Boolean(feedback) && (picked ?? '').trim() === row.expectedTag.trim();
+                    return (
+                      <div
+                        key={rowIdx}
+                        className={`rounded-2xl border-2 p-4 space-y-3 transition ${
+                          feedback
+                            ? isRowCorrect
+                              ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/40'
+                              : 'border-rose-500 bg-rose-50/60 dark:bg-rose-950/40'
+                            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <button
+                            type="button"
+                            aria-label="വാക്യം കേൾക്കുക"
+                            onClick={() =>
+                              speakArabic(row.triggerAr, soundEnabled, 0.95, `syntax-row-${rowIdx}`)
+                            }
+                            className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/60 text-[#0369A1] dark:text-sky-200 flex items-center justify-center shrink-0 hover:bg-sky-200/70 transition"
+                          >
+                            <Volume2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <div className="text-right flex-1 min-w-0">
+                            <div
+                              dir="rtl"
+                              lang="ar"
+                              className="font-arabic text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 leading-relaxed"
+                            >
+                              {row.triggerAr}
+                            </div>
+                            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+                              {row.triggerMl}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 justify-end" dir="rtl">
+                          {shuffledSyntaxTags.map((tag) => {
+                            const isPicked = picked === tag;
+                            const isExpected = tag.trim() === row.expectedTag.trim();
+                            let tagCls =
+                              'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-sky-400';
+                            if (feedback) {
+                              if (isExpected) {
+                                tagCls =
+                                  'border-emerald-600 bg-emerald-600 text-white';
+                              } else if (isPicked) {
+                                tagCls = 'border-rose-600 bg-rose-600 text-white';
+                              } else {
+                                tagCls =
+                                  'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 text-slate-400';
+                              }
+                            } else if (isPicked) {
+                              tagCls =
+                                'border-[#0284C7] bg-[#0284C7] text-white shadow-xs';
+                            }
+                            return (
+                              <button
+                                key={tag}
+                                type="button"
+                                disabled={Boolean(feedback)}
+                                onClick={() => {
+                                  playTone('tap', soundEnabled);
+                                  setSyntaxRowSelections((prev) => ({
+                                    ...prev,
+                                    [rowIdx]: tag,
+                                  }));
+                                }}
+                                className={`px-3 py-1.5 rounded-xl border-2 text-xs sm:text-sm font-bold transition ${tagCls}`}
+                              >
+                                <span className="font-arabic text-sm sm:text-base">{tag}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="h-4" />

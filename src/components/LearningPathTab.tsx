@@ -26,7 +26,17 @@ interface LearningPathTabProps {
   onStartUnitJump: (unitIndex: number) => void;
 }
 
-// Smooth 8-node & 9-node S-curve offsets matching Duolingo's winding path (Trophy always centered)
+// Smooth 7-node, 8-node, 9-node & 10-node S-curve offsets matching Duolingo's winding path (Trophy always centered)
+const S_CURVE_OFFSETS_7 = [
+  'translate-x-0',
+  '-translate-x-8 sm:-translate-x-12',
+  '-translate-x-11 sm:-translate-x-16',
+  'translate-x-0',
+  'translate-x-11 sm:translate-x-16',
+  'translate-x-7 sm:translate-x-11',
+  'translate-x-0',
+];
+
 const S_CURVE_OFFSETS_8 = [
   'translate-x-0',
   '-translate-x-8 sm:-translate-x-12',
@@ -334,14 +344,16 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                 const isStory = lesson.nodeType === 'story';
                 const isVideoCall = lesson.nodeType === 'video_call';
                 const isRoleplayCloze = lesson.nodeType === 'roleplay_cloze';
-                const isGoldenGradTrophy = lesson.id === 'u50_n8';
+                const isGoldenGradTrophy = lesson.id === 'u50_n8' || lesson.id === 'u55_n7';
                 const isPopoverOpen = activePopoverId === lesson.id;
                 const curve =
                   unit.lessons.length >= 10
                     ? S_CURVE_OFFSETS_10
                     : unit.lessons.length >= 9
                       ? S_CURVE_OFFSETS_9
-                      : S_CURVE_OFFSETS_8;
+                      : unit.lessons.length === 7
+                        ? S_CURVE_OFFSETS_7
+                        : S_CURVE_OFFSETS_8;
                 const offsetClass = curve[nIdx % curve.length];
 
                 return (
@@ -372,15 +384,17 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                       >
                         {isChest
                           ? 'തുറക്കുക!'
-                          : isGoldenGradTrophy
-                            ? '🏆 50-യൂണിറ്റ് ഗോൾഡൻ ട്രോഫി!'
-                            : isVideoCall
-                              ? '📹 വീഡിയോ കോൾ'
-                              : isRoleplayCloze
-                                ? '🎭 റോൾപ്ലേ & വ്യാകരണം'
-                                : isStory
-                                  ? '📖 കഥ വായിക്കാം'
-                                  : 'തുടങ്ങുക'}
+                          : lesson.id === 'u55_n7'
+                            ? '🏛️ 55-യൂണിറ്റ് പണ്ഡിത ട്രോഫി!'
+                            : isGoldenGradTrophy
+                              ? '🏆 50-യൂണിറ്റ് ഗോൾഡൻ ട്രോഫി!'
+                              : isVideoCall
+                                ? '📹 വീഡിയോ കോൾ'
+                                : isRoleplayCloze
+                                  ? '🎭 റോൾപ്ലേ & വ്യാകരണം'
+                                  : isStory
+                                    ? '📖 കഥ വായിക്കാം'
+                                    : 'തുടങ്ങുക'}
                       </div>
                     )}
 

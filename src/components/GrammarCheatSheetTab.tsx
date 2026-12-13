@@ -29,6 +29,7 @@ import {
   type VerbTenseKey,
   type VerbUnitGroup,
 } from '../data/verbConjugations';
+import { UNITS_51_TO_55_GRAMMAR_CARDS } from '../data/units51to55';
 import { playTone, speakArabic } from '../utils/audio';
 import { GrammarSarfPatternsPanel } from './GrammarSarfPatternsPanel';
 import { GrammarSentenceSyntaxPanel } from './GrammarSentenceSyntaxPanel';
@@ -39,7 +40,7 @@ interface GrammarCheatSheetTabProps {
   onStartVerbDrill?: (verb: VerbConjugationEntry) => void;
 }
 
-type GrammarSubTab = 'verbs' | 'sarf' | 'nahw' | 'prepositions';
+type GrammarSubTab = 'verbs' | 'sarf' | 'nahw' | 'prepositions' | 'advanced';
 
 const TENSE_FILTERS: { id: TenseFilterMode; labelMl: string }[] = [
   { id: 'all', labelMl: 'എല്ലാം (5)' },
@@ -215,7 +216,7 @@ export const GrammarCheatSheetTab: React.FC<GrammarCheatSheetTabProps> = ({
         <div
           role="tablist"
           aria-label="വ്യാകരണ വിഭാഗങ്ങൾ"
-          className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 p-1.5 bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-2xl"
+          className="grid grid-cols-2 lg:grid-cols-5 gap-1.5 p-1.5 bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-2xl"
         >
           <button
             type="button"
@@ -294,6 +295,26 @@ export const GrammarCheatSheetTab: React.FC<GrammarCheatSheetTabProps> = ({
               فِي
             </span>
             <span className="leading-snug">അവ്യയങ്ങളും സർവ്വനാമങ്ങളും</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'advanced'}
+            data-testid="grammar-subtab-advanced"
+            onClick={() => {
+              playTone('tap', soundEnabled);
+              setSubTab('advanced');
+            }}
+            className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold transition-colors flex items-center justify-center gap-1.5 text-center col-span-2 lg:col-span-1 ${
+              subTab === 'advanced'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-xs border border-slate-200/80 dark:border-slate-700'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+            }`}
+          >
+            <span dir="rtl" lang="ar" className="font-arabic text-base font-bold text-[#701A75] dark:text-fuchsia-400 leading-none shrink-0">
+              إِعْرَاب
+            </span>
+            <span className="leading-snug">നൂതന വ്യാകരണം (U51–55)</span>
           </button>
         </div>
       </div>
@@ -1352,6 +1373,118 @@ export const GrammarCheatSheetTab: React.FC<GrammarCheatSheetTabProps> = ({
           activeAudioKey={activeAudioKey}
           onSpeak={handleSpeak}
         />
+      ) : subTab === 'advanced' ? (
+        /* SUB-TAB 5: UNCOVERED ADVANCED GRAMMAR CARDS (UNITS 51–55) */
+        <div data-testid="grammar-advanced-u51-55-panel" className="space-y-5">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5">
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-50">
+              നൂതന അറബി വ്യാകരണ സൂത്രവാക്യങ്ങൾ — യൂണിറ്റ് 51–55
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
+              യൂണിറ്റ് 1–50-ൽ ഇല്ലാത്ത 5 ഉന്നത നഹ്‌വ് വിഷയങ്ങൾ: മൂന്ന് മഫ്ഊലുകൾ, ഹർഫുൽ ജർ അർത്ഥമാറ്റം, ഉപവാക്യ ഇഅ്റാബ്, അഞ്ച് നാമങ്ങളും അനുബന്ധങ്ങളും, പ്രശംസ/ആക്ഷേപവും كَمْ ഉം.
+            </p>
+          </div>
+
+          {UNITS_51_TO_55_GRAMMAR_CARDS.map((card) => (
+            <article
+              key={card.id}
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 transition-colors"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div className="space-y-1">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 text-[11px] font-extrabold font-latin">
+                    UNIT {card.unitNumber}
+                  </span>
+                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-50">
+                    {card.titleMl}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {card.summaryMl}
+                  </p>
+                </div>
+                <div
+                  dir="rtl"
+                  lang="ar"
+                  className="font-arabic text-xl sm:text-2xl font-bold text-[#0369A1] dark:text-sky-300 text-right shrink-0"
+                >
+                  {card.titleAr}
+                </div>
+              </div>
+
+              {/* Vocalized Formula Strip */}
+              <div className="rounded-xl bg-sky-50/80 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 px-4 py-3 space-y-1">
+                <div className="text-[11px] font-extrabold text-[#0369A1] dark:text-sky-300">
+                  വ്യാകരണ സൂത്രവാക്യം · {card.badgeMl}
+                </div>
+                <div
+                  dir="rtl"
+                  lang="ar"
+                  className="font-arabic text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 text-right leading-relaxed"
+                >
+                  {card.formulaAr}
+                </div>
+                {card.formulaMl && (
+                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    {card.formulaMl}
+                  </div>
+                )}
+              </div>
+
+              {/* Common Trap Warning */}
+              <div className="rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200 leading-relaxed">
+                ⚠️ ശ്രദ്ധിക്കുക: {card.trapWarningMl}
+              </div>
+
+              {/* Vocalized Examples with Audio */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {card.examples.map((ex, idx) => {
+                  const exKey = `adv-gram-${card.id}-${idx}`;
+                  const isPlaying = activeAudioKey === exKey;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleSpeak(ex.ar, exKey, 0.92)}
+                      className={`w-full rounded-xl border p-3.5 text-left transition space-y-1.5 ${
+                        isPlaying
+                          ? 'bg-sky-50 dark:bg-sky-950/50 border-[#0284C7] dark:border-sky-500'
+                          : 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span
+                          dir="rtl"
+                          lang="ar"
+                          className="font-arabic text-xl font-bold text-slate-900 dark:text-slate-50 leading-relaxed flex-1 text-right"
+                        >
+                          {ex.ar}
+                        </span>
+                        <Volume2
+                          className={`w-4 h-4 mt-1 shrink-0 ${
+                            isPlaying ? 'text-[#0284C7] dark:text-sky-400 animate-pulse' : 'text-slate-400'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <div className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
+                        {ex.ml}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {ex.tr}
+                      </div>
+                      <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 pt-0.5 flex items-center gap-1.5 flex-wrap">
+                        <span dir="rtl" lang="ar" className="font-arabic text-sm font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70">
+                          {ex.highlightAr}
+                        </span>
+                        <span>→ {ex.roleMl}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </article>
+          ))}
+        </div>
       ) : (
         /* SUB-TAB 4: PREPOSITIONS & ATTACHED PRONOUNS */
         <div data-testid="grammar-prepositions-panel" className="space-y-6">

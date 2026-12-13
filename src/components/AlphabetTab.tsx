@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { Loader2, Turtle, Volume2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Loader2, Search, Turtle, Volume2, X } from 'lucide-react';
 import { ARABIC_ALPHABET } from '../data/curriculum';
+import { UNITS_51_TO_55_VOCABULARY } from '../data/units51to55';
 import type { ArabicLetter, VowelMode } from '../types/learning';
 import { getLetterDisplay } from '../utils/learningEngine';
 import {
@@ -17,6 +18,8 @@ interface AlphabetTabProps {
   soundEnabled: boolean;
 }
 
+type AlphabetSubView = 'letters' | 'vocab51to55';
+
 const VOWEL_TABS: { id: VowelMode; label: string; sample: string; note: string }[] = [
   { id: 'base', label: 'അടിസ്ഥാനം', sample: 'ا ب ت', note: '28 അറബി അടിസ്ഥാന അക്ഷരങ്ങൾ' },
   { id: 'fatha', label: 'ഫത്ഹ് ( َ )', sample: 'بَ تَ', note: "മുകളിൽ വര — 'അ' ശബ്ദം" },
@@ -25,9 +28,21 @@ const VOWEL_TABS: { id: VowelMode; label: string; sample: string; note: string }
   { id: 'tanween', label: 'തൻവീൻ ( ً )', sample: 'بًا تًا', note: "ഇരട്ട ഫത്ഹ് — 'അൻ' ശബ്ദം" },
 ];
 
+const VOCAB_UNIT_FILTERS: { unit: number | 'all'; label: string }[] = [
+  { unit: 'all', label: 'എല്ലാം (90)' },
+  { unit: 51, label: 'U51 കായികം' },
+  { unit: 52, label: 'U52 കൃഷി & സമുദ്രം' },
+  { unit: 53, label: 'U53 സിനിമ & നാടകം' },
+  { unit: 54, label: 'U54 സന്നദ്ധസേവനം' },
+  { unit: 55, label: 'U55 പുരാവസ്തു' },
+];
+
 export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
+  const [subView, setSubView] = useState<AlphabetSubView>('letters');
   const [vowel, setVowel] = useState<VowelMode>('base');
   const [activeLetter, setActiveLetter] = useState<ArabicLetter>(ARABIC_ALPHABET[0]);
+  const [vocabUnitFilter, setVocabUnitFilter] = useState<number | 'all'>('all');
+  const [vocabSearch, setVocabSearch] = useState('');
   const [audioState, setAudioState] = useState<ArabicAudioState>(() => getArabicAudioState());
 
   useEffect(() => {
@@ -39,10 +54,27 @@ export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
   }, []);
 
   useEffect(() => {
-    preloadArabicAudioBatch(
-      ARABIC_ALPHABET.map((letter) => getLetterDisplay(letter, vowel).arabic)
-    );
-  }, [vowel]);
+    if (subView === 'letters') {
+      preloadArabicAudioBatch(
+        ARABIC_ALPHABET.map((letter) => getLetterDisplay(letter, vowel).arabic)
+      );
+    }
+  }, [vowel, subView]);
+
+  const filteredVocab = useMemo(() => {
+    const q = vocabSearch.trim().toLowerCase();
+    return UNITS_51_TO_55_VOCABULARY.filter((item) => {
+      if (vocabUnitFilter !== 'all' && item.unitNumber !== vocabUnitFilter) return false;
+      if (!q) return true;
+      return (
+        item.ar.includes(vocabSearch.trim()) ||
+        item.tr.toLowerCase().includes(q) ||
+        item.ml.toLowerCase().includes(q) ||
+        item.grammarTagMl.toLowerCase().includes(q) ||
+        item.categoryMl.toLowerCase().includes(q)
+      );
+    });
+  }, [vocabUnitFilter, vocabSearch]);
 
   const activeVowelInfo = VOWEL_TABS.find((t) => t.id === vowel) ?? VOWEL_TABS[0];
   const activeDisplay = getLetterDisplay(activeLetter, vowel);
@@ -58,137 +90,336 @@ export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
 
   return (
     <div className="space-y-6 pb-8">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50">
-          അറബി അക്ഷരമാലയും ഹറകത്തുകളും
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-          ഉച്ചാരണം കേൾക്കാൻ ഓരോ അക്ഷരത്തിലും തൊടുക · വലത്തുനിന്ന് ഇടത്തോട്ട് (RTL) വായിക്കാം
-        </p>
-      </div>
-
-      {/* Selected Letter Spotlight Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 transition-colors">
-        <div className="flex items-center gap-4">
-          <div className="w-20 h-20 rounded-2xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 flex items-center justify-center shrink-0">
-            <span className="font-arabic text-4xl font-bold text-slate-900 dark:text-slate-50 leading-normal pt-1">
-              {activeDisplay.arabic}
-            </span>
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              തിരഞ്ഞെടുത്ത അക്ഷരം · {activeVowelInfo.label}
-            </div>
-            <div className="text-xl font-extrabold text-slate-900 dark:text-slate-50 mt-0.5" dir="ltr">
-              {activeDisplay.translit}{' '}
-              <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">
-                ({activeLetter.name})
-              </span>
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{activeVowelInfo.note}</div>
-          </div>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50">
+            {subView === 'letters'
+              ? 'അറബി അക്ഷരമാലയും ഹറകത്തുകളും'
+              : 'നൂതന അറബി പദശേഖരം · യൂണിറ്റ് 51–55'}
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+            {subView === 'letters'
+              ? 'ഉച്ചാരണം കേൾക്കാൻ ഓരോ അക്ഷരത്തിലും തൊടുക · വലത്തുനിന്ന് ഇടത്തോട്ട് (RTL) വായിക്കാം'
+              : 'കായികം, കൃഷി, സിനിമ, സന്നദ്ധസേവനം, പുരാവസ്തുശാസ്ത്രം എന്നീ 5 നൂതന മേഖലകളിലെ 90 ഹറകത്തുള്ള പദങ്ങൾ'}
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div
+          role="tablist"
+          aria-label="അക്ഷരങ്ങൾ അല്ലെങ്കിൽ പദങ്ങൾ"
+          className="inline-grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shrink-0"
+        >
           <button
             type="button"
-            data-audio-state={normalBusy ? audioState.status : 'idle'}
-            onClick={() => speakArabic(activeDisplay.arabic, soundEnabled, 1.0, 'alpha-normal')}
-            className={`btn-3d inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0284C7] border-b-4 border-[#0369A1] text-white font-bold text-sm whitespace-nowrap transition ${
-              normalBusy ? 'ring-4 ring-sky-300/70' : ''
-            } ${normalBusy && audioState.status === 'playing' ? 'animate-pulse' : ''}`}
+            role="tab"
+            aria-selected={subView === 'letters'}
+            onClick={() => {
+              playTone('tap', soundEnabled);
+              setSubView('letters');
+            }}
+            className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition ${
+              subView === 'letters'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+            }`}
           >
-            {normalBusy && audioState.status === 'loading' ? (
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Volume2 className="w-4 h-4" aria-hidden="true" />
-            )}
-            <span>കേൾക്കുക</span>
+            അക്ഷരമാല (28)
           </button>
           <button
             type="button"
-            data-audio-state={slowBusy ? audioState.status : 'idle'}
-            onClick={() => speakArabic(activeDisplay.arabic, soundEnabled, 0.65, 'alpha-slow')}
-            aria-label="പതുക്കെ കേൾക്കുക"
-            title="പതുക്കെ കേൾക്കുക"
-            className={`btn-3d inline-flex items-center justify-center w-11 h-11 rounded-xl border-2 border-b-4 transition ${
-              slowBusy
-                ? 'bg-sky-50 dark:bg-sky-950/60 border-[#0284C7] text-[#0369A1] dark:text-sky-300 ring-4 ring-sky-200 dark:ring-sky-900'
-                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
-            } ${slowBusy && audioState.status === 'playing' ? 'animate-pulse' : ''}`}
+            role="tab"
+            aria-selected={subView === 'vocab51to55'}
+            data-testid="alphabet-vocab-51-55-tab"
+            onClick={() => {
+              playTone('tap', soundEnabled);
+              setSubView('vocab51to55');
+            }}
+            className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition ${
+              subView === 'vocab51to55'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+            }`}
           >
-            {slowBusy && audioState.status === 'loading' ? (
-              <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Turtle className="w-5 h-5" aria-hidden="true" />
-            )}
+            നൂതന പദങ്ങൾ · U51–55 ({UNITS_51_TO_55_VOCABULARY.length})
           </button>
         </div>
       </div>
 
-      {/* Harakat Vowel Switcher */}
-      <div
-        role="tablist"
-        aria-label="ഹറകത്ത് തിരഞ്ഞെടുക്കുക"
-        className="grid grid-cols-2 sm:grid-cols-5 gap-2"
-      >
-        {VOWEL_TABS.map((tab) => {
-          const isSelected = vowel === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isSelected}
-              onClick={() => {
-                playTone('tap', soundEnabled);
-                setVowel(tab.id);
-              }}
-              className={`btn-3d py-2.5 px-3 rounded-xl text-xs font-extrabold border-2 border-b-4 flex flex-col items-center justify-center gap-0.5 whitespace-nowrap ${
-                isSelected
-                  ? 'border-[#388000] bg-[#4AA802] text-white'
-                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span className="font-arabic text-base leading-normal">{tab.sample}</span>
-            </button>
-          );
-        })}
-      </div>
+      {subView === 'letters' ? (
+        <>
+          {/* Selected Letter Spotlight Bar */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 transition-colors">
+            <div className="flex items-center gap-4">
+              <div className="w-20 h-20 rounded-2xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 flex items-center justify-center shrink-0">
+                <span className="font-arabic text-4xl font-bold text-slate-900 dark:text-slate-50 leading-normal pt-1">
+                  {activeDisplay.arabic}
+                </span>
+              </div>
+              <div>
+                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  തിരഞ്ഞെടുത്ത അക്ഷരം · {activeVowelInfo.label}
+                </div>
+                <div className="text-xl font-extrabold text-slate-900 dark:text-slate-50 mt-0.5" dir="ltr">
+                  {activeDisplay.translit}{' '}
+                  <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+                    ({activeLetter.name})
+                  </span>
+                </div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{activeVowelInfo.note}</div>
+              </div>
+            </div>
 
-      {/* 28 Arabic Letters Grid (RTL) */}
-      <div
-        dir="rtl"
-        data-testid="alphabet-grid"
-        className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-7 gap-2.5 sm:gap-3"
-      >
-        {ARABIC_ALPHABET.map((letter) => {
-          const { arabic, translit } = getLetterDisplay(letter, vowel);
-          const isSelected = activeLetter.base === letter.base;
-          return (
-            <button
-              key={letter.base}
-              type="button"
-              aria-label={`${letter.name} — ${translit}`}
-              aria-pressed={isSelected}
-              onClick={() => handleSelectLetter(letter)}
-              className={`btn-3d rounded-2xl border-2 border-b-4 p-3 min-h-[88px] flex flex-col items-center justify-center ${
-                isSelected
-                  ? 'bg-sky-50 dark:bg-sky-950/60 border-[#0284C7] dark:border-sky-500 ring-2 ring-sky-200 dark:ring-sky-900'
-                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-600 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              <span className="font-arabic text-3xl font-bold text-slate-900 dark:text-slate-50 leading-normal">
-                {arabic}
-              </span>
-              <span dir="ltr" className="text-xs font-extrabold text-[#0369A1] dark:text-sky-400 mt-0.5">
-                {translit}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-audio-state={normalBusy ? audioState.status : 'idle'}
+                onClick={() => speakArabic(activeDisplay.arabic, soundEnabled, 1.0, 'alpha-normal')}
+                className={`btn-3d inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0284C7] border-b-4 border-[#0369A1] text-white font-bold text-sm whitespace-nowrap transition ${
+                  normalBusy ? 'ring-4 ring-sky-300/70' : ''
+                } ${normalBusy && audioState.status === 'playing' ? 'animate-pulse' : ''}`}
+              >
+                {normalBusy && audioState.status === 'loading' ? (
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Volume2 className="w-4 h-4" aria-hidden="true" />
+                )}
+                <span>കേൾക്കുക</span>
+              </button>
+              <button
+                type="button"
+                data-audio-state={slowBusy ? audioState.status : 'idle'}
+                onClick={() => speakArabic(activeDisplay.arabic, soundEnabled, 0.65, 'alpha-slow')}
+                aria-label="പതുക്കെ കേൾക്കുക"
+                title="പതുക്കെ കേൾക്കുക"
+                className={`btn-3d inline-flex items-center justify-center w-11 h-11 rounded-xl border-2 border-b-4 transition ${
+                  slowBusy
+                    ? 'bg-sky-50 dark:bg-sky-950/60 border-[#0284C7] text-[#0369A1] dark:text-sky-300 ring-4 ring-sky-200 dark:ring-sky-900'
+                    : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
+                } ${slowBusy && audioState.status === 'playing' ? 'animate-pulse' : ''}`}
+              >
+                {slowBusy && audioState.status === 'loading' ? (
+                  <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Turtle className="w-5 h-5" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Harakat Vowel Switcher */}
+          <div
+            role="tablist"
+            aria-label="ഹറകത്ത് തിരഞ്ഞെടുക്കുക"
+            className="grid grid-cols-2 sm:grid-cols-5 gap-2"
+          >
+            {VOWEL_TABS.map((tab) => {
+              const isSelected = vowel === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => {
+                    playTone('tap', soundEnabled);
+                    setVowel(tab.id);
+                  }}
+                  className={`btn-3d py-2.5 px-3 rounded-xl text-xs font-extrabold border-2 border-b-4 flex flex-col items-center justify-center gap-0.5 whitespace-nowrap ${
+                    isSelected
+                      ? 'border-[#388000] bg-[#4AA802] text-white'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span className="font-arabic text-base leading-normal">{tab.sample}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 28 Arabic Letters Grid (RTL) */}
+          <div
+            dir="rtl"
+            data-testid="alphabet-grid"
+            className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-7 gap-2.5 sm:gap-3"
+          >
+            {ARABIC_ALPHABET.map((letter) => {
+              const { arabic, translit } = getLetterDisplay(letter, vowel);
+              const isSelected = activeLetter.base === letter.base;
+              return (
+                <button
+                  key={letter.base}
+                  type="button"
+                  aria-label={`${letter.name} — ${translit}`}
+                  aria-pressed={isSelected}
+                  onClick={() => handleSelectLetter(letter)}
+                  className={`btn-3d rounded-2xl border-2 border-b-4 p-3 min-h-[88px] flex flex-col items-center justify-center ${
+                    isSelected
+                      ? 'bg-sky-50 dark:bg-sky-950/60 border-[#0284C7] dark:border-sky-500 ring-2 ring-sky-200 dark:ring-sky-900'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-600 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <span className="font-arabic text-3xl font-bold text-slate-900 dark:text-slate-50 leading-normal">
+                    {arabic}
+                  </span>
+                  <span dir="ltr" className="text-xs font-extrabold text-[#0369A1] dark:text-sky-400 mt-0.5">
+                    {translit}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      ) : (
+        <div data-testid="advanced-vocab-deck" className="space-y-4">
+          {/* Unit Filter & Search Bar */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+            <div className="flex flex-wrap gap-1.5">
+              {VOCAB_UNIT_FILTERS.map((flt) => {
+                const active = vocabUnitFilter === flt.unit;
+                return (
+                  <button
+                    key={String(flt.unit)}
+                    type="button"
+                    onClick={() => {
+                      playTone('tap', soundEnabled);
+                      setVocabUnitFilter(flt.unit);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                      active
+                        ? 'bg-[#0284C7] text-white border-[#0369A1]'
+                        : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {flt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative">
+              <Search
+                className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={vocabSearch}
+                onChange={(e) => setVocabSearch(e.target.value)}
+                placeholder="പദം തിരയുക (മലയാളം / അറബി / വ്യാകരണം)"
+                aria-label="പദം തിരയുക"
+                className="w-full pl-9 pr-9 py-2 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#0284C7]"
+              />
+              {vocabSearch && (
+                <button
+                  type="button"
+                  aria-label="തിരയൽ മായ്ക്കുക"
+                  onClick={() => setVocabSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* 90 Vocabulary Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {filteredVocab.map((entry, idx) => {
+              const wordAudioId = `v51-word-${entry.unitNumber}-${idx}`;
+              const exAudioId = `v51-ex-${entry.unitNumber}-${idx}`;
+              const wordPlaying = audioState.sourceId === wordAudioId && audioState.status === 'playing';
+              const exPlaying = audioState.sourceId === exAudioId && audioState.status === 'playing';
+              return (
+                <div
+                  key={entry.id}
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3 transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-extrabold font-latin">
+                          U{entry.unitNumber}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 text-[10px] font-extrabold">
+                          {entry.grammarTagMl}
+                        </span>
+                      </div>
+                      <div className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">
+                        {entry.ml}
+                      </div>
+                      <div className="text-xs font-semibold text-[#0369A1] dark:text-sky-300">
+                        {entry.tr}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTone('tap', soundEnabled);
+                        speakArabic(entry.ar, soundEnabled, 0.95, wordAudioId);
+                      }}
+                      aria-label={`${entry.ar} കേൾക്കുക`}
+                      className={`shrink-0 px-3 py-2 rounded-xl border-2 text-right transition flex items-center gap-2 ${
+                        wordPlaying
+                          ? 'border-[#0284C7] bg-sky-50 dark:bg-sky-950/60'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-sky-400'
+                      }`}
+                    >
+                      <Volume2
+                        className={`w-4 h-4 shrink-0 ${
+                          wordPlaying ? 'text-[#0284C7] animate-pulse' : 'text-slate-400'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span
+                        dir="rtl"
+                        lang="ar"
+                        className="font-arabic text-2xl font-bold text-slate-900 dark:text-slate-50 leading-normal"
+                      >
+                        {entry.ar}
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Example Sentence */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTone('tap', soundEnabled);
+                      speakArabic(entry.exampleAr, soundEnabled, 0.92, exAudioId);
+                    }}
+                    className={`w-full rounded-xl border p-3 text-left transition space-y-1 ${
+                      exPlaying
+                        ? 'border-[#0284C7] bg-sky-50/70 dark:bg-sky-950/50'
+                        : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span
+                        dir="rtl"
+                        lang="ar"
+                        className="font-arabic text-lg font-bold text-slate-900 dark:text-slate-100 leading-relaxed flex-1 text-right"
+                      >
+                        {entry.exampleAr}
+                      </span>
+                      <Volume2
+                        className={`w-4 h-4 mt-1 shrink-0 ${
+                          exPlaying ? 'text-[#0284C7] animate-pulse' : 'text-slate-400'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      {entry.exampleMl}
+                    </div>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

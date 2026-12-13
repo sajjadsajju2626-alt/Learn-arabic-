@@ -32,8 +32,8 @@ interface AppShellProps {
 }
 
 const NAV_ITEMS: { id: AppTab; label: string; headerTitle: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'path', label: 'പഠനം', headerTitle: 'പഠന പാത · 50 യൂണിറ്റുകൾ', icon: Home },
-  { id: 'alphabet', label: 'അക്ഷരങ്ങൾ', headerTitle: 'അറബി അക്ഷരമാലയും ഹറകത്തുകളും', icon: BookOpen },
+  { id: 'path', label: 'പഠനം', headerTitle: 'പഠന പാത · 55 യൂണിറ്റുകൾ', icon: Home },
+  { id: 'alphabet', label: 'അക്ഷരങ്ങൾ', headerTitle: 'അറബി അക്ഷരങ്ങളും നൂതന പദങ്ങളും', icon: BookOpen },
   { id: 'grammar', label: 'വ്യാകരണം', headerTitle: 'വ്യാകരണ സഹായി · ക്രിയാരൂപങ്ങൾ', icon: Table2 },
   { id: 'leaderboard', label: 'റാങ്ക്', headerTitle: 'ആഴ്ചതോറുമുള്ള ലീഡർബോർഡ്', icon: Trophy },
   { id: 'profile', label: 'പ്രൊഫൈൽ', headerTitle: 'നിങ്ങളുടെ പ്രൊഫൈൽ', icon: User },

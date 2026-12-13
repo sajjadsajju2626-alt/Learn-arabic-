@@ -1,15 +1,24 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, onAuthStateChanged, signInAnonymously, type Auth } from 'firebase/auth';
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInAnonymously,
+  signOut,
+  type Auth,
+  type User as FirebaseUser,
+} from 'firebase/auth';
 import {
   collection,
   doc,
   getDoc,
   getDocs,
   getFirestore,
+  initializeFirestore,
   onSnapshot,
   orderBy,
   query,
   setDoc,
+  setLogLevel,
   type DocumentData,
   type Firestore,
   type Unsubscribe,
@@ -37,10 +46,16 @@ let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
 let authPromise: Promise<string | null> | null = null;
+let authVerified = false;
+
+function isBrowserOnline(): boolean {
+  return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
 
 function initFirebaseServices(): { auth: Auth; db: Firestore } | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined' || !isBrowserOnline()) return null;
   try {
+    setLogLevel('silent');
     if (!cachedApp) {
       cachedApp = getApps().length > 0 ? getApp() : initializeApp(FIREBASE_CONFIG);
     }
@@ -48,7 +63,13 @@ function initFirebaseServices(): { auth: Auth; db: Firestore } | null {
       cachedAuth = getAuth(cachedApp);
     }
     if (!cachedDb) {
-      cachedDb = getFirestore(cachedApp);
+      try {
+        cachedDb = initializeFirestore(cachedApp, {
+          experimentalAutoDetectLongPolling: true,
+        });
+      } catch {
+        cachedDb = getFirestore(cachedApp);
+      }
     }
     return { auth: cachedAuth, db: cachedDb };
   } catch {
@@ -56,12 +77,45 @@ function initFirebaseServices(): { auth: Auth; db: Firestore } | null {
   }
 }
 
+async function verifyAuthToken(auth: Auth, user: FirebaseUser | null): Promise<boolean> {
+  if (!user) return false;
+  try {
+    await user.getIdToken();
+    return true;
+  } catch (err: unknown) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code ?? '')
+        : '';
+    if (
+      code === 'auth/user-token-expired' ||
+      code === 'auth/invalid-user-token' ||
+      code === 'auth/user-disabled'
+    ) {
+      try {
+        await signOut(auth);
+      } catch {
+        // Ignore sign-out errors while offline
+      }
+    }
+    return false;
+  }
+}
+
 export async function ensureFirebaseLearnerAuth(): Promise<string | null> {
+  if (!isBrowserOnline()) {
+    authVerified = false;
+    return null;
+  }
+
   const services = initFirebaseServices();
-  if (!services) return null;
+  if (!services) {
+    authVerified = false;
+    return null;
+  }
   const { auth } = services;
 
-  if (auth.currentUser?.uid) {
+  if (auth.currentUser?.uid && authVerified) {
     return auth.currentUser.uid;
   }
 
@@ -71,26 +125,48 @@ export async function ensureFirebaseLearnerAuth(): Promise<string | null> {
       const finish = (uid: string | null) => {
         if (settled) return;
         settled = true;
+        authVerified = Boolean(uid);
         resolve(uid);
       };
+
+      const timer = window.setTimeout(() => finish(null), 5000);
 
       const unsub = onAuthStateChanged(
         auth,
         async (fbUser) => {
           unsub();
+          window.clearTimeout(timer);
           if (fbUser?.uid) {
-            finish(fbUser.uid);
+            const ok = await verifyAuthToken(auth, fbUser);
+            if (ok) {
+              finish(fbUser.uid);
+              return;
+            }
+            if (!auth.currentUser) {
+              try {
+                const cred = await signInAnonymously(auth);
+                const freshOk = await verifyAuthToken(auth, cred.user);
+                finish(freshOk ? (cred.user?.uid ?? null) : null);
+                return;
+              } catch {
+                finish(null);
+                return;
+              }
+            }
+            finish(null);
             return;
           }
           try {
             const cred = await signInAnonymously(auth);
-            finish(cred.user?.uid ?? null);
+            const ok = await verifyAuthToken(auth, cred.user);
+            finish(ok ? (cred.user?.uid ?? null) : null);
           } catch {
             finish(null);
           }
         },
         () => {
           unsub();
+          window.clearTimeout(timer);
           finish(null);
         }
       );
@@ -143,6 +219,7 @@ function mapDocToLeaderboardEntry(docId: string, data: DocumentData): Leaderboar
 }
 
 export async function fetchCloudLearnerDoc(docId: string): Promise<Partial<UserState> | null> {
+  if (!isBrowserOnline() || !authVerified) return null;
   const services = initFirebaseServices();
   if (!services || !isValidLeaderboardIdentity(docId)) return null;
   try {
@@ -169,14 +246,16 @@ export async function fetchCloudLearnerDoc(docId: string): Promise<Partial<UserS
  * document key (`setDoc` with `{ merge: true }`). Never writes anonymous/placeholder names.
  */
 export async function syncLearnerProfileToFirestore(user: UserState): Promise<boolean> {
-  if (!isValidRealLearnerName(user.name)) {
+  if (!isValidRealLearnerName(user.name) || !isBrowserOnline()) {
     return false;
   }
 
   const services = initFirebaseServices();
   if (!services) return false;
 
-  const authUid = (await ensureFirebaseLearnerAuth()) || user.uid || null;
+  const authUid = await ensureFirebaseLearnerAuth();
+  if (!authUid || !authVerified) return false;
+
   const docId = getCanonicalLearnerDocId({
     uid: authUid,
     deviceId: user.deviceId,
@@ -213,9 +292,11 @@ export async function syncLearnerProfileToFirestore(user: UserState): Promise<bo
 }
 
 export async function fetchLiveLeaderboardOnce(): Promise<LeaderboardEntry[]> {
+  if (!isBrowserOnline()) return [];
   const services = initFirebaseServices();
   if (!services) return [];
-  await ensureFirebaseLearnerAuth();
+  const authUid = await ensureFirebaseLearnerAuth();
+  if (!authUid || !authVerified) return [];
 
   try {
     const q = query(collection(services.db, USERS_COLLECTION), orderBy('xp', 'desc'));
@@ -235,8 +316,7 @@ export function subscribeLiveLeaderboard(
   onUpdate: (entries: LeaderboardEntry[]) => void,
   onError?: (err: unknown) => void
 ): Unsubscribe {
-  const services = initFirebaseServices();
-  if (!services) {
+  if (typeof window === 'undefined') {
     onUpdate([]);
     return () => {};
   }
@@ -244,22 +324,43 @@ export function subscribeLiveLeaderboard(
   let activeUnsub: Unsubscribe | null = null;
   let cancelled = false;
 
-  const attachFallback = () => {
-    if (cancelled) return;
-    activeUnsub = onSnapshot(
-      collection(services.db, USERS_COLLECTION),
-      (snap) => {
-        if (cancelled) return;
-        onUpdate(snap.docs.map((d) => mapDocToLeaderboardEntry(d.id, d.data())));
-      },
-      (err) => {
-        if (!cancelled) onError?.(err);
-      }
-    );
-  };
+  const attachListener = async () => {
+    if (cancelled || activeUnsub) return;
+    if (!isBrowserOnline()) {
+      onError?.(new Error('offline'));
+      return;
+    }
+    const services = initFirebaseServices();
+    if (!services) {
+      onError?.(new Error('firebase_unavailable'));
+      return;
+    }
 
-  void ensureFirebaseLearnerAuth().finally(() => {
-    if (cancelled) return;
+    const authUid = await ensureFirebaseLearnerAuth();
+    if (cancelled || activeUnsub) return;
+    if (!authUid || !authVerified) {
+      onError?.(new Error('auth_offline'));
+      return;
+    }
+
+    const attachFallback = () => {
+      if (cancelled || activeUnsub) return;
+      activeUnsub = onSnapshot(
+        collection(services.db, USERS_COLLECTION),
+        (snap) => {
+          if (cancelled) return;
+          onUpdate(snap.docs.map((d) => mapDocToLeaderboardEntry(d.id, d.data())));
+        },
+        (err) => {
+          if (activeUnsub) {
+            activeUnsub();
+            activeUnsub = null;
+          }
+          if (!cancelled) onError?.(err);
+        }
+      );
+    };
+
     try {
       const q = query(collection(services.db, USERS_COLLECTION), orderBy('xp', 'desc'));
       activeUnsub = onSnapshot(
@@ -279,10 +380,18 @@ export function subscribeLiveLeaderboard(
     } catch {
       attachFallback();
     }
-  });
+  };
+
+  const handleOnline = () => {
+    void attachListener();
+  };
+
+  window.addEventListener('online', handleOnline);
+  void attachListener();
 
   return () => {
     cancelled = true;
+    window.removeEventListener('online', handleOnline);
     if (activeUnsub) {
       activeUnsub();
       activeUnsub = null;

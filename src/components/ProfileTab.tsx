@@ -205,12 +205,14 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         </div>
       </div>
 
-      {/* Golden 50-Unit Graduation Trophy Milestone Card */}
+      {/* Golden 55-Unit Grand Mastery Trophy Milestone Card */}
       {(() => {
-        const hasGrandTrophy = user.completedLessons.includes('u50_n8');
+        const hasGrandTrophy = user.completedLessons.includes('u55_n7');
+        const hasUnit50Trophy = user.completedLessons.includes('u50_n8');
         const completedUnitsCount = UNITS.filter((u) =>
           u.lessons.every((l) => user.completedLessons.includes(l.id))
         ).length;
+        const totalUnits = UNITS.length;
         return (
           <div
             data-testid="golden-graduation-trophy-card"
@@ -234,7 +236,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                 }`}
                 aria-hidden="true"
               >
-                {hasGrandTrophy ? '🏆' : '🎓'}
+                {hasGrandTrophy ? '🏆' : hasUnit50Trophy ? '🏅' : '🎓'}
               </div>
               <div className="min-w-0 flex-1">
                 <div
@@ -244,10 +246,10 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                 >
                   {hasGrandTrophy
                     ? '👑 സമ്പൂർണ്ണ പ്രാവീണ്യ ബഹുമതി നേടി!'
-                    : `50-യൂണിറ്റ് ഗ്രാജ്വേഷൻ ലക്ഷ്യം · ${completedUnitsCount}/50 യൂണിറ്റുകൾ`}
+                    : `${totalUnits}-യൂണിറ്റ് ഗ്രാജ്വേഷൻ ലക്ഷ്യം · ${completedUnitsCount}/${totalUnits} യൂണിറ്റുകൾ`}
                 </div>
                 <h2 className="text-base sm:text-lg font-extrabold leading-snug mt-0.5">
-                  50-യൂണിറ്റ് ഗോൾഡൻ ഗ്രാജ്വേഷൻ ട്രോഫി
+                  {totalUnits}-യൂണിറ്റ് ഗോൾഡൻ ഗ്രാജ്വേഷൻ ട്രോഫി
                 </h2>
                 <p
                   className={`text-xs mt-1 leading-relaxed ${
@@ -255,8 +257,8 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                   }`}
                 >
                   {hasGrandTrophy
-                    ? 'അഭിനന്ദനങ്ങൾ! അക്ഷരമാല മുതൽ ക്ലാസിക്കൽ സാഹിത്യവും ബലാഗയും വരെ 50 യൂണിറ്റുകളും വിജയകരമായി പൂർത്തിയാക്കി.'
-                    : 'യൂണിറ്റ് 50-ലെ സുവർണ്ണ ട്രോഫി പരീക്ഷ പൂർത്തിയാക്കി ഈ സുവർണ്ണ ബിരുദ ബഹുമതി സ്വന്തമാക്കൂ.'}
+                    ? `അഭിനന്ദനങ്ങൾ! അക്ഷരമാല മുതൽ അഡ്വാൻസ്ഡ് വ്യാകരണവും ശൈലികളും വരെ ${totalUnits} യൂണിറ്റുകളും വിജയകരമായി പൂർത്തിയാക്കി.`
+                    : `യൂണിറ്റ് ${totalUnits}-ലെ അന്തിമ മാസ്റ്ററി പരീക്ഷ പൂർത്തിയാക്കി ഈ സുവർണ്ണ ബിരുദ ബഹുമതി സ്വന്തമാക്കൂ.`}
                 </p>
               </div>
             </div>

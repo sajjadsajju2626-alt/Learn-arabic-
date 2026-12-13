@@ -388,6 +388,28 @@ export function collectQuestionArabicTexts(question: LessonQuestion): string[] {
   if (question.type === 'radio_select3') {
     question.words.forEach(add);
   }
+  if (question.type === 'context_cloze') {
+    add(
+      question.templateAr
+        .replace('[1]', question.blanks[0].answer)
+        .replace('[2]', question.blanks[1].answer)
+    );
+    question.options.forEach(add);
+  }
+  if (question.type === 'irab_fix') {
+    const fixedSentence = question.tokens
+      .map((tok, i) => (i === question.errorIndex ? question.answer : tok))
+      .join(' ');
+    add(fixedSentence);
+    question.choices.forEach(add);
+  }
+  if (question.type === 'sentence_transform') {
+    add(question.sourceAr);
+    add(question.answer);
+  }
+  if (question.type === 'syntax_slot') {
+    question.rows.forEach((row) => add(row.triggerAr));
+  }
 
   return Array.from(texts);
 }

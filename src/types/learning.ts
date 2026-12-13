@@ -237,12 +237,121 @@ export interface ReadRespondQuestion {
   questionMl: string;
   /** Comprehension prompt in vocalized Arabic */
   questionAr?: string;
-  /** 3 clear Malayalam/Arabic summary options testing overall comprehension */
+  /** Optional grammar/reading hint shown above passage */
+  hintMl?: string;
+  /** Optional Malayalam grammar explanation shown after answering */
+  explanationMl?: string;
+  /** 3-4 clear Malayalam/Arabic summary options testing overall comprehension */
   options: string[];
   /** Exact correct summary option */
   answer: string;
   isReview?: boolean;
   isSpacedRepetition?: boolean;
+}
+
+export interface ContextClozeBlank {
+  answer: string;
+  labelMl: string;
+}
+
+export interface ContextClozeQuestion {
+  type: 'context_cloze';
+  prompt: string;
+  hintMl: string;
+  /** Vocalized Arabic paragraph containing [1] and [2] placeholders */
+  templateAr: string;
+  blanks: [ContextClozeBlank, ContextClozeBlank];
+  /** Combined bank of vocalized Arabic chips (correct answers + distractors) */
+  options: string[];
+  translationMl: string;
+  explanationMl: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
+export interface IrabFixQuestion {
+  type: 'irab_fix';
+  prompt: string;
+  hintMl: string;
+  /** Vocalized Arabic tokens forming a sentence, one of which has an I'rab error */
+  tokens: string[];
+  /** 0-based index of the erroneous token inside tokens */
+  errorIndex: number;
+  /** 4 vocalized Arabic correction candidates */
+  choices: string[];
+  /** Exact corrected vocalized Arabic token */
+  answer: string;
+  translationMl: string;
+  explanationMl: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
+export interface SentenceTransformQuestion {
+  type: 'sentence_transform';
+  prompt: string;
+  ruleMl: string;
+  sourceAr: string;
+  sourceTr: string;
+  sourceMl: string;
+  taskMl: string;
+  options: string[];
+  answer: string;
+  explanationMl: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
+export interface SyntaxSlotRow {
+  triggerAr: string;
+  triggerMl: string;
+  expectedTag: string;
+}
+
+export interface SyntaxSlotQuestion {
+  type: 'syntax_slot';
+  prompt: string;
+  ruleMl: string;
+  rows: SyntaxSlotRow[];
+  tagPool: string[];
+  explanationMl: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
+export interface AdvancedGrammarExample {
+  ar: string;
+  tr: string;
+  ml: string;
+  highlightAr: string;
+  roleMl: string;
+}
+
+export interface AdvancedGrammarCard {
+  id: string;
+  unitNumber: number;
+  badgeMl: string;
+  titleAr: string;
+  titleMl: string;
+  summaryMl: string;
+  formulaAr: string;
+  formulaMl: string;
+  trapWarningMl: string;
+  examples: AdvancedGrammarExample[];
+}
+
+export interface AdvancedVocabEntry {
+  id: string;
+  unitNumber: number;
+  unitTitleMl: string;
+  unitTitleAr: string;
+  categoryMl: string;
+  ar: string;
+  tr: string;
+  ml: string;
+  exampleAr: string;
+  exampleMl: string;
+  grammarTagMl: string;
 }
 
 export type LessonQuestion =
@@ -259,7 +368,11 @@ export type LessonQuestion =
   | SpeakQuestion
   | RoleplayChoiceQuestion
   | DrumClozeQuestion
-  | ReadRespondQuestion;
+  | ReadRespondQuestion
+  | ContextClozeQuestion
+  | IrabFixQuestion
+  | SentenceTransformQuestion
+  | SyntaxSlotQuestion;
 
 export type NodeKind =
   | 'lesson'
