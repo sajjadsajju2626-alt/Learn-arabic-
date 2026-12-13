@@ -969,6 +969,22 @@ export function evaluateSessionOutcome(params: {
     };
   }
 
+  if (lessonId === 'u65_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '65-യൂണിറ്റ് പ്ലാറ്റിനം മാസ്റ്ററി ട്രോഫി! 👑🏆',
+      subtitle: 'അതുല്യമായ നേട്ടം! നഹ്‌വ്, സ്വറഫ്, ബലാഗ, ഇംലാഅ് എന്നിവയടക്കം 65 യൂണിറ്റുകളിലെ സമ്പൂർണ്ണ അറബി പാണ്ഡിത്യം നിങ്ങൾ സ്വന്തമാക്കിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
   return {
     mode: 'lesson',
     variant: 'standard',

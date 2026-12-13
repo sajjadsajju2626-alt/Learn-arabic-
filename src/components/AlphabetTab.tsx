@@ -3,6 +3,7 @@ import { Loader2, Search, Turtle, Volume2, X } from 'lucide-react';
 import { ARABIC_ALPHABET } from '../data/curriculum';
 import { UNITS_51_TO_55_VOCABULARY } from '../data/units51to55';
 import { UNITS_56_TO_60_VOCABULARY } from '../data/units56to60';
+import { UNITS_61_TO_65_VOCABULARY } from '../data/units61to65';
 import type { ArabicLetter, VowelMode } from '../types/learning';
 import { getLetterDisplay } from '../utils/learningEngine';
 import {
@@ -29,7 +30,11 @@ const VOWEL_TABS: { id: VowelMode; label: string; sample: string; note: string }
   { id: 'tanween', label: 'തൻവീൻ ( ً )', sample: 'بًا تًا', note: "ഇരട്ട ഫത്ഹ് — 'അൻ' ശബ്ദം" },
 ];
 
-const ALL_ADVANCED_VOCABULARY = [...UNITS_51_TO_55_VOCABULARY, ...UNITS_56_TO_60_VOCABULARY];
+const ALL_ADVANCED_VOCABULARY = [
+  ...UNITS_51_TO_55_VOCABULARY,
+  ...UNITS_56_TO_60_VOCABULARY,
+  ...UNITS_61_TO_65_VOCABULARY,
+];
 
 const VOCAB_UNIT_FILTERS: { unit: number | 'all'; label: string }[] = [
   { unit: 'all', label: `എല്ലാം (${ALL_ADVANCED_VOCABULARY.length})` },
@@ -43,6 +48,11 @@ const VOCAB_UNIT_FILTERS: { unit: number | 'all'; label: string }[] = [
   { unit: 58, label: 'U58 സൈബർ & മാധ്യമം' },
   { unit: 59, label: 'U59 ഭൂവിജ്ഞാനീയം & ഊർജ്ജം' },
   { unit: 60, label: 'U60 വന്യജീവി & സസ്യശാസ്ത്രം' },
+  { unit: 61, label: 'U61 കാലാവസ്ഥാ നിരീക്ഷണം' },
+  { unit: 62, label: 'U62 വാച്ച് & ഇലക്ട്രോണിക്സ്' },
+  { unit: 63, label: 'U63 ഭാഷാശാസ്ത്രം & വിവർത്തനം' },
+  { unit: 64, label: 'U64 സ്മാർട്ട് നഗരങ്ങൾ' },
+  { unit: 65, label: 'U65 റെയിൽവേ & ലോജിസ്റ്റിക്സ്' },
 ];
 
 export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
@@ -103,12 +113,12 @@ export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50">
             {subView === 'letters'
               ? 'അറബി അക്ഷരമാലയും ഹറകത്തുകളും'
-              : 'നൂതന അറബി പദശേഖരം · യൂണിറ്റ് 51–60'}
+              : 'നൂതന അറബി പദശേഖരം · യൂണിറ്റ് 51–65'}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
             {subView === 'letters'
               ? 'ഉച്ചാരണം കേൾക്കാൻ ഓരോ അക്ഷരത്തിലും തൊടുക · വലത്തുനിന്ന് ഇടത്തോട്ട് (RTL) വായിക്കാം'
-              : 'കായികം, കൃഷി, സിനിമ, സന്നദ്ധസേവനം, പുരാവസ്തു, ഏവിയേഷൻ, കരകൗശലം, സൈബർ സുരക്ഷ, ഭൂവിജ്ഞാനീയം, വന്യജീവി എന്നീ 10 നൂതന മേഖലകളിലെ 180 ഹറകത്തുള്ള പദങ്ങൾ'}
+              : `കായികം മുതൽ കാലാവസ്ഥാ നിരീക്ഷണം, സൂക്ഷ്മ ഇലക്ട്രോണിക്സ്, ഭാഷാശാസ്ത്രം, സ്മാർട്ട് നഗരങ്ങൾ, അതിവേഗ റെയിൽവേ വരെയുള്ള 15 നൂതന മേഖലകളിലെ ${ALL_ADVANCED_VOCABULARY.length} ഹറകത്തുള്ള പദങ്ങൾ`}
           </p>
         </div>
 
@@ -148,7 +158,7 @@ export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
-            നൂതന പദങ്ങൾ · U51–60 ({ALL_ADVANCED_VOCABULARY.length})
+            നൂതന പദങ്ങൾ · U51–65 ({ALL_ADVANCED_VOCABULARY.length})
           </button>
         </div>
       </div>
