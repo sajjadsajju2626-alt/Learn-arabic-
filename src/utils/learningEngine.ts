@@ -1049,6 +1049,22 @@ export function evaluateSessionOutcome(params: {
     };
   }
 
+  if (lessonId === 'u80_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '80-യൂണിറ്റ് ഡയമണ്ട്-സോവറിൻ മാസ്റ്ററി ട്രോഫി! 👑💎',
+      subtitle: 'അറബി ഭാഷാ ശാസ്ത്രത്തിലെ മഹാകിരീടം! നൂൻ-മീം സാകിന & തൻവീൻ-മദ്ദ് ശബ്ദനിയമങ്ങൾ, ക്രമസംഖ്യകളും സംഖ്യാ കിനായകളും ജാർ അക്ഷര സൂക്ഷ്മതകളും, പാഠ്യബന്ധകങ്ങളും ഇസ്തിദ്‌റാക്ക്-തഫ്‌സീൽ-ഇജ്‌മാൽ & ടെക്സ്റ്റ് കൊഹീഷനും അടക്കം 80 യൂണിറ്റുകളും നിങ്ങൾ പൂർണ്ണമായി കീഴടക്കിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
   return {
     mode: 'lesson',
     variant: 'standard',

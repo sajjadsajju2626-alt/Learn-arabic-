@@ -1,0 +1,30 @@
+import type { AdvancedGrammarCard, AdvancedVocabEntry, Unit } from '../types/learning';
+import { UNIT_78, UNIT78_GRAMMAR_CARD, UNIT78_VOCABULARY } from './unit78';
+import { UNIT_79, UNIT79_GRAMMAR_CARD, UNIT79_VOCABULARY } from './unit79';
+import { UNIT_80, UNIT80_GRAMMAR_CARD, UNIT80_VOCABULARY } from './unit80';
+
+export const UNITS_78_TO_80: Unit[] = [UNIT_78, UNIT_79, UNIT_80];
+
+export const UNITS_78_TO_80_VOCABULARY: AdvancedVocabEntry[] = [
+  ...UNIT78_VOCABULARY,
+  ...UNIT79_VOCABULARY,
+  ...UNIT80_VOCABULARY,
+];
+
+export const UNITS_78_TO_80_GRAMMAR_CARDS: AdvancedGrammarCard[] = [
+  UNIT78_GRAMMAR_CARD,
+  UNIT79_GRAMMAR_CARD,
+  UNIT80_GRAMMAR_CARD,
+];
+
+export {
+  UNIT_78,
+  UNIT_79,
+  UNIT_80,
+  UNIT78_VOCABULARY,
+  UNIT79_VOCABULARY,
+  UNIT80_VOCABULARY,
+  UNIT78_GRAMMAR_CARD,
+  UNIT79_GRAMMAR_CARD,
+  UNIT80_GRAMMAR_CARD,
+};

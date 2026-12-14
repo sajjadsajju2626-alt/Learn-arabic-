@@ -352,7 +352,8 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                   lesson.id === 'u68_n7' ||
                   lesson.id === 'u71_n7' ||
                   lesson.id === 'u74_n7' ||
-                  lesson.id === 'u77_n7';
+                  lesson.id === 'u77_n7' ||
+                  lesson.id === 'u80_n7';
                 const isPopoverOpen = activePopoverId === lesson.id;
                 const curve =
                   unit.lessons.length >= 10
@@ -392,6 +393,8 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                       >
                         {isChest
                           ? 'തുറക്കുക!'
+                          : lesson.id === 'u80_n7'
+                            ? '👑 80-യൂണിറ്റ് ഡയമണ്ട്-സോവറിൻ മാസ്റ്ററി ട്രോഫി!'
                           : lesson.id === 'u77_n7'
                             ? '👑 77-യൂണിറ്റ് സോവറിൻ മാസ്റ്ററി ട്രോഫി!'
                             : lesson.id === 'u74_n7'
