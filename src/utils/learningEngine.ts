@@ -1033,6 +1033,22 @@ export function evaluateSessionOutcome(params: {
     };
   }
 
+  if (lessonId === 'u77_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '77-യൂണിറ്റ് സോവറിൻ മാസ്റ്ററി ട്രോഫി! 👑🏆',
+      subtitle: 'സാർവ്വഭൗമ അറബി ഭാഷാ പാണ്ഡിത്യം! ഇൽതിഖാഉസ്സാകിനൈനും ഇദ്ഗാം-ഇഫ്കാകും, മഅ്‌നവിയ്യ-ലഫ്ളിയ്യ ഇളാഫത്തും യാഉൽ മുതകല്ലിമും, ഫസ്വാഹത്ത് ന്യൂനതകളും മുഖ്തളൽ ഹാലും അറബി ഗദ്യശൈലികളും അടക്കം 77 യൂണിറ്റുകളും നിങ്ങൾ പൂർണ്ണമായി കീഴടക്കിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
   return {
     mode: 'lesson',
     variant: 'standard',

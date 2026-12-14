@@ -7,6 +7,7 @@ import { UNITS_61_TO_65_VOCABULARY } from '../data/units61to65';
 import { UNITS_66_TO_68_VOCABULARY } from '../data/units66to68';
 import { UNITS_69_TO_71_VOCABULARY } from '../data/units69to71';
 import { UNITS_72_TO_74_VOCABULARY } from '../data/units72to74';
+import { UNITS_75_TO_77_VOCABULARY } from '../data/units75to77';
 import type { ArabicLetter, VowelMode } from '../types/learning';
 import { getLetterDisplay } from '../utils/learningEngine';
 import {
@@ -40,6 +41,7 @@ const ALL_ADVANCED_VOCABULARY = [
   ...UNITS_66_TO_68_VOCABULARY,
   ...UNITS_69_TO_71_VOCABULARY,
   ...UNITS_72_TO_74_VOCABULARY,
+  ...UNITS_75_TO_77_VOCABULARY,
 ];
 
 const VOCAB_UNIT_FILTERS: { unit: number | 'all'; label: string }[] = [
@@ -68,6 +70,9 @@ const VOCAB_UNIT_FILTERS: { unit: number | 'all'; label: string }[] = [
   { unit: 72, label: 'U72 പോഷകാഹാരം & ആരോഗ്യം' },
   { unit: 73, label: 'U73 AI നൈതികത & ക്വാണ്ടം' },
   { unit: 74, label: 'U74 ആഗോള വ്യാപാരം & ബൗദ്ധികാവകാശം' },
+  { unit: 75, label: 'U75 പെരുമാറ്റ സാമ്പത്തികശാസ്ത്രം' },
+  { unit: 76, label: 'U76 വാസ്തുവിദ്യാ പൈതൃക സംരക്ഷണം' },
+  { unit: 77, label: 'U77 താരതമ്യ സാഹിത്യം & അറബി ഗദ്യം' },
 ];
 
 export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
@@ -128,12 +133,12 @@ export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50">
             {subView === 'letters'
               ? 'അറബി അക്ഷരമാലയും ഹറകത്തുകളും'
-              : 'നൂതന അറബി പദശേഖരം · യൂണിറ്റ് 51–74'}
+              : 'നൂതന അറബി പദശേഖരം · യൂണിറ്റ് 51–77'}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
             {subView === 'letters'
               ? 'ഉച്ചാരണം കേൾക്കാൻ ഓരോ അക്ഷരത്തിലും തൊടുക · വലത്തുനിന്ന് ഇടത്തോട്ട് (RTL) വായിക്കാം'
-              : `കായികം, സ്മാർട്ട് നഗരങ്ങൾ, കവിത-വൃത്തശാസ്ത്രം മുതൽ ക്ലിനിക്കൽ പോഷകാഹാരം, AI നൈതികത & ക്വാണ്ടം, അന്താരാഷ്ട്ര വ്യാപാരം & ബൗദ്ധികാവകാശം വരെയുള്ള 24 നൂതന മേഖലകളിലെ ${ALL_ADVANCED_VOCABULARY.length} ഹറകത്തുള്ള പദങ്ങൾ`}
+              : `കായികം, സ്മാർട്ട് നഗരങ്ങൾ, കവിത-വൃത്തശാസ്ത്രം മുതൽ പെരുമാറ്റ സാമ്പത്തികശാസ്ത്രം, വാസ്തുവിദ്യാ പൈതൃക സംരക്ഷണം, താരതമ്യ സാഹിത്യം & അറബി ഗദ്യം വരെയുള്ള 27 നൂതന മേഖലകളിലെ ${ALL_ADVANCED_VOCABULARY.length} ഹറകത്തുള്ള പദങ്ങൾ`}
           </p>
         </div>
 
@@ -173,7 +178,7 @@ export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
-            നൂതന പദങ്ങൾ · U51–74 ({ALL_ADVANCED_VOCABULARY.length})
+            നൂതന പദങ്ങൾ · U51–77 ({ALL_ADVANCED_VOCABULARY.length})
           </button>
         </div>
       </div>
