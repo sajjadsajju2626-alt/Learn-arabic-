@@ -1017,6 +1017,22 @@ export function evaluateSessionOutcome(params: {
     };
   }
 
+  if (lessonId === 'u74_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '74-യൂണിറ്റ് ഇംപീരിയൽ മാസ്റ്ററി ട്രോഫി! 👑🏆',
+      subtitle: 'പരമോന്നത അറബി ഭാഷാ പാണ്ഡിത്യം! അൽ-ഫുറൂഖുൽ ലുഗവിയ്യ, മുശ്തറക് & അള്ദാദ്, ളമീറുൽ ഫസ്‌ൽ-ശഅ്ൻ, നൂനുൽ വിഖായ, ഇസ്മുത്തഫ്ളീൽ, അധിക ജാർ അവ്യയങ്ങൾ & ഉന്നത ഇൽമുൽ ബദീഅ് എന്നിവയടക്കം 74 യൂണിറ്റുകളും നിങ്ങൾ കീഴടക്കിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
   return {
     mode: 'lesson',
     variant: 'standard',
