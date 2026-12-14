@@ -985,6 +985,38 @@ export function evaluateSessionOutcome(params: {
     };
   }
 
+  if (lessonId === 'u68_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '68-യൂണിറ്റ് ഡയമണ്ട് മാസ്റ്ററി ട്രോഫി! 💎👑',
+      subtitle: 'മഹത്തായ പണ്ഡിത വിജയം! മസീദ് ക്രിയാവസ്‌നുകൾ, ചിഹ്നനം, വഖ്ഫ്, ഈജാസ്-ഇത്വ്നാബ്, ജംഉത്തക്‌സീർ, നഹ്‌ത് & തഅ്‌രീബ് എന്നിവയടക്കം 68 യൂണിറ്റുകളും നിങ്ങൾ പൂർണ്ണമായി കീഴടക്കിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
+  if (lessonId === 'u71_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '71-യൂണിറ്റ് റോയൽ മാസ്റ്ററി ട്രോഫി! 👑🏆',
+      subtitle: 'അതുല്യമായ സാഹിത്യ-വ്യാകരണ പാണ്ഡിത്യം! ഫാഉൽ ജസാഅ്, ജവാബുത്ത്വലബ്, മുബ്തദഅ്-ഖബർ സൂക്ഷ്മ നിയമങ്ങൾ, ഇൽമുൽ അറൂള്, ഖാഫിയ & അള്‌റുബുൽ ഖബർ എന്നിവയടക്കം 71 യൂണിറ്റുകളും നിങ്ങൾ പൂർണ്ണമായി കീഴടക്കിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
   return {
     mode: 'lesson',
     variant: 'standard',

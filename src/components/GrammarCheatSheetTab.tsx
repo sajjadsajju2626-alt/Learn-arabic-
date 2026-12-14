@@ -32,6 +32,8 @@ import {
 import { UNITS_51_TO_55_GRAMMAR_CARDS } from '../data/units51to55';
 import { UNITS_56_TO_60_GRAMMAR_CARDS } from '../data/units56to60';
 import { UNITS_61_TO_65_GRAMMAR_CARDS } from '../data/units61to65';
+import { UNITS_66_TO_68_GRAMMAR_CARDS } from '../data/units66to68';
+import { UNITS_69_TO_71_GRAMMAR_CARDS } from '../data/units69to71';
 import { playTone, speakArabic } from '../utils/audio';
 import { GrammarSarfPatternsPanel } from './GrammarSarfPatternsPanel';
 import { GrammarSentenceSyntaxPanel } from './GrammarSentenceSyntaxPanel';
@@ -40,6 +42,8 @@ const ALL_ADVANCED_GRAMMAR_CARDS = [
   ...UNITS_51_TO_55_GRAMMAR_CARDS,
   ...UNITS_56_TO_60_GRAMMAR_CARDS,
   ...UNITS_61_TO_65_GRAMMAR_CARDS,
+  ...UNITS_66_TO_68_GRAMMAR_CARDS,
+  ...UNITS_69_TO_71_GRAMMAR_CARDS,
 ];
 
 interface GrammarCheatSheetTabProps {
@@ -322,7 +326,7 @@ export const GrammarCheatSheetTab: React.FC<GrammarCheatSheetTabProps> = ({
             <span dir="rtl" lang="ar" className="font-arabic text-base font-bold text-[#701A75] dark:text-fuchsia-400 leading-none shrink-0">
               إِعْرَاب
             </span>
-            <span className="leading-snug">നൂതന വ്യാകരണം (U51–65)</span>
+            <span className="leading-snug">നൂതന വ്യാകരണം (U51–71)</span>
           </button>
         </div>
       </div>
@@ -1382,14 +1386,14 @@ export const GrammarCheatSheetTab: React.FC<GrammarCheatSheetTabProps> = ({
           onSpeak={handleSpeak}
         />
       ) : subTab === 'advanced' ? (
-        /* SUB-TAB 5: UNCOVERED ADVANCED GRAMMAR CARDS (UNITS 51–65) */
-        <div data-testid="grammar-advanced-u51-65-panel" className="space-y-5">
+        /* SUB-TAB 5: UNCOVERED ADVANCED GRAMMAR CARDS (UNITS 51–71) */
+        <div data-testid="grammar-advanced-u51-71-panel" className="space-y-5">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5">
             <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-50">
-              നൂതന അറബി വ്യാകരണ സൂത്രവാക്യങ്ങൾ — യൂണിറ്റ് 51–65 ({ALL_ADVANCED_GRAMMAR_CARDS.length})
+              നൂതന അറബി വ്യാകരണ സൂത്രവാക്യങ്ങൾ — യൂണിറ്റ് 51–71 ({ALL_ADVANCED_GRAMMAR_CARDS.length})
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
-              യൂണിറ്റ് 1–50-ൽ ഇല്ലാത്ത 15 ഉന്നത നഹ്‌വ്, സ്വറഫ്, ബലാഗ &amp; ഇംലാഅ് വിഷയങ്ങൾ: മഫ്ഊലുകൾ, ഹർഫുൽ ജർ, ഉപവാക്യ ഇഅ്റാബ്, അഞ്ച് നാമങ്ങൾ, പ്രശംസ/ആക്ഷേപം, മുശ്തഖ്ഖുകൾ, നിസ്ബ &amp; തസ്ഗീർ, നൂനുത്തൗകീദ്, സൂക്ഷ്മ അവ്യയങ്ങൾ, സബബി വിശേഷണം, മസ്ദർ മുഅവ്വൽ &amp; ഇന്ന ഹംസ, ഇഅ്‌ലാൽ-ഇബ്ദാൽ, «മാ» വിഭാഗങ്ങളും ആരംഭ ക്രിയകളും, ഉന്നത ബലാഗ, നുദ്ബ-ഇസ്തിഗാസ-തർഖീം &amp; ഇംലാഅ്.
+              യൂണിറ്റ് 1–50-ൽ ഇല്ലാത്ത 21 ഉന്നത നഹ്‌വ്, സ്വറഫ്, ബലാഗ, ഇംലാഅ് &amp; അറൂള് വിഷയങ്ങൾ: മഫ്ഊലുകൾ, ഹർഫുൽ ജർ, ഉപവാക്യ ഇഅ്റാബ്, അഞ്ച് നാമങ്ങൾ, പ്രശംസ/ആക്ഷേപം, മുശ്തഖ്ഖുകൾ, നിസ്ബ &amp; തസ്ഗീർ, നൂനുത്തൗകീദ്, സൂക്ഷ്മ അവ്യയങ്ങൾ, സബബി വിശേഷണം, മസ്ദർ മുഅവ്വൽ &amp; ഇന്ന ഹംസ, ഇഅ്‌ലാൽ-ഇബ്ദാൽ, «മാ» വിഭാഗങ്ങളും ആരംഭ ക്രിയകളും, ഉന്നത ബലാഗ, നുദ്ബ-ഇസ്തിഗാസ-തർഖീം &amp; ഇംലാഅ്, മസീദ് ക്രിയാവസ്‌നുകളും അർത്ഥങ്ങളും, ചിഹ്നനവും വഖ്ഫും ഇൽമുൽ മആനിയും, തകർന്ന ബഹുവചനങ്ങളും നഹ്‌തും തഅ്‌രീബും, ശർത്ത്വ്-ഫാഉൽ ജസാഉം ജവാബുത്ത്വലബും, മുബ്തദഅ്-ഖബർ സൂക്ഷ്മ നിയമങ്ങളും, ഇൽമുൽ അറൂളും ഖാഫിയയും ഖബർ-ഇൻശാഉം.
             </p>
           </div>
 
