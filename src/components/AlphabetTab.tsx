@@ -13,6 +13,7 @@ import { UNITS_81_TO_83_VOCABULARY } from '../data/units81to83';
 import { UNITS_84_TO_86_VOCABULARY } from '../data/units84to86';
 import { UNITS_87_TO_89_VOCABULARY } from '../data/units87to89';
 import { UNITS_90_TO_92_VOCABULARY } from '../data/units90to92';
+import { UNITS_93_TO_95_VOCABULARY } from '../data/units93to95';
 import type { ArabicLetter, VowelMode } from '../types/learning';
 import { getLetterDisplay } from '../utils/learningEngine';
 import {
@@ -52,6 +53,7 @@ const ALL_ADVANCED_VOCABULARY = [
   ...UNITS_84_TO_86_VOCABULARY,
   ...UNITS_87_TO_89_VOCABULARY,
   ...UNITS_90_TO_92_VOCABULARY,
+  ...UNITS_93_TO_95_VOCABULARY,
 ];
 
 const VOCAB_UNIT_FILTERS: { unit: number | 'all'; label: string }[] = [
@@ -98,6 +100,9 @@ const VOCAB_UNIT_FILTERS: { unit: number | 'all'; label: string }[] = [
   { unit: 90, label: 'U90 സ്പെഷ്യാലിറ്റി കോഫി & ആതിഥ്യം' },
   { unit: 91, label: 'U91 കലാത്മക മരപ്പണി & ഊദ്' },
   { unit: 92, label: 'U92 പർവ്വതാരോഹണം & ഗുഹകൾ' },
+  { unit: 93, label: 'U93 ന്യൂറോസയൻസ് & ഓർമ്മശക്തി' },
+  { unit: 94, label: 'U94 പ്രഭാഷണകല & സംവാദം' },
+  { unit: 95, label: 'U95 മാനുഷിക ദുരിതാശ്വാസം' },
 ];
 
 export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
@@ -158,12 +163,12 @@ export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50">
             {subView === 'letters'
               ? 'അറബി അക്ഷരമാലയും ഹറകത്തുകളും'
-              : 'നൂതന അറബി പദശേഖരം · യൂണിറ്റ് 51–92'}
+              : 'നൂതന അറബി പദശേഖരം · യൂണിറ്റ് 51–95'}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
             {subView === 'letters'
               ? 'ഉച്ചാരണം കേൾക്കാൻ ഓരോ അക്ഷരത്തിലും തൊടുക · വലത്തുനിന്ന് ഇടത്തോട്ട് (RTL) വായിക്കാം'
-              : `കായികം, സ്മാർട്ട് നഗരങ്ങൾ, കവിത-വൃത്തശാസ്ത്രം മുതൽ സ്പെഷ്യാലിറ്റി കോഫി & ആതിഥ്യം, കലാത്മക മരപ്പണി & ഊദ്, പർവ്വതാരോഹണം & ഗുഹാ പര്യവേക്ഷണം വരെയുള്ള 42 നൂതന മേഖലകളിലെ ${ALL_ADVANCED_VOCABULARY.length} ഹറകത്തുള്ള പദങ്ങൾ`}
+              : `കായികം, സ്മാർട്ട് നഗരങ്ങൾ, കവിത-വൃത്തശാസ്ത്രം മുതൽ ന്യൂറോസയൻസ് & ഓർമ്മശക്തി, അറബി പ്രഭാഷണകല & സംവാദം, ആഗോള മാനുഷിക ദുരിതാശ്വാസ ലോജിസ്റ്റിക്സ് വരെയുള്ള 45 നൂതന മേഖലകളിലെ ${ALL_ADVANCED_VOCABULARY.length} ഹറകത്തുള്ള പദങ്ങൾ`}
           </p>
         </div>
 
@@ -203,7 +208,7 @@ export const AlphabetTab: React.FC<AlphabetTabProps> = ({ soundEnabled }) => {
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
-            നൂതന പദങ്ങൾ · U51–92 ({ALL_ADVANCED_VOCABULARY.length})
+            നൂതന പദങ്ങൾ · U51–95 ({ALL_ADVANCED_VOCABULARY.length})
           </button>
         </div>
       </div>

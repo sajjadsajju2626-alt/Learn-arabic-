@@ -1169,6 +1169,22 @@ export function evaluateSessionOutcome(params: {
     };
   }
 
+  if (lessonId === 'u95_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '95-യൂണിറ്റ് ഡയമണ്ട്-സെനിത്ത് മാസ്റ്ററി ട്രോഫി! 👑💎',
+      subtitle: 'ന്യൂറോസയൻസ്-ഓർമ്മശക്തി നിർമ്മാണവും, ക്ലാസിക്കൽ-ആധുനിക അറബി പ്രഭാഷണ-സംവാദകലയും, ആഗോള മാനുഷിക ദുരിതാശ്വാസ ലോജിസ്റ്റിക്സും വഴി അൽ-ഖസ്‌റ് വൽ-ഹസ്‌റ്, അൽ-ഇശ്തിഗാൽ, അത്തനാസുഅ്, ഖബർ-ഇൻശാഅ് ആലങ്കാരിക ഉദ്ദേശ്യങ്ങൾ എന്നിവയടക്കം 95 യൂണിറ്റുകളും നിങ്ങൾ ഡയമണ്ട്-സെനിത്ത് മാസ്റ്ററിയോടെ കീഴടക്കിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
   return {
     mode: 'lesson',
     variant: 'standard',
