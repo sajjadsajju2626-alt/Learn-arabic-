@@ -1,8 +1,10 @@
 import type {
   AdvancedVocabEntry,
   ContextClozeQuestion,
+  DialogueReplyQuestion,
   FillBlankQuestion,
   GuidebookEntry,
+  HarakatSpotterQuestion,
   IrabFixQuestion,
   Lesson,
   LessonQuestion,
@@ -13,6 +15,9 @@ import type {
   PairsQuestion,
   ReadRespondQuestion,
   ReadRespondWordHint,
+  RootForgeQuestion,
+  SentenceBridgeQuestion,
+  SentenceBridgeSlot,
   SentenceTransformQuestion,
   SyntaxSlotQuestion,
   SyntaxSlotRow,
@@ -291,5 +296,101 @@ export function makeWordBank(
     ...(extra?.arabic ? { arabic: extra.arabic } : {}),
     ...(extra?.translit ? { translit: extra.translit } : {}),
     ...(extra?.isArabicWords ? { isArabicWords: true } : {}),
+  };
+}
+
+export function makeRootForge(
+  prompt: string,
+  clueMl: string,
+  hintMl: string,
+  roots: string[],
+  patterns: string[],
+  correctRoot: string,
+  correctPattern: string,
+  resultAr: string,
+  resultTr: string,
+  explanationMl: string
+): RootForgeQuestion {
+  return {
+    type: 'root_forge',
+    prompt,
+    clueMl,
+    hintMl,
+    roots,
+    patterns,
+    correctRoot,
+    correctPattern,
+    resultAr,
+    resultTr,
+    explanationMl,
+  };
+}
+
+export function makeSentenceBridge(
+  prompt: string,
+  meaningMl: string,
+  slots: SentenceBridgeSlot[],
+  explanationMl: string,
+  distractorWords?: string[]
+): SentenceBridgeQuestion {
+  return {
+    type: 'sentence_bridge',
+    prompt,
+    meaningMl,
+    slots,
+    ...(distractorWords && distractorWords.length > 0 ? { distractorWords } : {}),
+    explanationMl,
+  };
+}
+
+export function makeHarakatSpotter(
+  prompt: string,
+  meaningMl: string,
+  hintMl: string,
+  tokens: string[],
+  targetIndex: number,
+  targetBaseAr: string,
+  choices: string[],
+  answer: string,
+  explanationMl: string
+): HarakatSpotterQuestion {
+  return {
+    type: 'harakat_spotter',
+    prompt,
+    meaningMl,
+    hintMl,
+    tokens,
+    targetIndex,
+    targetBaseAr,
+    choices,
+    answer,
+    explanationMl,
+  };
+}
+
+export function makeDialogueReply(
+  prompt: string,
+  sceneMl: string,
+  speakerAvatar: DialogueReplyQuestion['speakerAvatar'],
+  speakerNameMl: string,
+  incomingAr: string,
+  incomingTr: string,
+  incomingMl: string,
+  options: string[],
+  answer: string,
+  explanationMl: string
+): DialogueReplyQuestion {
+  return {
+    type: 'dialogue_reply',
+    prompt,
+    sceneMl,
+    speakerAvatar,
+    speakerNameMl,
+    incomingAr,
+    incomingTr,
+    incomingMl,
+    options,
+    answer,
+    explanationMl,
   };
 }

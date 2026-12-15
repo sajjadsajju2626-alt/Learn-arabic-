@@ -319,6 +319,70 @@ export interface SyntaxSlotQuestion {
   isSpacedRepetition?: boolean;
 }
 
+export interface RootForgeQuestion {
+  type: 'root_forge';
+  prompt: string;
+  clueMl: string;
+  hintMl: string;
+  roots: string[];
+  patterns: string[];
+  correctRoot: string;
+  correctPattern: string;
+  resultAr: string;
+  resultTr: string;
+  explanationMl: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
+export interface SentenceBridgeSlot {
+  roleAr: string;
+  roleMl: string;
+  expectedWord: string;
+}
+
+export interface SentenceBridgeQuestion {
+  type: 'sentence_bridge';
+  prompt: string;
+  meaningMl: string;
+  slots: SentenceBridgeSlot[];
+  distractorWords?: string[];
+  explanationMl: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
+export interface HarakatSpotterQuestion {
+  type: 'harakat_spotter';
+  prompt: string;
+  meaningMl: string;
+  hintMl: string;
+  tokens: string[];
+  targetIndex: number;
+  targetBaseAr: string;
+  choices: string[];
+  answer: string;
+  explanationMl: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
+export interface DialogueReplyQuestion {
+  type: 'dialogue_reply';
+  prompt: string;
+  sceneMl: string;
+  speakerAvatar: '👳‍♂️' | '🧕' | '👨‍🏫' | '👩‍🏫' | '🧔' | '🦉';
+  speakerNameMl: string;
+  incomingAr: string;
+  incomingTr: string;
+  incomingMl: string;
+  options: string[];
+  answer: string;
+  explanationMl: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
 export interface AdvancedGrammarExample {
   ar: string;
   tr: string;
@@ -372,7 +436,11 @@ export type LessonQuestion =
   | ContextClozeQuestion
   | IrabFixQuestion
   | SentenceTransformQuestion
-  | SyntaxSlotQuestion;
+  | SyntaxSlotQuestion
+  | RootForgeQuestion
+  | SentenceBridgeQuestion
+  | HarakatSpotterQuestion
+  | DialogueReplyQuestion;
 
 export type NodeKind =
   | 'lesson'

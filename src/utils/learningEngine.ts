@@ -633,16 +633,21 @@ export function enqueueMistakeForReview(
       cloned.type === 'read_respond' ||
       cloned.type === 'radio_mcq' ||
       cloned.type === 'context_cloze' ||
-      cloned.type === 'sentence_transform') &&
+      cloned.type === 'sentence_transform' ||
+      cloned.type === 'dialogue_reply') &&
     Array.isArray(cloned.options)
   ) {
     cloned.options = shuffleArray(cloned.options, rng);
   }
-  if (cloned.type === 'irab_fix' && Array.isArray(cloned.choices)) {
+  if ((cloned.type === 'irab_fix' || cloned.type === 'harakat_spotter') && Array.isArray(cloned.choices)) {
     cloned.choices = shuffleArray(cloned.choices, rng);
   }
   if (cloned.type === 'syntax_slot' && Array.isArray(cloned.tagPool)) {
     cloned.tagPool = shuffleArray(cloned.tagPool, rng);
+  }
+  if (cloned.type === 'root_forge') {
+    cloned.roots = shuffleArray(cloned.roots, rng);
+    cloned.patterns = shuffleArray(cloned.patterns, rng);
   }
   if (cloned.type === 'roleplay_choice' && Array.isArray(cloned.options)) {
     cloned.options = shuffleArray(cloned.options, rng);
@@ -761,6 +766,41 @@ export function evaluateQuestionAnswer(
       expectedDisplay: question.rows
         .map((r) => `${r.triggerAr} ← ${r.expectedTag}`)
         .join('  |  '),
+    };
+  }
+  if (question.type === 'root_forge') {
+    const raw = selectedOption ?? '';
+    const sepIdx = raw.indexOf(':::');
+    const pickedRoot = sepIdx >= 0 ? raw.slice(0, sepIdx).trim() : '';
+    const pickedPattern = sepIdx >= 0 ? raw.slice(sepIdx + 3).trim() : '';
+    return {
+      correct:
+        pickedRoot === question.correctRoot.trim() &&
+        pickedPattern === question.correctPattern.trim(),
+      expectedDisplay: `${question.correctRoot} + ${question.correctPattern} ← ${question.resultAr}`,
+    };
+  }
+  if (question.type === 'sentence_bridge') {
+    const allMatch =
+      wordBankWords.length === question.slots.length &&
+      question.slots.every(
+        (slot, idx) => (wordBankWords[idx] ?? '').trim() === slot.expectedWord.trim()
+      );
+    return {
+      correct: allMatch,
+      expectedDisplay: question.slots.map((s) => s.expectedWord).join(' '),
+    };
+  }
+  if (question.type === 'harakat_spotter') {
+    return {
+      correct: (selectedOption ?? '').trim() === question.answer.trim(),
+      expectedDisplay: question.answer,
+    };
+  }
+  if (question.type === 'dialogue_reply') {
+    return {
+      correct: (selectedOption ?? '').trim() === question.answer.trim(),
+      expectedDisplay: question.answer,
     };
   }
   return { correct: true, expectedDisplay: '' };
@@ -1113,6 +1153,22 @@ export function evaluateSessionOutcome(params: {
     };
   }
 
+  if (lessonId === 'u92_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '92-യൂണിറ്റ് പ്ലാറ്റിനം-ഹൊറൈസൺ മാസ്റ്ററി ട്രോഫി! 👑✨',
+      subtitle: 'സ്പെഷ്യാലിറ്റി കോഫി-അറബി ആതിഥ്യവും, കലാത്മക മരപ്പണി-മശ്‌റബിയ്യ-ഊദ് നിർമ്മാണവും, പർവ്വതാരോഹണ-ഗുഹാ പര്യവേക്ഷണവും വഴി അലങ്കാര ഇൽതിഫാത്ത്, كِلَا/كِلْتَا തൗകീദ്, മൂന്ന് ബദലുകൾ, അഞ്ച് സൂക്ഷ്മ മുശ്തഖ്ഖുകൾ, لَوْلَا/أَمَّا/مَهْمَا/حَيْثُمَا ശർത്ത് ഘടനകൾ എന്നിവയടക്കം 92 യൂണിറ്റുകളും നിങ്ങൾ പ്ലാറ്റിനം മാസ്റ്ററിയോടെ കീഴടക്കിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
   return {
     mode: 'lesson',
     variant: 'standard',
@@ -1218,6 +1274,10 @@ export function shouldShowArabicPromptCard(question: LessonQuestion): boolean {
     question.type === 'irab_fix' ||
     question.type === 'sentence_transform' ||
     question.type === 'syntax_slot' ||
+    question.type === 'root_forge' ||
+    question.type === 'sentence_bridge' ||
+    question.type === 'harakat_spotter' ||
+    question.type === 'dialogue_reply' ||
     isPodcastQuestion(question)
   ) {
     return false;
@@ -1270,7 +1330,8 @@ export function prepareSessionQuestions(
         q.type === 'read_respond' ||
         q.type === 'radio_mcq' ||
         q.type === 'context_cloze' ||
-        q.type === 'sentence_transform') &&
+        q.type === 'sentence_transform' ||
+        q.type === 'dialogue_reply') &&
       Array.isArray(q.options)
     ) {
       return {
@@ -1278,7 +1339,7 @@ export function prepareSessionQuestions(
         options: shuffleArray(q.options, rng),
       };
     }
-    if (q.type === 'irab_fix' && Array.isArray(q.choices)) {
+    if ((q.type === 'irab_fix' || q.type === 'harakat_spotter') && Array.isArray(q.choices)) {
       return {
         ...q,
         choices: shuffleArray(q.choices, rng),
@@ -1288,6 +1349,13 @@ export function prepareSessionQuestions(
       return {
         ...q,
         tagPool: shuffleArray(q.tagPool, rng),
+      };
+    }
+    if (q.type === 'root_forge') {
+      return {
+        ...q,
+        roots: shuffleArray(q.roots, rng),
+        patterns: shuffleArray(q.patterns, rng),
       };
     }
     if (q.type === 'roleplay_choice' && Array.isArray(q.options)) {
@@ -1384,6 +1452,19 @@ export function getQuestionArabicSourceKey(
   }
   if (q.type === 'syntax_slot') {
     return normalizeArabicSentenceKey(q.rows.map((r) => r.triggerAr).join(' '));
+  }
+  if (q.type === 'root_forge') {
+    return normalizeArabicSentenceKey(q.resultAr);
+  }
+  if (q.type === 'sentence_bridge') {
+    return normalizeArabicSentenceKey(q.slots.map((s) => s.expectedWord).join(' '));
+  }
+  if (q.type === 'harakat_spotter') {
+    const solved = q.tokens.map((t, i) => (i === q.targetIndex ? q.answer : t)).join(' ');
+    return normalizeArabicSentenceKey(solved);
+  }
+  if (q.type === 'dialogue_reply') {
+    return normalizeArabicSentenceKey(q.incomingAr);
   }
   if (q.type === 'listen' || q.type === 'dictation' || q.type === 'speak') {
     return normalizeArabicSentenceKey(q.arabic);
@@ -1585,6 +1666,18 @@ export function getQuestionFingerprint(q: LessonQuestion): string {
   if (q.type === 'syntax_slot') {
     const rowSig = q.rows.map((r) => `${norm(r.triggerAr)}:${norm(r.expectedTag)}`).join('|');
     return `syntax_slot|${rowSig}`;
+  }
+  if (q.type === 'root_forge') {
+    return `root_forge|${norm(q.correctRoot)}|${norm(q.correctPattern)}|${norm(q.resultAr)}`;
+  }
+  if (q.type === 'sentence_bridge') {
+    return `sentence_bridge|${norm(q.slots.map((s) => s.expectedWord).join(' '))}`;
+  }
+  if (q.type === 'harakat_spotter') {
+    return `harakat_spotter|${norm(q.tokens.join(' '))}|${q.targetIndex}|${norm(q.answer)}`;
+  }
+  if (q.type === 'dialogue_reply') {
+    return `dialogue_reply|${norm(q.incomingAr)}|${norm(q.answer)}`;
   }
   const pairSig = q.pairs
     .map((p) => norm(p.ar))
@@ -2259,6 +2352,10 @@ export function buildLessonSessionQuestions(
     irab_fix: 0,
     sentence_transform: 0,
     syntax_slot: 0,
+    root_forge: 0,
+    sentence_bridge: 0,
+    harakat_spotter: 0,
+    dialogue_reply: 0,
   };
   for (const q of [...handcrafted, ...spacedRepetition, ...reinforcements]) {
     typeCounts[q.type] += 1;
@@ -2410,6 +2507,10 @@ export function buildLegendarySessionQuestions(
     if (q.type === 'context_cloze') return 0;
     if (q.type === 'sentence_transform') return 1;
     if (q.type === 'syntax_slot') return 1;
+    if (q.type === 'root_forge') return 0;
+    if (q.type === 'sentence_bridge') return 0;
+    if (q.type === 'harakat_spotter') return 0;
+    if (q.type === 'dialogue_reply') return 1;
     if (q.type === 'dictation') return 0;
     if (q.type === 'speak') return 1;
     if (q.type === 'read_respond') return 2;

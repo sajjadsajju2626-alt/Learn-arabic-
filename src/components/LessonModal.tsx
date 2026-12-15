@@ -167,6 +167,12 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const [irabPickedTokenIdx, setIrabPickedTokenIdx] = useState<number | null>(null);
   const [irabPickedChoice, setIrabPickedChoice] = useState<string | null>(null);
   const [syntaxRowSelections, setSyntaxRowSelections] = useState<Record<number, string>>({});
+  const [forgeRoot, setForgeRoot] = useState<string | null>(null);
+  const [forgePattern, setForgePattern] = useState<string | null>(null);
+  const [bridgeSlots, setBridgeSlots] = useState<(string | null)[]>([]);
+  const [activeBridgeSlot, setActiveBridgeSlot] = useState<number>(0);
+  const [bridgeElapsedSec, setBridgeElapsedSec] = useState<number>(0);
+  const [dialogueHintVisible, setDialogueHintVisible] = useState<boolean>(false);
   const [audioState, setAudioState] = useState<ArabicAudioState>(() => getArabicAudioState());
 
   const question = questionQueue[currentIndex];
@@ -303,6 +309,35 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     return fisherYatesShuffle(question.tagPool);
   }, [question, currentIndex]);
 
+  const shuffledForgeRoots = useMemo(() => {
+    if (question.type !== 'root_forge') return [];
+    return fisherYatesShuffle(question.roots);
+  }, [question, currentIndex]);
+
+  const shuffledForgePatterns = useMemo(() => {
+    if (question.type !== 'root_forge') return [];
+    return fisherYatesShuffle(question.patterns);
+  }, [question, currentIndex]);
+
+  const shuffledBridgeTiles = useMemo(() => {
+    if (question.type !== 'sentence_bridge') return [];
+    const allWords = [
+      ...question.slots.map((s) => s.expectedWord),
+      ...(question.distractorWords ?? []),
+    ];
+    return fisherYatesShuffle(allWords.map((text, idx) => ({ idx, text })));
+  }, [question, currentIndex]);
+
+  const shuffledHarakatChoices = useMemo(() => {
+    if (question.type !== 'harakat_spotter') return [];
+    return fisherYatesShuffle(question.choices);
+  }, [question, currentIndex]);
+
+  const shuffledDialogueReplyOptions = useMemo(() => {
+    if (question.type !== 'dialogue_reply') return [];
+    return fisherYatesShuffle(question.options);
+  }, [question, currentIndex]);
+
   // Preload all Arabic audio clips in this question (prompt, options, word bank, pairs, podcast, roleplay, cloze)
   useEffect(() => {
     preloadArabicAudioBatch(collectQuestionArabicTexts(question));
@@ -342,6 +377,15 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     if (question.type === 'sentence_transform') {
       const timer = window.setTimeout(() => {
         speakArabic(question.sourceAr, soundEnabled, 1.0, 'transform-source-normal');
+      }, 160);
+      return () => {
+        window.clearTimeout(timer);
+        stopArabicAudio();
+      };
+    }
+    if (question.type === 'dialogue_reply') {
+      const timer = window.setTimeout(() => {
+        speakArabic(question.incomingAr, soundEnabled, 1.0, 'dialogue-incoming-normal');
       }, 160);
       return () => {
         window.clearTimeout(timer);
@@ -389,6 +433,23 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     };
   }, [currentIndex, isSpeak, isRoleplayChoice]);
 
+  // Initialize & track elapsed seconds for Speed Sentence Bridge (`sentence_bridge`)
+  useEffect(() => {
+    if (question.type !== 'sentence_bridge') return undefined;
+    setBridgeSlots(Array(question.slots.length).fill(null));
+    setActiveBridgeSlot(0);
+    setBridgeElapsedSec(0);
+    return undefined;
+  }, [currentIndex, question]);
+
+  useEffect(() => {
+    if (question.type !== 'sentence_bridge' || feedback) return undefined;
+    const interval = window.setInterval(() => {
+      setBridgeElapsedSec((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [currentIndex, question.type, feedback]);
+
   const deductHeart = () => {
     const next = Math.max(0, hearts - 1);
     setHearts(next);
@@ -432,6 +493,12 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setIrabPickedTokenIdx(null);
     setIrabPickedChoice(null);
     setSyntaxRowSelections({});
+    setForgeRoot(null);
+    setForgePattern(null);
+    setBridgeSlots([]);
+    setActiveBridgeSlot(0);
+    setBridgeElapsedSec(0);
+    setDialogueHintVisible(false);
     setFeedback(null);
     setHintRevealed(false);
   };
@@ -867,6 +934,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     question.type === 'drum_cloze' ||
     question.type === 'read_respond' ||
     question.type === 'sentence_transform' ||
+    question.type === 'harakat_spotter' ||
+    question.type === 'dialogue_reply' ||
     question.type === 'radio_tf' ||
     question.type === 'radio_mcq'
       ? selectedOption !== null
@@ -884,7 +953,12 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   ? irabPickedTokenIdx !== null && irabPickedChoice !== null
                   : question.type === 'syntax_slot'
                     ? question.rows.every((_, idx) => Boolean(syntaxRowSelections[idx]))
-                    : false);
+                    : question.type === 'root_forge'
+                      ? forgeRoot !== null && forgePattern !== null
+                      : question.type === 'sentence_bridge'
+                        ? bridgeSlots.length === question.slots.length &&
+                          bridgeSlots.every((w) => w !== null)
+                        : false);
 
   const handleCheck = () => {
     if (!canCheck) return;
@@ -897,7 +971,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
         ? dictationInput
         : question.type === 'irab_fix'
           ? `${irabPickedTokenIdx ?? -1}:::${irabPickedChoice ?? ''}`
-          : selectedOption;
+          : question.type === 'root_forge'
+            ? `${forgeRoot ?? ''}:::${forgePattern ?? ''}`
+            : selectedOption;
     const arrayPayload =
       question.type === 'radio_select3'
         ? podcastSelectedWords
@@ -905,7 +981,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           ? [clozeSlots[0] ?? '', clozeSlots[1] ?? '']
           : question.type === 'syntax_slot'
             ? question.rows.map((_, idx) => syntaxRowSelections[idx] ?? '')
-            : wordBankSelected.map((w) => w.text);
+            : question.type === 'sentence_bridge'
+              ? bridgeSlots.map((w) => w ?? '')
+              : wordBankSelected.map((w) => w.text);
 
     const evaluation = evaluateQuestionAnswer(question, selectedPayload, arrayPayload);
     const explanationNote =
@@ -939,6 +1017,26 @@ export const LessonModal: React.FC<LessonModalProps> = ({
       } else if (question.type === 'sentence_transform') {
         window.setTimeout(() => {
           speakArabic(question.answer, soundEnabled, 1.0, 'transform-answer');
+        }, 160);
+      } else if (question.type === 'root_forge') {
+        window.setTimeout(() => {
+          speakArabic(question.resultAr, soundEnabled, 1.0, 'forge-result');
+        }, 160);
+      } else if (question.type === 'sentence_bridge') {
+        const fullSentence = question.slots.map((s) => s.expectedWord).join(' ');
+        window.setTimeout(() => {
+          speakArabic(fullSentence, soundEnabled, 1.0, 'bridge-solved');
+        }, 160);
+      } else if (question.type === 'harakat_spotter') {
+        const solved = question.tokens
+          .map((tok, i) => (i === question.targetIndex ? question.answer : tok))
+          .join(' ');
+        window.setTimeout(() => {
+          speakArabic(solved, soundEnabled, 1.0, 'harakat-solved');
+        }, 160);
+      } else if (question.type === 'dialogue_reply') {
+        window.setTimeout(() => {
+          speakArabic(question.answer, soundEnabled, 1.0, 'dialogue-reply-answer');
         }, 160);
       }
       setFeedback({
@@ -3931,6 +4029,581 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                           })}
                         </div>
                       </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 5. Root & Pattern Builder (`root_forge`) */}
+            {question.type === 'root_forge' && (
+              <div data-testid="root-forge-stage" className="space-y-5">
+                {/* Target Meaning Clue & Live Forge Chamber */}
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900 p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+                    <span>ജദ്‌ർ &amp; വസ്‌ൻ നിർമ്മാണം · جَذْرٌ وَوَزْنٌ</span>
+                    <span>{question.hintMl}</span>
+                  </div>
+
+                  <div className="text-center space-y-1">
+                    <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      നിർമ്മിക്കേണ്ട പദത്തിന്റെ അർത്ഥം
+                    </div>
+                    <div className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-50">
+                      {question.clueMl}
+                    </div>
+                  </div>
+
+                  {/* Interactive Forge Equation */}
+                  <div
+                    dir="rtl"
+                    className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5 sm:gap-3 pt-1"
+                  >
+                    <div
+                      className={`min-h-[64px] rounded-xl border-2 px-3 py-2 flex flex-col items-center justify-center transition ${
+                        feedback
+                          ? forgeRoot === question.correctRoot
+                            ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+                            : 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200'
+                          : forgeRoot
+                            ? 'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-200'
+                            : 'border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/50 text-slate-400'
+                      }`}
+                    >
+                      <span className="text-[11px] font-bold opacity-75">മൂലാക്ഷരം</span>
+                      <span className="font-arabic text-2xl sm:text-3xl font-bold leading-snug">
+                        {forgeRoot ?? '؟'}
+                      </span>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className="text-xl font-extrabold text-slate-400 dark:text-slate-500 select-none"
+                    >
+                      +
+                    </span>
+
+                    <div
+                      className={`min-h-[64px] rounded-xl border-2 px-3 py-2 flex flex-col items-center justify-center transition ${
+                        feedback
+                          ? forgePattern === question.correctPattern
+                            ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+                            : 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200'
+                          : forgePattern
+                            ? 'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-200'
+                            : 'border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/50 text-slate-400'
+                      }`}
+                    >
+                      <span className="text-[11px] font-bold opacity-75">വസ്‌ൻ</span>
+                      <span className="font-arabic text-2xl sm:text-3xl font-bold leading-snug">
+                        {forgePattern ?? '؟'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Forged Word Reveal after Check */}
+                  {feedback && (
+                    <div
+                      data-testid="root-forge-result"
+                      className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3"
+                    >
+                      <button
+                        type="button"
+                        aria-label="നിർമ്മിച്ച പദം കേൾക്കുക"
+                        onClick={() =>
+                          speakArabic(question.resultAr, soundEnabled, 1.0, 'forge-result')
+                        }
+                        className="btn-3d w-11 h-11 rounded-xl bg-[#0284C7] border-b-4 border-[#0369A1] text-white flex items-center justify-center shrink-0"
+                      >
+                        <Volume2 className="w-5 h-5" aria-hidden="true" />
+                      </button>
+                      <div className="text-right flex-1 min-w-0">
+                        <div
+                          dir="rtl"
+                          lang="ar"
+                          className="font-arabic text-3xl sm:text-4xl font-bold text-emerald-700 dark:text-emerald-300"
+                        >
+                          {question.resultAr}
+                        </div>
+                        {!hideTranslit && (
+                          <div className="text-xs font-bold text-slate-600 dark:text-slate-300 mt-0.5">
+                            {question.resultTr}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Step 1: Root Bank */}
+                <div className="space-y-2">
+                  <div className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
+                    1. ത്രി-അക്ഷര മൂലം (الْجَذْرُ) തിരഞ്ഞെടുക്കുക
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" dir="rtl">
+                    {shuffledForgeRoots.map((rt) => {
+                      const isPicked = forgeRoot === rt;
+                      const isCorrectRt = rt.trim() === question.correctRoot.trim();
+                      let cls =
+                        'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800';
+                      if (feedback) {
+                        if (isCorrectRt) {
+                          cls = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-100';
+                        } else if (isPicked) {
+                          cls = 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-100';
+                        } else {
+                          cls = 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-400';
+                        }
+                      } else if (isPicked) {
+                        cls = 'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-200';
+                      }
+                      return (
+                        <button
+                          key={rt}
+                          type="button"
+                          disabled={Boolean(feedback)}
+                          aria-pressed={isPicked}
+                          onClick={() => {
+                            playTone('tap', soundEnabled);
+                            setForgeRoot(rt);
+                          }}
+                          className={`btn-3d min-h-[56px] px-3 py-2.5 rounded-2xl border-2 border-b-4 font-arabic text-2xl font-bold transition ${cls}`}
+                        >
+                          {rt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Step 2: Morphological Pattern Bank */}
+                <div className="space-y-2">
+                  <div className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
+                    2. അനുയോജ്യമായ വസ്‌ൻ (الْوَزْنُ) തിരഞ്ഞെടുക്കുക
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" dir="rtl">
+                    {shuffledForgePatterns.map((pat) => {
+                      const isPicked = forgePattern === pat;
+                      const isCorrectPat = pat.trim() === question.correctPattern.trim();
+                      let cls =
+                        'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800';
+                      if (feedback) {
+                        if (isCorrectPat) {
+                          cls = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-100';
+                        } else if (isPicked) {
+                          cls = 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-100';
+                        } else {
+                          cls = 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-400';
+                        }
+                      } else if (isPicked) {
+                        cls = 'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-200';
+                      }
+                      return (
+                        <button
+                          key={pat}
+                          type="button"
+                          disabled={Boolean(feedback)}
+                          aria-pressed={isPicked}
+                          onClick={() => {
+                            playTone('tap', soundEnabled);
+                            setForgePattern(pat);
+                          }}
+                          className={`btn-3d min-h-[56px] px-3 py-2.5 rounded-2xl border-2 border-b-4 font-arabic text-2xl font-bold transition ${cls}`}
+                        >
+                          {pat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 6. Speed Sentence Bridge / Word-Order Duel (`sentence_bridge`) */}
+            {question.type === 'sentence_bridge' && (
+              <div data-testid="sentence-bridge-stage" className="space-y-5">
+                {/* Meaning + Elapsed Time Header */}
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+                    <span>വാക്യപാലം · വ്യാകരണ സ്ലോട്ടുകളിൽ പദങ്ങൾ ഘടിപ്പിക്കുക</span>
+                    <span className="font-latin tabular-nums text-[#0369A1] dark:text-sky-300">
+                      {bridgeElapsedSec}s
+                    </span>
+                  </div>
+                  <p className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 leading-snug">
+                    {question.meaningMl}
+                  </p>
+
+                  {/* RTL Syntactic Bridge Slots */}
+                  <div
+                    dir="rtl"
+                    className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2"
+                  >
+                    {question.slots.map((slot, sIdx) => {
+                      const placed = bridgeSlots[sIdx] ?? null;
+                      const isTarget = !feedback && activeBridgeSlot === sIdx;
+                      const isSlotCorrect =
+                        Boolean(feedback) &&
+                        (placed ?? '').trim() === slot.expectedWord.trim();
+                      let slotCls =
+                        'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/60 text-slate-800 dark:text-slate-100';
+                      if (feedback) {
+                        slotCls = isSlotCorrect
+                          ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-100'
+                          : 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-100';
+                      } else if (isTarget) {
+                        slotCls =
+                          'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-100 ring-2 ring-sky-200 dark:ring-sky-900';
+                      } else if (placed) {
+                        slotCls =
+                          'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:border-rose-400';
+                      }
+
+                      return (
+                        <button
+                          key={`${slot.roleAr}-${sIdx}`}
+                          type="button"
+                          disabled={Boolean(feedback)}
+                          onClick={() => {
+                            playTone('tap', soundEnabled);
+                            if (placed) {
+                              setBridgeSlots((prev) => {
+                                const next = [...prev];
+                                next[sIdx] = null;
+                                return next;
+                              });
+                              setActiveBridgeSlot(sIdx);
+                            } else {
+                              setActiveBridgeSlot(sIdx);
+                            }
+                          }}
+                          className={`min-h-[82px] p-2.5 rounded-xl border-2 border-b-4 flex flex-col items-center justify-between gap-1 text-center transition ${slotCls}`}
+                        >
+                          <div className="text-[11px] font-extrabold opacity-80 leading-tight">
+                            <span className="font-arabic text-sm">{slot.roleAr}</span>
+                            <span className="mx-1 opacity-50">·</span>
+                            <span>{slot.roleMl}</span>
+                          </div>
+                          <div className="font-arabic text-xl sm:text-2xl font-bold leading-snug">
+                            {placed ?? '—'}
+                          </div>
+                          {feedback && !isSlotCorrect && (
+                            <div className="font-arabic text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                              ✓ {slot.expectedWord}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Scrambled Word Tile Bank */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
+                    <span>താഴെയുള്ള പദങ്ങളിൽ തൊട്ട് സജീവ സ്ലോട്ടിൽ സ്ഥാപിക്കുക</span>
+                    {bridgeSlots.some(Boolean) && !feedback && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTone('tap', soundEnabled);
+                          setBridgeSlots(Array(question.slots.length).fill(null));
+                          setActiveBridgeSlot(0);
+                        }}
+                        className="inline-flex items-center gap-1 text-[#0369A1] dark:text-sky-300 hover:underline"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>പുനഃക്രമീകരിക്കുക</span>
+                      </button>
+                    )}
+                  </div>
+                  <div dir="rtl" className="flex flex-wrap justify-center gap-2.5">
+                    {shuffledBridgeTiles.map((tile) => {
+                      const usedCount = bridgeSlots.filter((w) => w === tile.text).length;
+                      const totalMatchingBefore = shuffledBridgeTiles
+                        .slice(0, shuffledBridgeTiles.indexOf(tile) + 1)
+                        .filter((t) => t.text === tile.text).length;
+                      const isUsed = usedCount >= totalMatchingBefore;
+
+                      return (
+                        <button
+                          key={tile.idx}
+                          type="button"
+                          disabled={isUsed || Boolean(feedback)}
+                          onClick={() => {
+                            playTone('tap', soundEnabled);
+                            speakArabic(tile.text, soundEnabled, 1.0, `bridge-tile-${tile.idx}`);
+                            setBridgeSlots((prev) => {
+                              const next =
+                                prev.length === question.slots.length
+                                  ? [...prev]
+                                  : Array(question.slots.length).fill(null);
+                              let targetIdx = activeBridgeSlot;
+                              if (next[targetIdx] !== null) {
+                                const firstEmpty = next.findIndex((x) => x === null);
+                                if (firstEmpty === -1) return prev;
+                                targetIdx = firstEmpty;
+                              }
+                              next[targetIdx] = tile.text;
+                              const nextEmpty = next.findIndex((x) => x === null);
+                              if (nextEmpty !== -1) {
+                                setActiveBridgeSlot(nextEmpty);
+                              }
+                              return next;
+                            });
+                          }}
+                          className={`btn-3d min-h-[48px] px-4 py-2 rounded-xl border-2 border-b-4 font-arabic text-2xl font-bold transition ${
+                            isUsed
+                              ? 'bg-slate-200 dark:bg-slate-800 border-slate-200 dark:border-slate-800 text-transparent cursor-default'
+                              : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          {tile.text}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 7. Context & Harakat Spotter (`harakat_spotter`) */}
+            {question.type === 'harakat_spotter' && (
+              <div data-testid="harakat-spotter-stage" className="space-y-5">
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900 p-4 sm:p-5 space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+                    <span>തശ്കീൽ ഡിറ്റക്ടീവ് · حَرَكَةُ الْإِعْرَابِ</span>
+                    <span>{question.hintMl}</span>
+                  </div>
+
+                  {/* Interactive Arabic Sentence with Target Lens */}
+                  <div
+                    dir="rtl"
+                    lang="ar"
+                    className="font-arabic text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 leading-[2.2] flex flex-wrap items-center justify-start gap-x-2.5 gap-y-2 py-1"
+                  >
+                    {question.tokens.map((tok, tIdx) => {
+                      const isTarget = tIdx === question.targetIndex;
+                      if (!isTarget) {
+                        return <span key={`${tok}-${tIdx}`}>{tok}</span>;
+                      }
+                      const displayWord = selectedOption ?? question.targetBaseAr;
+                      const lensStyle = feedback
+                        ? feedback.isCorrect
+                          ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-200'
+                          : 'border-rose-500 bg-rose-50 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200'
+                        : selectedOption
+                          ? 'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/70 text-[#0369A1] dark:text-sky-200'
+                          : 'border-amber-400 dark:border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200';
+                      return (
+                        <span
+                          key={`target-${tIdx}`}
+                          data-testid="harakat-target-lens"
+                          className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-xl border-2 border-b-4 transition ${lensStyle}`}
+                        >
+                          <span>{displayWord}</span>
+                          {!selectedOption && !feedback && (
+                            <span className="font-sans text-sm font-extrabold opacity-75">؟</span>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                    <p className="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300">
+                      {question.meaningMl}
+                    </p>
+                    {feedback && (
+                      <button
+                        type="button"
+                        aria-label="ശരിയായ വാക്യം കേൾക്കുക"
+                        onClick={() => {
+                          const solved = question.tokens
+                            .map((t, i) => (i === question.targetIndex ? question.answer : t))
+                            .join(' ');
+                          speakArabic(solved, soundEnabled, 1.0, 'harakat-solved');
+                        }}
+                        className="btn-3d w-9 h-9 rounded-xl bg-[#0284C7] border-b-2 border-[#0369A1] text-white flex items-center justify-center shrink-0"
+                      >
+                        <Volume2 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* 4 Vocalized Harakah Candidate Buttons */}
+                <div className="grid grid-cols-2 gap-3" dir="rtl">
+                  {shuffledHarakatChoices.map((choice, cIdx) => {
+                    const isSelected = selectedOption === choice;
+                    const isCorrectChoice = choice.trim() === question.answer.trim();
+                    let btnStyle =
+                      'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800';
+                    if (feedback) {
+                      if (isCorrectChoice) {
+                        btnStyle =
+                          'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-100';
+                      } else if (isSelected) {
+                        btnStyle =
+                          'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-100';
+                      } else {
+                        btnStyle =
+                          'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-400';
+                      }
+                    } else if (isSelected) {
+                      btnStyle =
+                        'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-100';
+                    }
+                    return (
+                      <button
+                        key={choice}
+                        type="button"
+                        disabled={Boolean(feedback)}
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          playTone('tap', soundEnabled);
+                          speakArabic(choice, soundEnabled, 0.9, `harakat-opt-${cIdx}`);
+                          setSelectedOption(choice);
+                        }}
+                        className={`btn-3d min-h-[64px] px-4 py-3 rounded-2xl border-2 border-b-4 font-arabic text-2xl sm:text-3xl font-bold transition ${btnStyle}`}
+                      >
+                        {choice}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 8. Dialogue Role-Play Choice (`dialogue_reply`) */}
+            {question.type === 'dialogue_reply' && (
+              <div data-testid="dialogue-reply-stage" className="space-y-5">
+                {/* Incoming Conversational Bubble */}
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900 p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+                    <span>
+                      {question.speakerNameMl} · {question.sceneMl}
+                    </span>
+                  </div>
+
+                  <div className="flex items-start gap-3.5">
+                    <div
+                      aria-hidden="true"
+                      className="w-14 h-14 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-3xl shrink-0 select-none"
+                    >
+                      {question.speakerAvatar}
+                    </div>
+
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div
+                        dir="rtl"
+                        lang="ar"
+                        className="font-arabic text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 leading-relaxed text-right"
+                      >
+                        {question.incomingAr}
+                      </div>
+
+                      {!hideTranslit && (
+                        <div className="text-xs font-bold text-[#0369A1] dark:text-sky-300 text-right">
+                          {question.incomingTr}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            aria-label="സംഭാഷണം കേൾക്കുക"
+                            onClick={() =>
+                              speakArabic(question.incomingAr, soundEnabled, 1.0, 'dialogue-incoming-normal')
+                            }
+                            className="btn-3d h-9 px-3 rounded-xl bg-[#0284C7] border-b-2 border-[#0369A1] text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+                          >
+                            <Volume2 className="w-4 h-4" aria-hidden="true" />
+                            <span>കേൾക്കുക</span>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="പതുക്കെ കേൾക്കുക"
+                            onClick={() =>
+                              speakArabic(question.incomingAr, soundEnabled, 0.7, 'dialogue-incoming-slow')
+                            }
+                            className="btn-3d h-9 w-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 inline-flex items-center justify-center"
+                          >
+                            <Turtle className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        {!feedback && !dialogueHintVisible ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playTone('tap', soundEnabled);
+                              setDialogueHintVisible(true);
+                            }}
+                            className="text-xs font-bold text-[#0369A1] dark:text-sky-300 hover:underline"
+                          >
+                            മലയാളം അർത്ഥം കാണുക
+                          </button>
+                        ) : (
+                          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                            {question.incomingMl}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4 Culturally Accurate Arabic Reply Cards */}
+                <div className="space-y-2.5">
+                  <div className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
+                    ഏറ്റവും സ്വാഭാവികവും കൃത്യവുമായ അറബി മറുപടി തിരഞ്ഞെടുക്കുക
+                  </div>
+                  {shuffledDialogueReplyOptions.map((opt, idx) => {
+                    const isSelected = selectedOption === opt;
+                    const isCorrectOpt = opt.trim() === question.answer.trim();
+                    let btnStyle =
+                      'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800';
+                    if (feedback) {
+                      if (isCorrectOpt) {
+                        btnStyle =
+                          'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100';
+                      } else if (isSelected) {
+                        btnStyle =
+                          'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
+                      } else {
+                        btnStyle =
+                          'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-400';
+                      }
+                    } else if (isSelected) {
+                      btnStyle =
+                        'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-100';
+                    }
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        disabled={Boolean(feedback)}
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          playTone('tap', soundEnabled);
+                          speakArabic(opt, soundEnabled, 1.0, `dialogue-opt-${idx}`);
+                          setSelectedOption(opt);
+                        }}
+                        className={`btn-3d w-full p-4 rounded-2xl border-2 border-b-4 flex items-center justify-between gap-3 transition ${btnStyle}`}
+                      >
+                        <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums">
+                          {idx + 1}
+                        </span>
+                        <span
+                          dir="rtl"
+                          lang="ar"
+                          className="font-arabic text-xl sm:text-2xl font-bold text-right flex-1 leading-relaxed"
+                        >
+                          {opt}
+                        </span>
+                      </button>
                     );
                   })}
                 </div>

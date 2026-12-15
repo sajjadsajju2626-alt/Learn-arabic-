@@ -410,6 +410,25 @@ export function collectQuestionArabicTexts(question: LessonQuestion): string[] {
   if (question.type === 'syntax_slot') {
     question.rows.forEach((row) => add(row.triggerAr));
   }
+  if (question.type === 'root_forge') {
+    add(question.resultAr);
+  }
+  if (question.type === 'sentence_bridge') {
+    add(question.slots.map((s) => s.expectedWord).join(' '));
+    question.slots.forEach((s) => add(s.expectedWord));
+    question.distractorWords?.forEach(add);
+  }
+  if (question.type === 'harakat_spotter') {
+    const solved = question.tokens
+      .map((tok, i) => (i === question.targetIndex ? question.answer : tok))
+      .join(' ');
+    add(solved);
+    question.choices.forEach(add);
+  }
+  if (question.type === 'dialogue_reply') {
+    add(question.incomingAr);
+    question.options.forEach(add);
+  }
 
   return Array.from(texts);
 }
