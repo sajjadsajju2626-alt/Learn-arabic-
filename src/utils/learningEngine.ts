@@ -1065,6 +1065,54 @@ export function evaluateSessionOutcome(params: {
     };
   }
 
+  if (lessonId === 'u83_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '83-യൂണിറ്റ് സഫയർ-സോവറിൻ മാസ്റ്ററി ട്രോഫി! 👑💠',
+      subtitle: 'അറബി ഉച്ചാരണ-സർഫ്-നഹ്‌വ്-ബലാഗ ശാസ്ത്രങ്ങളിലെ പരമോന്നത വിജയം! മഖാരിജുൽ ഹുറൂഫും തഫ്ഖീം-തർഖീഖ്-ഖൽഖല നിയമങ്ങളും, അപൂർവ്വ മുബാലഗ വസ്‌നുകളും ഇസ്മുൽ മസ്ദറും സമാഈ മസ്ദർ അർത്ഥങ്ങളും, ജാമിദ്-നൂനരൂപമാറ്റ ക്രിയകളും ഹൃദയക്രിയകളിലെ ഇൽഗാഅ്-തഅ്‌ലീഖും അൽ-ഉസ്‌ലൂബുൽ ഹകീമും തജാഹുലുൽ ആരിഫും അടക്കം 83 യൂണിറ്റുകളും നിങ്ങൾ പൂർണ്ണമായി കീഴടക്കിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
+  if (lessonId === 'u86_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '86-യൂണിറ്റ് എമറാൾഡ്-സോവറിൻ മാസ്റ്ററി ട്രോഫി! 👑💚',
+      subtitle: 'അറബി സ്വർഫ്-നിഘണ്ടു-നഹ്‌വ്-ബദീഅ് ശാസ്ത്രങ്ങളിലെ അതുല്യ നേട്ടം! മീസാന്റെ സ്വർഫും ഖൽബ് മകാനിയും അറബി നിഘണ്ടു തിരച്ചിലും ഇശ്തിഖാഖുൽ അക്ബറും, ശർത്ത്വ്-ചോദ്യനാമ ഇഅ്‌റാബും അർള്-തഹ്ളീള്-ജവാബ് അവ്യയങ്ങളും, തജ്‌രീദ്-ലഫ്ഫ് നശ്ർ-മുശാകല-ഇർസ്വാദ്-തള്മീനും ഖത്വ്‌ഉന്നഅ്തും ശബ്ദനാമങ്ങളും ഹികായയും അടക്കം 86 യൂണിറ്റുകളും നിങ്ങൾ പൂർണ്ണമായി കീഴടക്കിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
+  if (lessonId === 'u89_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '89-യൂണിറ്റ് റോയൽ-കൊബാൾട്ട് മാസ്റ്ററി ട്രോഫി! 👑💙',
+      subtitle: 'പവിഴപ്പുറ്റുകളും കണ്ടൽക്കാടുകളും, കൈത്തറി-സെറാമിക് കലയും, സിവിൽ ഡിഫൻസ്-രക്ഷാപ്രവർത്തന എഞ്ചിനീയറിംഗും വഴി ഹുറൂഫുൽ മആനി, ഇഅ്മാലുൽ മസ്ദർ, നായിബ് മഫ്ഊൽ മുത്‌ലഖ്, ഇസ്മുൽ അഫ്ആൽ, മുറക്കബ് മസ്‌ജി, തൻവീനിന്റെ 4 ഇനങ്ങൾ, മഖ്സ്വൂർ-മൻഖൂസ്വ്-മംദൂദ് ദ്വിവചന-ബഹുവചനം, അന്തർലീന ഇഅ്‌റാബ് എന്നിവയടക്കം 89 യൂണിറ്റുകളും നിങ്ങൾ സമ്പൂർണ്ണമായി കീഴടക്കിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
   return {
     mode: 'lesson',
     variant: 'standard',

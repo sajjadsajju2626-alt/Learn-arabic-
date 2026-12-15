@@ -16,6 +16,9 @@ import { UNITS_69_TO_71 } from './units69to71';
 import { UNITS_72_TO_74 } from './units72to74';
 import { UNITS_75_TO_77 } from './units75to77';
 import { UNITS_78_TO_80 } from './units78to80';
+import { UNITS_81_TO_83 } from './units81to83';
+import { UNITS_84_TO_86 } from './units84to86';
+import { UNITS_87_TO_89 } from './units87to89';
 import { expandUnitsToEightNodes } from './unitExpansion';
 
 export const AVATAR_OPTIONS = [
@@ -595,6 +598,9 @@ export const UNITS: Unit[] = [
   ...UNITS_72_TO_74,
   ...UNITS_75_TO_77,
   ...UNITS_78_TO_80,
+  ...UNITS_81_TO_83,
+  ...UNITS_84_TO_86,
+  ...UNITS_87_TO_89,
 ];
 
 export const PLACEMENT_QUESTIONS: LessonQuestion[] = [
