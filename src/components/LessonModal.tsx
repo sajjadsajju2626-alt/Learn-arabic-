@@ -173,6 +173,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const [activeBridgeSlot, setActiveBridgeSlot] = useState<number>(0);
   const [bridgeElapsedSec, setBridgeElapsedSec] = useState<number>(0);
   const [dialogueHintVisible, setDialogueHintVisible] = useState<boolean>(false);
+  const [linkerConnector, setLinkerConnector] = useState<string | null>(null);
+  const [linkerEnding, setLinkerEnding] = useState<string | null>(null);
+  const [radarSegmentIdx, setRadarSegmentIdx] = useState<number | null>(null);
+  const [radarCorrection, setRadarCorrection] = useState<string | null>(null);
+  const [rapidElapsedSec, setRapidElapsedSec] = useState<number>(0);
   const [audioState, setAudioState] = useState<ArabicAudioState>(() => getArabicAudioState());
 
   const question = questionQueue[currentIndex];
@@ -338,6 +343,31 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     return fisherYatesShuffle(question.options);
   }, [question, currentIndex]);
 
+  const shuffledNuanceOptions = useMemo(() => {
+    if (question.type !== 'nuance_arena') return [];
+    return fisherYatesShuffle(question.options);
+  }, [question, currentIndex]);
+
+  const shuffledLinkerConnectors = useMemo(() => {
+    if (question.type !== 'logic_linker') return [];
+    return fisherYatesShuffle(question.connectors);
+  }, [question, currentIndex]);
+
+  const shuffledLinkerEndings = useMemo(() => {
+    if (question.type !== 'logic_linker') return [];
+    return fisherYatesShuffle(question.endingChoices);
+  }, [question, currentIndex]);
+
+  const shuffledRadarCorrections = useMemo(() => {
+    if (question.type !== 'error_radar') return [];
+    return fisherYatesShuffle(question.corrections);
+  }, [question, currentIndex]);
+
+  const shuffledRapidOptions = useMemo(() => {
+    if (question.type !== 'rapid_inference') return [];
+    return fisherYatesShuffle(question.options);
+  }, [question, currentIndex]);
+
   // Preload all Arabic audio clips in this question (prompt, options, word bank, pairs, podcast, roleplay, cloze)
   useEffect(() => {
     preloadArabicAudioBatch(collectQuestionArabicTexts(question));
@@ -386,6 +416,15 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     if (question.type === 'dialogue_reply') {
       const timer = window.setTimeout(() => {
         speakArabic(question.incomingAr, soundEnabled, 1.0, 'dialogue-incoming-normal');
+      }, 160);
+      return () => {
+        window.clearTimeout(timer);
+        stopArabicAudio();
+      };
+    }
+    if (question.type === 'rapid_inference') {
+      const timer = window.setTimeout(() => {
+        speakArabic(question.snippetAr, soundEnabled, 1.0, 'rapid-snippet-normal');
       }, 160);
       return () => {
         window.clearTimeout(timer);
@@ -450,6 +489,20 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     return () => window.clearInterval(interval);
   }, [currentIndex, question.type, feedback]);
 
+  useEffect(() => {
+    if (question.type !== 'rapid_inference') return undefined;
+    setRapidElapsedSec(0);
+    return undefined;
+  }, [currentIndex, question]);
+
+  useEffect(() => {
+    if (question.type !== 'rapid_inference' || feedback) return undefined;
+    const interval = window.setInterval(() => {
+      setRapidElapsedSec((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [currentIndex, question.type, feedback]);
+
   const deductHeart = () => {
     const next = Math.max(0, hearts - 1);
     setHearts(next);
@@ -499,6 +552,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setActiveBridgeSlot(0);
     setBridgeElapsedSec(0);
     setDialogueHintVisible(false);
+    setLinkerConnector(null);
+    setLinkerEnding(null);
+    setRadarSegmentIdx(null);
+    setRadarCorrection(null);
+    setRapidElapsedSec(0);
     setFeedback(null);
     setHintRevealed(false);
   };
@@ -936,6 +994,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     question.type === 'sentence_transform' ||
     question.type === 'harakat_spotter' ||
     question.type === 'dialogue_reply' ||
+    question.type === 'nuance_arena' ||
+    question.type === 'rapid_inference' ||
     question.type === 'radio_tf' ||
     question.type === 'radio_mcq'
       ? selectedOption !== null
@@ -958,7 +1018,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                       : question.type === 'sentence_bridge'
                         ? bridgeSlots.length === question.slots.length &&
                           bridgeSlots.every((w) => w !== null)
-                        : false);
+                        : question.type === 'logic_linker'
+                          ? linkerConnector !== null && linkerEnding !== null
+                          : question.type === 'error_radar'
+                            ? radarSegmentIdx !== null && radarCorrection !== null
+                            : false);
 
   const handleCheck = () => {
     if (!canCheck) return;
@@ -973,7 +1037,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           ? `${irabPickedTokenIdx ?? -1}:::${irabPickedChoice ?? ''}`
           : question.type === 'root_forge'
             ? `${forgeRoot ?? ''}:::${forgePattern ?? ''}`
-            : selectedOption;
+            : question.type === 'logic_linker'
+              ? `${linkerConnector ?? ''}:::${linkerEnding ?? ''}`
+              : question.type === 'error_radar'
+                ? `${radarSegmentIdx ?? -1}:::${radarCorrection ?? ''}`
+                : selectedOption;
     const arrayPayload =
       question.type === 'radio_select3'
         ? podcastSelectedWords
@@ -1037,6 +1105,23 @@ export const LessonModal: React.FC<LessonModalProps> = ({
       } else if (question.type === 'dialogue_reply') {
         window.setTimeout(() => {
           speakArabic(question.answer, soundEnabled, 1.0, 'dialogue-reply-answer');
+        }, 160);
+      } else if (question.type === 'nuance_arena') {
+        const solved = question.sentenceAr.replace(/_{2,}/g, question.answer);
+        window.setTimeout(() => {
+          speakArabic(solved, soundEnabled, 1.0, 'nuance-solved');
+        }, 160);
+      } else if (question.type === 'logic_linker') {
+        const linked = `${question.clauseAAr} ${question.correctConnector} ${question.clauseBAr.replace(/_{2,}/g, question.correctEnding)}`;
+        window.setTimeout(() => {
+          speakArabic(linked, soundEnabled, 1.0, 'linker-solved');
+        }, 160);
+      } else if (question.type === 'error_radar') {
+        const fixed = question.segments
+          .map((seg, i) => (i === question.errorIndex ? question.answer : seg))
+          .join(' ');
+        window.setTimeout(() => {
+          speakArabic(fixed, soundEnabled, 1.0, 'radar-fixed');
         }, 160);
       }
       setFeedback({
@@ -4606,6 +4691,532 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                       </button>
                     );
                   })}
+                </div>
+              </div>
+            )}
+
+            {/* 9. Synonym & Nuance Spectrum (`nuance_arena`) */}
+            {question.type === 'nuance_arena' && (
+              <div data-testid="nuance-arena-stage" className="space-y-5">
+                <div className="rounded-2xl border-2 border-indigo-200 dark:border-indigo-900/70 bg-gradient-to-br from-indigo-50/90 to-white dark:from-indigo-950/50 dark:to-slate-900 p-5 space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold tracking-wide text-indigo-700 dark:text-indigo-300">
+                      دِقَّةُ الْمَعْنَى · അർത്ഥസൂക്ഷ്മത അരീന
+                    </span>
+                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                      {question.toneMl}
+                    </span>
+                  </div>
+
+                  <div
+                    dir="rtl"
+                    lang="ar"
+                    className="font-arabic text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 leading-loose text-right"
+                  >
+                    {question.sentenceAr.split(/(_{2,})/).map((part, idx) =>
+                      /^_{2,}$/.test(part) ? (
+                        <span
+                          key={idx}
+                          className={`inline-block mx-1.5 px-3 py-0.5 rounded-xl border-2 transition ${
+                            feedback
+                              ? 'border-emerald-500 bg-emerald-100/90 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-200'
+                              : selectedOption
+                                ? 'border-indigo-500 bg-indigo-100 dark:bg-indigo-900/60 text-indigo-900 dark:text-indigo-100'
+                                : 'border-dashed border-indigo-400 bg-white/80 dark:bg-slate-800 text-indigo-400 min-w-[5.5rem] text-center'
+                          }`}
+                        >
+                          {feedback ? question.answer : selectedOption ?? '؟'}
+                        </span>
+                      ) : (
+                        <span key={idx}>{part}</span>
+                      )
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-indigo-100 dark:border-indigo-900/50">
+                    <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
+                      {question.contextMl}
+                    </p>
+                    {feedback && (
+                      <button
+                        type="button"
+                        aria-label="പൂർണ്ണ വാക്യം കേൾക്കുക"
+                        onClick={() =>
+                          speakArabic(
+                            question.sentenceAr.replace(/_{2,}/g, question.answer),
+                            soundEnabled,
+                            1.0,
+                            'nuance-replay'
+                          )
+                        }
+                        className="btn-3d h-8 px-3 rounded-xl bg-indigo-600 border-b-2 border-indigo-800 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>കേൾക്കുക</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {shuffledNuanceOptions.map((opt, idx) => {
+                    const isSelected = selectedOption === opt;
+                    const isCorrectOpt = opt.trim() === question.answer.trim();
+                    let btnStyle =
+                      'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:bg-indigo-50/60 dark:hover:bg-slate-800';
+                    if (feedback) {
+                      if (isCorrectOpt) {
+                        btnStyle =
+                          'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100';
+                      } else if (isSelected) {
+                        btnStyle =
+                          'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
+                      } else {
+                        btnStyle =
+                          'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-400';
+                      }
+                    } else if (isSelected) {
+                      btnStyle =
+                        'border-indigo-500 dark:border-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-100';
+                    }
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        disabled={Boolean(feedback)}
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          playTone('tap', soundEnabled);
+                          speakArabic(opt, soundEnabled, 1.0, `nuance-opt-${idx}`);
+                          setSelectedOption(opt);
+                        }}
+                        className={`btn-3d w-full p-4 rounded-2xl border-2 border-b-4 flex items-center justify-between gap-3 transition ${btnStyle}`}
+                      >
+                        <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums">
+                          {idx + 1}
+                        </span>
+                        <span
+                          dir="rtl"
+                          lang="ar"
+                          className="font-arabic text-2xl font-bold text-right flex-1 leading-relaxed"
+                        >
+                          {opt}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 10. Dual-Sentence Logic Linker (`logic_linker`) */}
+            {question.type === 'logic_linker' && (
+              <div data-testid="logic-linker-stage" className="space-y-5">
+                <div className="rounded-2xl border-2 border-teal-200 dark:border-teal-900/70 bg-gradient-to-br from-teal-50/85 to-white dark:from-teal-950/45 dark:to-slate-900 p-5 space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold tracking-wide text-teal-700 dark:text-teal-300">
+                      أَدَوَاتُ الرَّبْطِ · ദ്വിവാക്യ യുക്തിബന്ധി
+                    </span>
+                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                      {question.relationMl}
+                    </span>
+                  </div>
+
+                  <div
+                    dir="rtl"
+                    lang="ar"
+                    className="font-arabic text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 leading-loose text-right"
+                  >
+                    <span>{question.clauseAAr}</span>{' '}
+                    <span
+                      className={`inline-block mx-1 px-3 py-0.5 rounded-xl border-2 transition ${
+                        feedback
+                          ? 'border-emerald-500 bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-200'
+                          : linkerConnector
+                            ? 'border-teal-500 bg-teal-100 dark:bg-teal-900/60 text-teal-900 dark:text-teal-100'
+                            : 'border-dashed border-teal-400 bg-white dark:bg-slate-800 text-teal-500 min-w-[5rem] text-center'
+                      }`}
+                    >
+                      {feedback ? question.correctConnector : linkerConnector ?? '1'}
+                    </span>{' '}
+                    {question.clauseBAr.split(/(_{2,})/).map((part, idx) =>
+                      /^_{2,}$/.test(part) ? (
+                        <span
+                          key={idx}
+                          className={`inline-block mx-1 px-3 py-0.5 rounded-xl border-2 transition ${
+                            feedback
+                              ? 'border-emerald-500 bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-200'
+                              : linkerEnding
+                                ? 'border-amber-500 bg-amber-100 dark:bg-amber-900/60 text-amber-950 dark:text-amber-100'
+                                : 'border-dashed border-amber-400 bg-white dark:bg-slate-800 text-amber-500 min-w-[5rem] text-center'
+                          }`}
+                        >
+                          {feedback ? question.correctEnding : linkerEnding ?? '2'}
+                        </span>
+                      ) : (
+                        <span key={idx}>{part}</span>
+                      )
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-teal-100 dark:border-teal-900/50">
+                    <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
+                      {question.translationMl}
+                    </p>
+                    {feedback && (
+                      <button
+                        type="button"
+                        aria-label="സംയോജിപ്പിച്ച വാക്യം കേൾക്കുക"
+                        onClick={() =>
+                          speakArabic(
+                            `${question.clauseAAr} ${question.correctConnector} ${question.clauseBAr.replace(/_{2,}/g, question.correctEnding)}`,
+                            soundEnabled,
+                            1.0,
+                            'linker-replay'
+                          )
+                        }
+                        className="btn-3d h-8 px-3 rounded-xl bg-teal-600 border-b-2 border-teal-800 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>കേൾക്കുക</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Step 1: Logical Connector */}
+                <div className="space-y-2">
+                  <div className="text-xs font-extrabold text-teal-700 dark:text-teal-300">
+                    ഘട്ടം 1 · കൃത്യമായ യുക്തിസംയോജക പദം തിരഞ്ഞെടുക്കുക
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {shuffledLinkerConnectors.map((conn, idx) => {
+                      const isSelected = linkerConnector === conn;
+                      const isCorrect = conn.trim() === question.correctConnector.trim();
+                      let style =
+                        'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:bg-teal-50/70 dark:hover:bg-slate-800';
+                      if (feedback) {
+                        if (isCorrect) style = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100';
+                        else if (isSelected) style = 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
+                        else style = 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-400';
+                      } else if (isSelected) {
+                        style = 'border-teal-500 dark:border-teal-400 bg-teal-50 dark:bg-teal-950/60 text-teal-900 dark:text-teal-100';
+                      }
+                      return (
+                        <button
+                          key={conn}
+                          type="button"
+                          disabled={Boolean(feedback)}
+                          aria-pressed={isSelected}
+                          onClick={() => {
+                            playTone('tap', soundEnabled);
+                            speakArabic(conn, soundEnabled, 1.0, `linker-conn-${idx}`);
+                            setLinkerConnector(conn);
+                          }}
+                          className={`btn-3d p-3.5 rounded-2xl border-2 border-b-4 text-center transition ${style}`}
+                        >
+                          <span dir="rtl" lang="ar" className="font-arabic text-xl sm:text-2xl font-bold">
+                            {conn}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Step 2: Governed Post-Connector Vowel Ending */}
+                <div className="space-y-2">
+                  <div className="text-xs font-extrabold text-amber-700 dark:text-amber-300">
+                    ഘട്ടം 2 · തുടർന്നുള്ള പദത്തിന്റെ കൃത്യമായ ഇഅ്‌റാബ് ഹറകത്ത് തിരഞ്ഞെടുക്കുക
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {shuffledLinkerEndings.map((endWord, idx) => {
+                      const isSelected = linkerEnding === endWord;
+                      const isCorrect = endWord.trim() === question.correctEnding.trim();
+                      let style =
+                        'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:bg-amber-50/70 dark:hover:bg-slate-800';
+                      if (feedback) {
+                        if (isCorrect) style = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100';
+                        else if (isSelected) style = 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
+                        else style = 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-400';
+                      } else if (isSelected) {
+                        style = 'border-amber-500 dark:border-amber-400 bg-amber-50 dark:bg-amber-950/60 text-amber-950 dark:text-amber-100';
+                      }
+                      return (
+                        <button
+                          key={endWord}
+                          type="button"
+                          disabled={Boolean(feedback)}
+                          aria-pressed={isSelected}
+                          onClick={() => {
+                            playTone('tap', soundEnabled);
+                            speakArabic(endWord, soundEnabled, 1.0, `linker-end-${idx}`);
+                            setLinkerEnding(endWord);
+                          }}
+                          className={`btn-3d p-3.5 rounded-2xl border-2 border-b-4 text-center transition ${style}`}
+                        >
+                          <span dir="rtl" lang="ar" className="font-arabic text-xl sm:text-2xl font-bold">
+                            {endWord}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 11. Live Error-Fix Radar (`error_radar`) */}
+            {question.type === 'error_radar' && (
+              <div data-testid="error-radar-stage" className="space-y-5">
+                <div className="rounded-2xl border-2 border-rose-200 dark:border-rose-900/60 bg-gradient-to-br from-rose-50/80 to-white dark:from-rose-950/35 dark:to-slate-900 p-5 space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold tracking-wide text-rose-700 dark:text-rose-300">
+                      الْمُدَقِّقُ اللُّغَوِيُّ · ലൈവ് എറർ റഡാർ
+                    </span>
+                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                      {question.hintMl}
+                    </span>
+                  </div>
+
+                  {/* 4 Clickable Arabic Sentence Segments (RTL order) */}
+                  <div dir="rtl" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {question.segments.map((seg, idx) => {
+                      const isPicked = radarSegmentIdx === idx;
+                      const isActualErr = idx === question.errorIndex;
+                      let segStyle =
+                        'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:border-rose-300';
+                      if (feedback) {
+                        if (isActualErr) {
+                          segStyle =
+                            'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100';
+                        } else if (isPicked) {
+                          segStyle =
+                            'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
+                        } else {
+                          segStyle =
+                            'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500';
+                        }
+                      } else if (isPicked) {
+                        segStyle =
+                          'border-rose-500 dark:border-rose-400 bg-rose-50 dark:bg-rose-950/50 text-rose-950 dark:text-rose-100 ring-2 ring-rose-300/60';
+                      }
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          disabled={Boolean(feedback)}
+                          aria-pressed={isPicked}
+                          onClick={() => {
+                            playTone('tap', soundEnabled);
+                            setRadarSegmentIdx(idx);
+                          }}
+                          className={`btn-3d p-3.5 rounded-2xl border-2 border-b-4 flex items-center justify-between gap-2.5 text-right transition ${segStyle}`}
+                        >
+                          <span className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums">
+                            {idx + 1}
+                          </span>
+                          <span lang="ar" className="font-arabic text-xl sm:text-2xl font-bold flex-1 leading-relaxed">
+                            {feedback && isActualErr ? question.answer : seg}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-rose-100 dark:border-rose-900/40">
+                    <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
+                      {question.translationMl}
+                    </p>
+                    {feedback && (
+                      <button
+                        type="button"
+                        aria-label="തിരുത്തിയ വാക്യം കേൾക്കുക"
+                        onClick={() =>
+                          speakArabic(
+                            question.segments
+                              .map((s, i) => (i === question.errorIndex ? question.answer : s))
+                              .join(' '),
+                            soundEnabled,
+                            1.0,
+                            'radar-replay'
+                          )
+                        }
+                        className="btn-3d h-8 px-3 rounded-xl bg-rose-600 border-b-2 border-rose-800 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>കേൾക്കുക</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Step 2: Correction Picker (revealed once any segment is locked to avoid pre-scan giveaways) */}
+                {radarSegmentIdx === null && !feedback ? (
+                  <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 p-4 text-center text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300">
+                    ഘട്ടം 1 · വ്യാകരണ-ഇഅ്‌റാബ് പിഴവുള്ള ഖണ്ഡത്തിൽ ആദ്യം ടാപ്പ് ചെയ്യൂ
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                      ഘട്ടം 2 · ഖണ്ഡം {radarSegmentIdx !== null ? radarSegmentIdx + 1 : question.errorIndex + 1}-ന്റെ ശരിയായ തശ്കീൽ തിരുത്ത് തിരഞ്ഞെടുക്കുക
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {shuffledRadarCorrections.map((fix, idx) => {
+                        const isSelected = radarCorrection === fix;
+                        const isCorrect = fix.trim() === question.answer.trim();
+                        let fixStyle =
+                          'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800';
+                        if (feedback) {
+                          if (isCorrect) fixStyle = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100';
+                          else if (isSelected) fixStyle = 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
+                          else fixStyle = 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-400';
+                        } else if (isSelected) {
+                          fixStyle = 'border-[#0284C7] dark:border-sky-400 bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-sky-100';
+                        }
+                        return (
+                          <button
+                            key={fix}
+                            type="button"
+                            disabled={Boolean(feedback)}
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              playTone('tap', soundEnabled);
+                              speakArabic(fix, soundEnabled, 1.0, `radar-fix-${idx}`);
+                              setRadarCorrection(fix);
+                            }}
+                            className={`btn-3d p-3.5 rounded-2xl border-2 border-b-4 text-right transition ${fixStyle}`}
+                          >
+                            <span dir="rtl" lang="ar" className="font-arabic text-xl sm:text-2xl font-bold block leading-relaxed">
+                              {fix}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 12. Rapid Comprehension & Inference Card (`rapid_inference`) */}
+            {question.type === 'rapid_inference' && (
+              <div data-testid="rapid-inference-stage" className="space-y-5">
+                <div className="rounded-2xl border-2 border-amber-200 dark:border-amber-900/70 bg-gradient-to-br from-amber-50/85 to-white dark:from-amber-950/35 dark:to-slate-900 p-5 space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold tracking-wide text-amber-800 dark:text-amber-300">
+                      فَهْمُ الْمَقْرُوءِ السَّرِيعُ · {question.sourceTagMl}
+                    </span>
+                    <span className="text-xs font-extrabold text-slate-500 dark:text-slate-400 tabular-nums">
+                      ⏱ {rapidElapsedSec}s
+                    </span>
+                  </div>
+
+                  <div
+                    dir="rtl"
+                    lang="ar"
+                    className="font-arabic text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 leading-loose text-right"
+                  >
+                    {question.snippetAr}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-100 dark:border-amber-900/50">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        aria-label="ഖണ്ഡിക കേൾക്കുക"
+                        onClick={() =>
+                          speakArabic(question.snippetAr, soundEnabled, 1.0, 'rapid-snippet-normal')
+                        }
+                        className="btn-3d h-9 px-3 rounded-xl bg-amber-600 border-b-2 border-amber-800 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+                      >
+                        <Volume2 className="w-4 h-4" aria-hidden="true" />
+                        <span>കേൾക്കുക</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="പതുക്കെ കേൾക്കുക"
+                        onClick={() =>
+                          speakArabic(question.snippetAr, soundEnabled, 0.7, 'rapid-snippet-slow')
+                        }
+                        className="btn-3d h-9 w-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 inline-flex items-center justify-center"
+                      >
+                        <Turtle className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    {feedback && (
+                      <p className="w-full text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 bg-white/80 dark:bg-slate-800/70 rounded-xl p-3 border border-amber-200/70 dark:border-amber-900/60 mt-1">
+                        {question.snippetMl}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Inference Question & 4 Balanced Options */}
+                <div className="space-y-3">
+                  <div className="space-y-1">
+                    <p className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">
+                      {question.questionMl}
+                    </p>
+                    {question.questionAr && (
+                      <p dir="rtl" lang="ar" className="font-arabic text-lg font-bold text-slate-600 dark:text-slate-300 text-right">
+                        {question.questionAr}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {shuffledRapidOptions.map((opt, idx) => {
+                      const isSelected = selectedOption === opt;
+                      const isCorrectOpt = opt.trim() === question.answer.trim();
+                      const isAr = /[\u0621-\u064A]/.test(opt) && !/[\u0D00-\u0D7F]/.test(opt);
+                      let btnStyle =
+                        'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:bg-amber-50/50 dark:hover:bg-slate-800';
+                      if (feedback) {
+                        if (isCorrectOpt) {
+                          btnStyle =
+                            'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100';
+                        } else if (isSelected) {
+                          btnStyle =
+                            'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
+                        } else {
+                          btnStyle =
+                            'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-400';
+                        }
+                      } else if (isSelected) {
+                        btnStyle =
+                          'border-amber-500 dark:border-amber-400 bg-amber-50 dark:bg-amber-950/60 text-amber-950 dark:text-amber-100';
+                      }
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          disabled={Boolean(feedback)}
+                          aria-pressed={isSelected}
+                          onClick={() => {
+                            playTone('tap', soundEnabled);
+                            if (isAr) speakArabic(opt, soundEnabled, 1.0, `rapid-opt-${idx}`);
+                            setSelectedOption(opt);
+                          }}
+                          className={`btn-3d w-full p-4 rounded-2xl border-2 border-b-4 flex items-center justify-between gap-3 transition ${btnStyle}`}
+                        >
+                          <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums">
+                            {idx + 1}
+                          </span>
+                          <span
+                            dir={isAr ? 'rtl' : 'ltr'}
+                            lang={isAr ? 'ar' : 'ml'}
+                            className={`flex-1 font-bold leading-relaxed ${
+                              isAr ? 'font-arabic text-xl sm:text-2xl text-right' : 'text-sm sm:text-base text-left'
+                            }`}
+                          >
+                            {opt}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             )}

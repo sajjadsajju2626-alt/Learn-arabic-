@@ -2,6 +2,7 @@ import type {
   AdvancedVocabEntry,
   ContextClozeQuestion,
   DialogueReplyQuestion,
+  ErrorRadarQuestion,
   FillBlankQuestion,
   GuidebookEntry,
   HarakatSpotterQuestion,
@@ -9,10 +10,13 @@ import type {
   Lesson,
   LessonQuestion,
   ListenQuestion,
+  LogicLinkerQuestion,
   McqQuestion,
   NodeKind,
+  NuanceArenaQuestion,
   PairItem,
   PairsQuestion,
+  RapidInferenceQuestion,
   ReadRespondQuestion,
   ReadRespondWordHint,
   RootForgeQuestion,
@@ -389,6 +393,102 @@ export function makeDialogueReply(
     incomingAr,
     incomingTr,
     incomingMl,
+    options,
+    answer,
+    explanationMl,
+  };
+}
+
+export function makeNuanceArena(
+  prompt: string,
+  toneMl: string,
+  contextMl: string,
+  sentenceAr: string,
+  options: string[],
+  answer: string,
+  explanationMl: string
+): NuanceArenaQuestion {
+  return {
+    type: 'nuance_arena',
+    prompt,
+    toneMl,
+    contextMl,
+    sentenceAr,
+    options,
+    answer,
+    explanationMl,
+  };
+}
+
+export function makeLogicLinker(
+  prompt: string,
+  relationMl: string,
+  clauseAAr: string,
+  clauseBAr: string,
+  connectors: string[],
+  correctConnector: string,
+  endingChoices: string[],
+  correctEnding: string,
+  translationMl: string,
+  explanationMl: string
+): LogicLinkerQuestion {
+  return {
+    type: 'logic_linker',
+    prompt,
+    relationMl,
+    clauseAAr,
+    clauseBAr,
+    connectors,
+    correctConnector,
+    endingChoices,
+    correctEnding,
+    translationMl,
+    explanationMl,
+  };
+}
+
+export function makeErrorRadar(
+  prompt: string,
+  hintMl: string,
+  segments: [string, string, string, string],
+  errorIndex: number,
+  corrections: string[],
+  answer: string,
+  translationMl: string,
+  explanationMl: string
+): ErrorRadarQuestion {
+  return {
+    type: 'error_radar',
+    prompt,
+    hintMl,
+    segments,
+    errorIndex,
+    corrections,
+    answer,
+    translationMl,
+    explanationMl,
+  };
+}
+
+export function makeRapidInference(
+  prompt: string,
+  sourceTagMl: string,
+  snippetAr: string,
+  snippetMl: string,
+  questionMl: string,
+  questionAr: string,
+  options: string[],
+  answer: string,
+  explanationMl: string
+): RapidInferenceQuestion {
+  return {
+    type: 'rapid_inference',
+    prompt,
+    sourceTagMl,
+    snippetAr,
+    snippetMl,
+    questionMl,
+    questionAr,
     options,
     answer,
     explanationMl,

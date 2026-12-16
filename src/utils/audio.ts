@@ -429,6 +429,26 @@ export function collectQuestionArabicTexts(question: LessonQuestion): string[] {
     add(question.incomingAr);
     question.options.forEach(add);
   }
+  if (question.type === 'nuance_arena') {
+    add(question.sentenceAr.replace(/_{2,}/g, question.answer));
+    question.options.forEach(add);
+  }
+  if (question.type === 'logic_linker') {
+    add(question.clauseAAr);
+    add(`${question.clauseAAr} ${question.correctConnector} ${question.clauseBAr.replace(/_{2,}/g, question.correctEnding)}`);
+    question.connectors.forEach(add);
+    question.endingChoices.forEach(add);
+  }
+  if (question.type === 'error_radar') {
+    const fixedSentence = question.segments
+      .map((seg, i) => (i === question.errorIndex ? question.answer : seg))
+      .join(' ');
+    add(fixedSentence);
+    question.corrections.forEach(add);
+  }
+  if (question.type === 'rapid_inference') {
+    add(question.snippetAr);
+  }
 
   return Array.from(texts);
 }

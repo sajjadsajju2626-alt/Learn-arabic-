@@ -383,6 +383,64 @@ export interface DialogueReplyQuestion {
   isSpacedRepetition?: boolean;
 }
 
+export interface NuanceArenaQuestion {
+  type: 'nuance_arena';
+  prompt: string;
+  toneMl: string;
+  contextMl: string;
+  sentenceAr: string;
+  options: string[];
+  answer: string;
+  explanationMl: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
+export interface LogicLinkerQuestion {
+  type: 'logic_linker';
+  prompt: string;
+  relationMl: string;
+  clauseAAr: string;
+  clauseBAr: string;
+  connectors: string[];
+  correctConnector: string;
+  endingChoices: string[];
+  correctEnding: string;
+  translationMl: string;
+  explanationMl: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
+export interface ErrorRadarQuestion {
+  type: 'error_radar';
+  prompt: string;
+  hintMl: string;
+  segments: [string, string, string, string];
+  errorIndex: number;
+  corrections: string[];
+  answer: string;
+  translationMl: string;
+  explanationMl: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
+export interface RapidInferenceQuestion {
+  type: 'rapid_inference';
+  prompt: string;
+  sourceTagMl: string;
+  snippetAr: string;
+  snippetMl: string;
+  questionMl: string;
+  questionAr?: string;
+  options: string[];
+  answer: string;
+  explanationMl: string;
+  isReview?: boolean;
+  isSpacedRepetition?: boolean;
+}
+
 export interface AdvancedGrammarExample {
   ar: string;
   tr: string;
@@ -440,7 +498,11 @@ export type LessonQuestion =
   | RootForgeQuestion
   | SentenceBridgeQuestion
   | HarakatSpotterQuestion
-  | DialogueReplyQuestion;
+  | DialogueReplyQuestion
+  | NuanceArenaQuestion
+  | LogicLinkerQuestion
+  | ErrorRadarQuestion
+  | RapidInferenceQuestion;
 
 export type NodeKind =
   | 'lesson'

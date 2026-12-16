@@ -634,13 +634,22 @@ export function enqueueMistakeForReview(
       cloned.type === 'radio_mcq' ||
       cloned.type === 'context_cloze' ||
       cloned.type === 'sentence_transform' ||
-      cloned.type === 'dialogue_reply') &&
+      cloned.type === 'dialogue_reply' ||
+      cloned.type === 'nuance_arena' ||
+      cloned.type === 'rapid_inference') &&
     Array.isArray(cloned.options)
   ) {
     cloned.options = shuffleArray(cloned.options, rng);
   }
   if ((cloned.type === 'irab_fix' || cloned.type === 'harakat_spotter') && Array.isArray(cloned.choices)) {
     cloned.choices = shuffleArray(cloned.choices, rng);
+  }
+  if (cloned.type === 'error_radar' && Array.isArray(cloned.corrections)) {
+    cloned.corrections = shuffleArray(cloned.corrections, rng);
+  }
+  if (cloned.type === 'logic_linker') {
+    cloned.connectors = shuffleArray(cloned.connectors, rng);
+    cloned.endingChoices = shuffleArray(cloned.endingChoices, rng);
   }
   if (cloned.type === 'syntax_slot' && Array.isArray(cloned.tagPool)) {
     cloned.tagPool = shuffleArray(cloned.tagPool, rng);
@@ -798,6 +807,41 @@ export function evaluateQuestionAnswer(
     };
   }
   if (question.type === 'dialogue_reply') {
+    return {
+      correct: (selectedOption ?? '').trim() === question.answer.trim(),
+      expectedDisplay: question.answer,
+    };
+  }
+  if (question.type === 'nuance_arena') {
+    return {
+      correct: (selectedOption ?? '').trim() === question.answer.trim(),
+      expectedDisplay: question.answer,
+    };
+  }
+  if (question.type === 'logic_linker') {
+    const raw = selectedOption ?? '';
+    const sepIdx = raw.indexOf(':::');
+    const pickedConn = sepIdx >= 0 ? raw.slice(0, sepIdx).trim() : '';
+    const pickedEnd = sepIdx >= 0 ? raw.slice(sepIdx + 3).trim() : '';
+    return {
+      correct:
+        pickedConn === question.correctConnector.trim() &&
+        pickedEnd === question.correctEnding.trim(),
+      expectedDisplay: `${question.correctConnector} ← ${question.correctEnding}`,
+    };
+  }
+  if (question.type === 'error_radar') {
+    const raw = selectedOption ?? '';
+    const sepIdx = raw.indexOf(':::');
+    const pickedIdx = sepIdx >= 0 ? Number(raw.slice(0, sepIdx)) : -1;
+    const pickedFix = sepIdx >= 0 ? raw.slice(sepIdx + 3).trim() : '';
+    const wrongSeg = question.segments[question.errorIndex] ?? '';
+    return {
+      correct: pickedIdx === question.errorIndex && pickedFix === question.answer.trim(),
+      expectedDisplay: `${wrongSeg} ← ${question.answer}`,
+    };
+  }
+  if (question.type === 'rapid_inference') {
     return {
       correct: (selectedOption ?? '').trim() === question.answer.trim(),
       expectedDisplay: question.answer,
@@ -1185,6 +1229,22 @@ export function evaluateSessionOutcome(params: {
     };
   }
 
+  if (lessonId === 'u98_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '98-യൂണിറ്റ് സോവറിൻ-സഫയർ മാസ്റ്ററി ട്രോഫി! 👑🔷',
+      subtitle: 'സുഗന്ധദ്രവ്യ-ഊദ് വാറ്റലും, സമുദ്രാന്തര ഫൈബർ-ക്ലൗഡ് ഡാറ്റാ സെന്ററുകളും, സർക്കുലർ എക്കണോമി-കാർബൺ പിടിച്ചെടുക്കലും വഴി അർത്ഥസൂക്ഷ്മത (دِقَّةُ الْمَعْنَى), നൂതന യുക്തിസംയോജകങ്ങൾ (أَدَوَاتُ الرَّبْطِ), ഉന്നത ഭാഷാ-തദ്ഖീഖും തഹ്‌ദീർ-ഇഗ്‌റാഅ്-ഇഖ്തിസ്വാസ്വ്-മുത്വാബഖയും അടക്കം 98 യൂണിറ്റുകളും നിങ്ങൾ സോവറിൻ-സഫയർ മാസ്റ്ററിയോടെ കീഴടക്കിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
   return {
     mode: 'lesson',
     variant: 'standard',
@@ -1294,6 +1354,10 @@ export function shouldShowArabicPromptCard(question: LessonQuestion): boolean {
     question.type === 'sentence_bridge' ||
     question.type === 'harakat_spotter' ||
     question.type === 'dialogue_reply' ||
+    question.type === 'nuance_arena' ||
+    question.type === 'logic_linker' ||
+    question.type === 'error_radar' ||
+    question.type === 'rapid_inference' ||
     isPodcastQuestion(question)
   ) {
     return false;
@@ -1347,7 +1411,9 @@ export function prepareSessionQuestions(
         q.type === 'radio_mcq' ||
         q.type === 'context_cloze' ||
         q.type === 'sentence_transform' ||
-        q.type === 'dialogue_reply') &&
+        q.type === 'dialogue_reply' ||
+        q.type === 'nuance_arena' ||
+        q.type === 'rapid_inference') &&
       Array.isArray(q.options)
     ) {
       return {
@@ -1359,6 +1425,19 @@ export function prepareSessionQuestions(
       return {
         ...q,
         choices: shuffleArray(q.choices, rng),
+      };
+    }
+    if (q.type === 'error_radar' && Array.isArray(q.corrections)) {
+      return {
+        ...q,
+        corrections: shuffleArray(q.corrections, rng),
+      };
+    }
+    if (q.type === 'logic_linker') {
+      return {
+        ...q,
+        connectors: shuffleArray(q.connectors, rng),
+        endingChoices: shuffleArray(q.endingChoices, rng),
       };
     }
     if (q.type === 'syntax_slot' && Array.isArray(q.tagPool)) {
@@ -1481,6 +1560,21 @@ export function getQuestionArabicSourceKey(
   }
   if (q.type === 'dialogue_reply') {
     return normalizeArabicSentenceKey(q.incomingAr);
+  }
+  if (q.type === 'nuance_arena') {
+    return normalizeArabicSentenceKey(q.sentenceAr.replace(/_{2,}/g, q.answer));
+  }
+  if (q.type === 'logic_linker') {
+    return normalizeArabicSentenceKey(
+      `${q.clauseAAr} ${q.correctConnector} ${q.clauseBAr.replace(/_{2,}/g, q.correctEnding)}`
+    );
+  }
+  if (q.type === 'error_radar') {
+    const fixed = q.segments.map((seg, i) => (i === q.errorIndex ? q.answer : seg)).join(' ');
+    return normalizeArabicSentenceKey(fixed);
+  }
+  if (q.type === 'rapid_inference') {
+    return normalizeArabicSentenceKey(q.snippetAr);
   }
   if (q.type === 'listen' || q.type === 'dictation' || q.type === 'speak') {
     return normalizeArabicSentenceKey(q.arabic);
@@ -1694,6 +1788,18 @@ export function getQuestionFingerprint(q: LessonQuestion): string {
   }
   if (q.type === 'dialogue_reply') {
     return `dialogue_reply|${norm(q.incomingAr)}|${norm(q.answer)}`;
+  }
+  if (q.type === 'nuance_arena') {
+    return `nuance_arena|${norm(q.sentenceAr)}|${norm(q.answer)}`;
+  }
+  if (q.type === 'logic_linker') {
+    return `logic_linker|${norm(q.clauseAAr)}|${norm(q.correctConnector)}|${norm(q.correctEnding)}`;
+  }
+  if (q.type === 'error_radar') {
+    return `error_radar|${norm(q.segments.join(' '))}|${q.errorIndex}|${norm(q.answer)}`;
+  }
+  if (q.type === 'rapid_inference') {
+    return `rapid_inference|${norm(q.snippetAr)}|${norm(q.answer)}`;
   }
   const pairSig = q.pairs
     .map((p) => norm(p.ar))
@@ -2372,6 +2478,10 @@ export function buildLessonSessionQuestions(
     sentence_bridge: 0,
     harakat_spotter: 0,
     dialogue_reply: 0,
+    nuance_arena: 0,
+    logic_linker: 0,
+    error_radar: 0,
+    rapid_inference: 0,
   };
   for (const q of [...handcrafted, ...spacedRepetition, ...reinforcements]) {
     typeCounts[q.type] += 1;
@@ -2527,6 +2637,10 @@ export function buildLegendarySessionQuestions(
     if (q.type === 'sentence_bridge') return 0;
     if (q.type === 'harakat_spotter') return 0;
     if (q.type === 'dialogue_reply') return 1;
+    if (q.type === 'nuance_arena') return 0;
+    if (q.type === 'logic_linker') return 0;
+    if (q.type === 'error_radar') return 0;
+    if (q.type === 'rapid_inference') return 1;
     if (q.type === 'dictation') return 0;
     if (q.type === 'speak') return 1;
     if (q.type === 'read_respond') return 2;

@@ -205,10 +205,11 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         </div>
       </div>
 
-      {/* Golden 95-Unit Diamond-Zenith Mastery Trophy Milestone Card */}
+      {/* Golden 98-Unit Sovereign-Sapphire Mastery Trophy Milestone Card */}
       {(() => {
-        const hasGrandTrophy = user.completedLessons.includes('u95_n7');
+        const hasGrandTrophy = user.completedLessons.includes('u98_n7');
         const hasUnit50Trophy =
+          user.completedLessons.includes('u95_n7') ||
           user.completedLessons.includes('u92_n7') ||
           user.completedLessons.includes('u89_n7') ||
           user.completedLessons.includes('u86_n7') ||
