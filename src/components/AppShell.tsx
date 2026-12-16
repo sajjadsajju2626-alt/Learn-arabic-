@@ -32,7 +32,7 @@ interface AppShellProps {
 }
 
 const NAV_ITEMS: { id: AppTab; label: string; headerTitle: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'path', label: 'പഠനം', headerTitle: 'പഠന പാത · 60 യൂണിറ്റുകൾ', icon: Home },
+  { id: 'path', label: 'പഠനം', headerTitle: 'പഠന പാത · 100 യൂണിറ്റുകൾ', icon: Home },
   { id: 'alphabet', label: 'അക്ഷരങ്ങൾ', headerTitle: 'അറബി അക്ഷരങ്ങളും നൂതന പദങ്ങളും', icon: BookOpen },
   { id: 'grammar', label: 'വ്യാകരണം', headerTitle: 'വ്യാകരണ സഹായി · ക്രിയാരൂപങ്ങൾ', icon: Table2 },
   { id: 'leaderboard', label: 'റാങ്ക്', headerTitle: 'ആഴ്ചതോറുമുള്ള ലീഡർബോർഡ്', icon: Trophy },
@@ -124,8 +124,8 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       </aside>
 
-      {/* Mobile Compact Sticky Top Bar (56px, within 15% mobile sticky cap with 64px bottom bar) */}
-      <header className="lg:hidden sticky top-0 z-30 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3.5 flex items-center justify-between gap-2 transition-colors">
+      {/* Mobile Compact Fixed Top Bar (56px, within 15% mobile bar cap with 64px bottom bar) */}
+      <header className="lg:hidden fixed top-0 left-0 right-0 z-30 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3.5 flex items-center justify-between gap-2 transition-colors">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-lg shrink-0" aria-hidden="true">
             🕌
@@ -175,10 +175,10 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       </header>
 
-      {/* Main Content + Desktop Sticky Header + Desktop Right Companion Rail */}
-      <div className="flex-1 lg:pl-72 flex flex-col min-w-0">
+      {/* Main Content + Desktop Fixed Header + Desktop Right Companion Rail */}
+      <div className="flex-1 lg:pl-72 flex flex-col min-w-0 pt-14">
         {/* Desktop AppShell Header with Global Dark Mode Toggle */}
-        <header className="hidden lg:flex sticky top-0 z-20 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-6 lg:px-8 items-center justify-between gap-4 transition-colors">
+        <header className="hidden lg:flex fixed top-0 left-72 right-0 z-20 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-6 lg:px-8 items-center justify-between gap-4 transition-colors">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100 truncate">
               {activeNav.headerTitle}
@@ -209,9 +209,9 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
         </header>
 
-        <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10 grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+        <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4 lg:py-6 lg:pb-10 grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
           {/* Primary Learning Canvas */}
-          <main className="xl:col-span-8 min-w-0">{children}</main>
+          <main className="xl:col-span-8 min-w-0 pb-24 lg:pb-0">{children}</main>
 
           {/* Desktop Right Companion Rail */}
           <aside className="hidden xl:block xl:col-span-4 space-y-5 sticky top-20">

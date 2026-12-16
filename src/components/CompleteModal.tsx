@@ -68,14 +68,15 @@ export const CompleteModal: React.FC<CompleteModalProps> = ({
     return () => window.cancelAnimationFrame(rafId);
   }, [soundEnabled]);
 
-  const isGrandGraduation = result.lessonId === 'u50_n8';
+  const isGrandFinale100 = result.lessonId === 'u100_n7';
+  const isGrandGraduation = result.lessonId === 'u50_n8' || isGrandFinale100;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="complete-modal-title"
-      className="fixed inset-0 z-50 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col items-center justify-center p-6 text-center transition-colors"
+      className="fixed inset-0 z-50 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-y-auto flex flex-col items-center justify-center p-6 text-center transition-colors"
     >
       <canvas
         ref={canvasRef}
@@ -83,17 +84,21 @@ export const CompleteModal: React.FC<CompleteModalProps> = ({
         className="fixed inset-0 pointer-events-none z-10"
       />
 
-      <div className="relative z-20 max-w-md w-full space-y-8 animate-pop">
+      <div className="relative z-20 max-w-md w-full space-y-6 animate-pop">
         <div>
           {isGrandGraduation ? (
             <div
-              className="mx-auto mb-5 w-28 h-28 rounded-3xl flex flex-col items-center justify-center text-white shadow-xl border-b-4 border-[#78350F] ring-8 ring-amber-300/60"
-              style={{ background: 'linear-gradient(135deg, #92400E 0%, #B45309 100%)' }}
+              className="mx-auto mb-5 w-32 h-32 rounded-3xl flex flex-col items-center justify-center text-white shadow-xl border-b-4 border-[#78350F] ring-8 ring-amber-300/60"
+              style={{
+                background: isGrandFinale100
+                  ? 'linear-gradient(135deg, #92400E 0%, #047857 100%)'
+                  : 'linear-gradient(135deg, #92400E 0%, #B45309 100%)',
+              }}
               aria-hidden="true"
             >
-              <span className="text-5xl">🏆</span>
+              <span className="text-5xl">{isGrandFinale100 ? '🏆' : '🏆'}</span>
               <span className="text-[10px] font-extrabold tracking-wider uppercase mt-1 text-amber-100">
-                50 UNITS
+                {isGrandFinale100 ? '100 UNITS' : '50 UNITS'}
               </span>
             </div>
           ) : (
@@ -104,9 +109,11 @@ export const CompleteModal: React.FC<CompleteModalProps> = ({
           <h2
             id="complete-modal-title"
             className={`text-2xl sm:text-3xl font-extrabold text-balance ${
-              isGrandGraduation
-                ? 'text-amber-800 dark:text-amber-300'
-                : 'text-[#357A00] dark:text-emerald-400'
+              isGrandFinale100
+                ? 'text-emerald-800 dark:text-amber-300'
+                : isGrandGraduation
+                  ? 'text-amber-800 dark:text-amber-300'
+                  : 'text-[#357A00] dark:text-emerald-400'
             }`}
           >
             {result.title}
@@ -115,6 +122,20 @@ export const CompleteModal: React.FC<CompleteModalProps> = ({
             {result.subtitle}
           </p>
         </div>
+
+        {isGrandFinale100 && (
+          <div
+            data-testid="milestone-100-complete-banner"
+            className="rounded-2xl p-4 border-2 border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/30 text-left space-y-1.5"
+          >
+            <div className="text-xs font-extrabold tracking-wide text-amber-900 dark:text-amber-300">
+              100-യൂണിറ്റ് സമ്പൂർണ്ണ നാഴികക്കല്ല് പൂർത്തിയായി · النَّحْوُ + الصَّرْفُ + الْبَلَاغَةُ
+            </div>
+            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              അറബി അക്ഷരമാല മുതൽ ക്ലാസിക്കൽ-ആധുനിക സാഹിത്യവും ആഗോള വിജ്ഞാന സംവാദവും വരെയുള്ള 100 യൂണിറ്റുകളും നിങ്ങൾ സമ്പൂർണ്ണ മികവോടെ പൂർത്തിയാക്കി!
+            </p>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-4">
           <div className="bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-200 dark:border-amber-800/70 rounded-2xl p-4">
@@ -146,9 +167,11 @@ export const CompleteModal: React.FC<CompleteModalProps> = ({
               : 'bg-[#4AA802] border-[#388000] hover:bg-[#429602]'
           }`}
           style={
-            isGrandGraduation
-              ? { background: 'linear-gradient(135deg, #92400E 0%, #B45309 100%)' }
-              : undefined
+            isGrandFinale100
+              ? { background: 'linear-gradient(135deg, #92400E 0%, #047857 100%)' }
+              : isGrandGraduation
+                ? { background: 'linear-gradient(135deg, #92400E 0%, #B45309 100%)' }
+                : undefined
           }
         >
           തുടരുക

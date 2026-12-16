@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, Check, Lock, Rocket, Star, Volume2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Lock, Rocket, Star, Volume2, X } from 'lucide-react';
 import { UNITS } from '../data/curriculum';
 import type { Lesson, Unit } from '../types/learning';
 import {
@@ -8,10 +8,66 @@ import {
   getActiveNodeTargetId,
   isLessonUnlocked,
   isUnitUnlocked,
-  resolveUnitTheme,
   type JumpButtonDirection,
 } from '../utils/learningEngine';
 import { playTone, speakArabic } from '../utils/audio';
+
+interface RotatingUnitColor {
+  bg: string;
+  border: string;
+  ring: string;
+}
+
+const ROTATING_UNIT_COLORS: readonly RotatingUnitColor[] = [
+  {
+    bg: 'bg-emerald-600',
+    border: 'border-emerald-800',
+    ring: 'ring-emerald-300/60 dark:ring-emerald-800/60',
+  },
+  {
+    bg: 'bg-indigo-600',
+    border: 'border-indigo-800',
+    ring: 'ring-indigo-300/60 dark:ring-indigo-800/60',
+  },
+  {
+    bg: 'bg-rose-500',
+    border: 'border-rose-700',
+    ring: 'ring-rose-300/60 dark:ring-rose-800/60',
+  },
+  {
+    bg: 'bg-amber-500',
+    border: 'border-amber-700',
+    ring: 'ring-amber-300/60 dark:ring-amber-800/60',
+  },
+  {
+    bg: 'bg-purple-600',
+    border: 'border-purple-800',
+    ring: 'ring-purple-300/60 dark:ring-purple-800/60',
+  },
+  {
+    bg: 'bg-teal-600',
+    border: 'border-teal-800',
+    ring: 'ring-teal-300/60 dark:ring-teal-800/60',
+  },
+  {
+    bg: 'bg-sky-600',
+    border: 'border-sky-800',
+    ring: 'ring-sky-300/60 dark:ring-sky-800/60',
+  },
+] as const;
+
+function getRotatingUnitColor(unitIndex: number): RotatingUnitColor {
+  const len = ROTATING_UNIT_COLORS.length;
+  const safeIdx = ((Math.floor(Number(unitIndex) || 0) % len) + len) % len;
+  return ROTATING_UNIT_COLORS[safeIdx];
+}
+
+function formatUnitBannerTitle(unit: Unit): string {
+  const prefix = `യൂണിറ്റ് ${unit.number}:`;
+  return unit.title.startsWith(prefix) || unit.title.startsWith(`യൂണിറ്റ് ${unit.number} `)
+    ? unit.title
+    : `${prefix} ${unit.title}`;
+}
 
 interface LearningPathTabProps {
   completedLessons: string[];
@@ -214,30 +270,29 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
   }, [syncScrollIndicators]);
 
   const stickyUnit = UNITS[visibleUnitIndex] ?? UNITS[0];
-  const stickyTheme = resolveUnitTheme(stickyUnit, visibleUnitIndex);
+  const stickyColor = getRotatingUnitColor(visibleUnitIndex);
   const stickyUnitUnlocked = isUnitUnlocked(visibleUnitIndex, completedLessons, UNITS);
   const stickyUnitCompletedCount = stickyUnit.lessons.filter((l) =>
     completedLessons.includes(l.id)
   ).length;
 
   return (
-    <div className="space-y-8 pb-12 relative">
+    <div className="space-y-10 pb-12 relative">
       {/* Synchronized Sticky Unit Banner */}
       <div
         data-testid="sticky-unit-banner"
         data-unit-number={stickyUnit.number}
-        className={`sticky top-14 lg:top-16 z-20 rounded-2xl px-4 py-3 sm:px-5 sm:py-4 text-white border-b-4 shadow-md transition-colors duration-200 ${stickyTheme.bg} ${stickyTheme.border}`}
-        style={{ background: stickyTheme.gradient || stickyTheme.hex, borderBottomColor: stickyTheme.borderHex, color: '#ffffff' }}
+        className={`sticky top-14 lg:top-16 z-20 rounded-2xl px-4 py-3 sm:px-5 sm:py-4 text-white border-b-4 shadow-md transition-colors duration-200 ${stickyColor.bg} ${stickyColor.border}`}
       >
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] sm:text-xs font-bold text-white/90 font-latin tabular-nums">
+            <div className="text-[11px] sm:text-xs font-bold text-white/95 font-latin tabular-nums">
               യൂണിറ്റ് {stickyUnit.number} · {stickyUnitCompletedCount}/{stickyUnit.lessons.length} പൂർത്തിയായി
             </div>
             <h2 className="font-extrabold text-base sm:text-xl leading-snug mt-0.5 truncate">
-              {stickyUnit.title}
+              {formatUnitBannerTitle(stickyUnit)}
             </h2>
-            <p className="hidden sm:block text-xs sm:text-sm text-white/90 mt-0.5 truncate">
+            <p className="text-xs sm:text-sm text-white/90 mt-0.5 truncate">
               {stickyUnit.subtitle}
             </p>
           </div>
@@ -251,7 +306,7 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                   playTone('tap', soundEnabled);
                   onStartUnitJump(visibleUnitIndex);
                 }}
-                className="btn-3d inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-extrabold text-xs sm:text-sm px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl border-b-4 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                className="btn-3d hidden sm:inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-extrabold text-xs sm:text-sm px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl border-b-4 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
               >
                 <Rocket className="w-4 h-4 text-[#0284C7] dark:text-sky-400" aria-hidden="true" />
                 <span>Jump Here?</span>
@@ -265,17 +320,44 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                 playTone('tap', soundEnabled);
                 setGuidebookUnit(stickyUnit);
               }}
-              className="btn-3d inline-flex items-center gap-1.5 bg-white/20 hover:bg-white/30 text-white font-extrabold text-xs sm:text-sm px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl border-2 border-b-4 border-white/30 whitespace-nowrap"
+              className="btn-3d inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs sm:text-sm px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl border-2 border-b-4 border-white/40 whitespace-nowrap shrink-0"
             >
-              <BookOpen className="w-4 h-4" aria-hidden="true" />
-              <span className="hidden sm:inline">ഗൈഡ്</span>
+              <span>📖 ഗൈഡ്</span>
             </button>
           </div>
         </div>
       </div>
 
+      {completedLessons.includes('u100_n7') && (
+        <div
+          data-testid="curriculum-100-milestone-banner"
+          className="rounded-2xl p-4 sm:p-5 text-white border-2 border-amber-300/80 shadow-md"
+          style={{ background: 'linear-gradient(135deg, #92400E 0%, #047857 100%)' }}
+        >
+          <div className="flex items-center gap-3.5">
+            <div
+              className="w-12 h-12 rounded-2xl bg-white/15 border border-amber-200/40 flex items-center justify-center text-2xl shrink-0"
+              aria-hidden="true"
+            >
+              🏆
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-extrabold tracking-wider uppercase text-amber-100 font-latin">
+                100 UNITS MILESTONE · النَّحْوُ + الصَّرْفُ + الْبَلَاغَةُ
+              </div>
+              <h3 className="text-sm sm:text-base font-extrabold leading-snug mt-0.5">
+                100-യൂണിറ്റ് സമ്പൂർണ്ണ അറബി പ്രാവീണ്യ ചാമ്പ്യൻ!
+              </h3>
+              <p className="text-xs text-white/90 mt-0.5 leading-relaxed">
+                യൂണിറ്റ് 1 മുതൽ 100-ാം ഗ്രാൻഡ് ഫിനാലെ വരെയുള്ള എല്ലാ നാഴികക്കല്ലുകളും നിങ്ങൾ വിജയകരമായി കീഴടക്കിയിരിക്കുന്നു.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {UNITS.map((unit, uIdx) => {
-        const unitTheme = resolveUnitTheme(unit, uIdx);
+        const unitColor = getRotatingUnitColor(uIdx);
         const unitUnlocked = isUnitUnlocked(uIdx, completedLessons, UNITS);
         const unitCompletedCount = unit.lessons.filter((l) =>
           completedLessons.includes(l.id)
@@ -289,50 +371,77 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
             }}
             data-unit-index={uIdx}
             aria-labelledby={`unit-heading-${unit.id}`}
-            className="space-y-4 scroll-mt-32"
+            className="pt-2 scroll-mt-36"
           >
-            {/* Clean Unit Chapter Divider for Units 2–50 (Unit 1 leads directly under Sticky Banner) */}
-            {uIdx === 0 ? (
-              <h2 id={`unit-heading-${unit.id}`} className="sr-only">
-                {unit.title}
-              </h2>
-            ) : (
-              <div className="pt-2">
-                <div className="flex items-center gap-3">
-                  <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" aria-hidden="true" />
-                  <div className="text-center max-w-[78%]">
-                    <div className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 font-latin tabular-nums">
-                      യൂണിറ്റ് {unit.number} · {unitCompletedCount}/{unit.lessons.length}
-                    </div>
-                    <h2
-                      id={`unit-heading-${unit.id}`}
-                      className="text-xs sm:text-sm font-extrabold text-slate-700 dark:text-slate-200 leading-snug"
-                    >
-                      {unit.title}
-                    </h2>
-                  </div>
-                  <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" aria-hidden="true" />
+            {unit.number === 100 && (
+              <div
+                data-testid="unit-100-finale-header"
+                className="mb-4 rounded-2xl px-4 py-3 text-center text-white border-2 border-amber-300/70 shadow-sm"
+                style={{ background: 'linear-gradient(135deg, #92400E 0%, #047857 100%)' }}
+              >
+                <div className="text-[11px] font-extrabold tracking-wider uppercase text-amber-100 font-latin">
+                  🏆 GRAND FINALE · التَّحَدِّي الشَّامِلُ وَالْإِتْقَانُ
                 </div>
-                {!unitUnlocked && (
-                  <div className="mt-2.5 flex justify-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playTone('tap', soundEnabled);
-                        onStartUnitJump(uIdx);
-                      }}
-                      className="btn-3d inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-extrabold text-xs px-3.5 py-2 rounded-xl border-2 border-b-4 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
-                    >
-                      <Rocket className="w-3.5 h-3.5 text-[#0284C7] dark:text-sky-400" aria-hidden="true" />
-                      <span>Jump Here?</span>
-                    </button>
-                  </div>
-                )}
+                <div className="text-sm font-extrabold mt-0.5">
+                  100-യൂണിറ്റ് ഗ്രാൻഡ് ഫിനാലെ: നഹ്‌വ് + സ്വറഫ് + ബലാഗ സമ്പൂർണ്ണ സംയോജനം
+                </div>
               </div>
             )}
 
-            {/* 8-Node Winding S-Curve Path */}
-            <div className="relative max-w-[440px] mx-auto flex flex-col items-center space-y-6 py-4">
+            {/* Colored Rounded Unit Header Banner for Units 1–100 */}
+            <div
+              data-testid={`unit-header-banner-${unit.number}`}
+              className={`rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 text-white border-b-4 shadow-md mb-6 transition-colors ${unitColor.bg} ${unitColor.border}`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] sm:text-xs font-bold text-white/95 font-latin tabular-nums">
+                    യൂണിറ്റ് {unit.number} · {unitCompletedCount}/{unit.lessons.length} പൂർത്തിയായി
+                  </div>
+                  <h2
+                    id={`unit-heading-${unit.id}`}
+                    className="font-extrabold text-base sm:text-xl leading-snug mt-0.5 text-balance"
+                  >
+                    {formatUnitBannerTitle(unit)}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-white/90 mt-0.5 leading-snug">
+                    {unit.subtitle}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid={`unit-guidebook-btn-${unit.number}`}
+                  aria-label={`യൂണിറ്റ് ${unit.number} ഗൈഡ്‌ബുക്ക് തുറക്കുക`}
+                  onClick={() => {
+                    playTone('tap', soundEnabled);
+                    setGuidebookUnit(unit);
+                  }}
+                  className="btn-3d inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs sm:text-sm px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl border-2 border-b-4 border-white/40 whitespace-nowrap shrink-0"
+                >
+                  <span>📖 ഗൈഡ്</span>
+                </button>
+              </div>
+            </div>
+
+            {!unitUnlocked && (
+              <div className="mb-4 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTone('tap', soundEnabled);
+                    onStartUnitJump(uIdx);
+                  }}
+                  className="btn-3d inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-extrabold text-xs px-3.5 py-2 rounded-xl border-2 border-b-4 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                >
+                  <Rocket className="w-3.5 h-3.5 text-[#0284C7] dark:text-sky-400" aria-hidden="true" />
+                  <span>Jump Here?</span>
+                </button>
+              </div>
+            )}
+
+            {/* Winding S-Curve Path */}
+            <div className="relative max-w-[440px] mx-auto flex flex-col items-center space-y-6 pt-3 pb-4">
               {unit.lessons.map((lesson, nIdx) => {
                 const isCompleted = completedLessons.includes(lesson.id);
                 const isLegendary = legendaryLessons.includes(lesson.id);
@@ -359,7 +468,9 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                   lesson.id === 'u89_n7' ||
                   lesson.id === 'u92_n7' ||
                   lesson.id === 'u95_n7' ||
-                  lesson.id === 'u98_n7';
+                  lesson.id === 'u98_n7' ||
+                  lesson.id === 'u99_n7' ||
+                  lesson.id === 'u100_n7';
                 const isPopoverOpen = activePopoverId === lesson.id;
                 const curve =
                   unit.lessons.length >= 10
@@ -399,6 +510,10 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                       >
                         {isChest
                           ? 'തുറക്കുക!'
+                          : lesson.id === 'u100_n7'
+                            ? '🏆 100-യൂണിറ്റ് ഗ്രാൻഡ് ഫിനാലെ ചാമ്പ്യൻ ട്രോഫി!'
+                          : lesson.id === 'u99_n7'
+                            ? '👑 99-യൂണിറ്റ് വാഗ്‌ധോരണി & സാഹിത്യ ട്രോഫി!'
                           : lesson.id === 'u98_n7'
                             ? '👑 98-യൂണിറ്റ് സോവറിൻ-സഫയർ മാസ്റ്ററി ട്രോഫി!'
                           : lesson.id === 'u95_n7'
@@ -490,15 +605,13 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
                                     ? 'bg-gradient-to-b from-[#0EA5E9] to-[#0284C7] border-[#0369A1] text-white ring-8 ring-sky-200/85 dark:ring-sky-900/60'
                                     : isRoleplayCloze
                                       ? 'bg-gradient-to-b from-violet-500 to-indigo-600 border-indigo-800 text-white ring-8 ring-indigo-200/85 dark:ring-indigo-900/60'
-                                      : `${unitTheme.bg} ${unitTheme.border} text-white ring-8 ${unitTheme.ring}`
+                                      : `${unitColor.bg} ${unitColor.border} text-white ring-8 ${unitColor.ring}`
                                   : 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed'
                       }`}
                       style={
                         isGoldenGradTrophy && isUnlocked && !isLegendary
                           ? { background: 'linear-gradient(135deg, #92400E 0%, #D97706 55%, #B45309 100%)', borderBottomColor: '#78350F' }
-                          : !isChest && !isLegendary && !isCompleted && isCurrent && !isVideoCall && !isRoleplayCloze
-                            ? { background: unitTheme.gradient || unitTheme.hex, borderBottomColor: unitTheme.borderHex }
-                            : undefined
+                          : undefined
                       }
                     >
                       {isChest ? (
@@ -699,7 +812,7 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
       {/* Unit Guidebook Modal */}
       {guidebookUnit && (() => {
         const gbIdx = Math.max(0, UNITS.findIndex((u) => u.id === guidebookUnit.id));
-        const gbTheme = resolveUnitTheme(guidebookUnit, gbIdx);
+        const gbColor = getRotatingUnitColor(gbIdx);
         return (
         <div
           role="dialog"
@@ -709,15 +822,14 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
         >
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-transparent dark:border-slate-800 animate-pop">
             <div
-              className={`${gbTheme.bg} text-white p-5 flex items-start justify-between gap-3`}
-              style={{ background: gbTheme.gradient || gbTheme.hex, color: '#ffffff' }}
+              className={`${gbColor.bg} text-white p-5 flex items-start justify-between gap-3`}
             >
               <div>
                 <div className="text-xs font-bold text-white/90">
                   യൂണിറ്റ് {guidebookUnit.number} ഗൈഡ്‌ബുക്ക്
                 </div>
                 <h3 id="guidebook-title" className="text-lg font-extrabold mt-0.5">
-                  {guidebookUnit.title}
+                  {formatUnitBannerTitle(guidebookUnit)}
                 </h3>
               </div>
               <button
@@ -730,7 +842,7 @@ export const LearningPathTab: React.FC<LearningPathTabProps> = ({
               </button>
             </div>
 
-            <div data-scroll-container="true" className="p-5 overflow-y-auto space-y-4">
+            <div data-scroll-container="true" className="flex-1 min-h-0 p-5 overflow-y-auto space-y-4">
               {guidebookUnit.guidebookTip && (
                 <div className="bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 rounded-2xl p-4 text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed font-medium">
                   {guidebookUnit.guidebookTip}

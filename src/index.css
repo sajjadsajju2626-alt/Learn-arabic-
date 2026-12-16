@@ -5,7 +5,6 @@
   html {
     font-family: 'Noto Sans Malayalam', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-tap-highlight-color: transparent;
-    overscroll-behavior-y: none;
     touch-action: pan-y;
     color-scheme: light;
   }
@@ -17,8 +16,6 @@
   body {
     background-color: #F8FAFC;
     color: #1E293B;
-    overflow-x: hidden;
-    overscroll-behavior-y: none;
     touch-action: pan-y;
     transition: background-color 150ms ease, color 150ms ease;
   }
@@ -30,7 +27,6 @@
 
   main,
   [data-scroll-container='true'] {
-    overscroll-behavior-y: none;
     touch-action: pan-y;
   }
 
@@ -168,4 +164,14 @@
   .btn-3d {
     transition: none !important;
   }
+}
+
+html, body, #root {
+  height: auto !important;
+  min-height: 100dvh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  position: static !important;
+  touch-action: pan-y !important;
+  -webkit-overflow-scrolling: touch !important;
 }

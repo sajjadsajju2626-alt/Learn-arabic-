@@ -41,10 +41,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-4 sm:p-8 transition-colors">
-      <div className="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+    <div className="min-h-[100dvh] bg-[#F8FAFC] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-start lg:items-center justify-center p-4 sm:p-8 pb-12 transition-colors">
+      <div className="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm grid grid-cols-1 lg:grid-cols-12">
         {/* Left Cultural & Curriculum Preview Panel */}
-        <div className="lg:col-span-5 bg-[#4AA802] dark:bg-[#3B8700] text-white p-7 sm:p-10 flex flex-col justify-between gap-8">
+        <div className="lg:col-span-5 bg-[#4AA802] dark:bg-[#3B8700] text-white p-7 sm:p-10 rounded-t-3xl lg:rounded-tr-none lg:rounded-l-3xl flex flex-col justify-between gap-8">
           <div>
             <div className="w-16 h-16 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center text-3xl mb-6">
               <span aria-hidden="true">🕌</span>
@@ -64,7 +64,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             <div className="flex items-start gap-3">
               <BookOpen className="w-5 h-5 shrink-0 mt-0.5 text-white/90" aria-hidden="true" />
               <div className="text-sm">
-                <div className="font-bold">60 യൂണിറ്റുകൾ · 556 ഘട്ടങ്ങൾ</div>
+                <div className="font-bold">100 യൂണിറ്റുകൾ · സമ്പൂർണ്ണ അറബി പാഠ്യപദ്ധതി</div>
                 <div className="text-white/80 text-xs mt-0.5">
                   അലിഫ്-ബാ മുതൽ സാഹിത്യവും സംവാദവും സമ്പൂർണ്ണ അറബി പ്രാവീണ്യവും വരെ
                 </div>

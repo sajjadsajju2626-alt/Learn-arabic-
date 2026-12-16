@@ -22,6 +22,7 @@ import { UNITS_87_TO_89 } from './units87to89';
 import { UNITS_90_TO_92 } from './units90to92';
 import { UNITS_93_TO_95 } from './units93to95';
 import { UNITS_96_TO_98 } from './units96to98';
+import { UNITS_99_TO_100 } from './units99to100';
 import { expandUnitsToEightNodes } from './unitExpansion';
 
 export const AVATAR_OPTIONS = [
@@ -607,6 +608,7 @@ export const UNITS: Unit[] = [
   ...UNITS_90_TO_92,
   ...UNITS_93_TO_95,
   ...UNITS_96_TO_98,
+  ...UNITS_99_TO_100,
 ];
 
 export const PLACEMENT_QUESTIONS: LessonQuestion[] = [

@@ -214,7 +214,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({
       </header>
 
       {/* Scrollable Progressive Dialogue Stage */}
-      <div data-scroll-container="true" className="flex-1 overflow-y-auto bg-slate-50/50 dark:bg-slate-950">
+      <div data-scroll-container="true" className="flex-1 min-h-0 overflow-y-auto bg-slate-50/50 dark:bg-slate-950">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 space-y-5">
           {/* Story Header Card */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-b-4 border-slate-200 dark:border-slate-800 p-5 text-center space-y-2 shadow-xs">

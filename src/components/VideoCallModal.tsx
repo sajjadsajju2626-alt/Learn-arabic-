@@ -822,7 +822,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
           {/* Center Animated Character Portrait, Live Speech Bubbles & Optional Subtitles */}
           <div
             data-scroll-container="true"
-            className="flex-1 overflow-y-auto px-4 sm:px-6 py-3 flex flex-col"
+            className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-3 flex flex-col"
           >
             <div className="my-auto w-full flex flex-col items-center gap-3.5">
               {/* Large Animated Arab Character Portrait */}
@@ -1151,7 +1151,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
         <div
           data-testid="video-call-summary"
           data-scroll-container="true"
-          className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-6 py-8 flex items-center justify-center"
+          className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-8 flex items-center justify-center"
         >
           <div className="w-full max-w-md bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl border-2 border-b-4 border-slate-200 dark:border-slate-700 p-6 sm:p-7 shadow-2xl space-y-5 animate-pop">
             <div className="text-center space-y-2">

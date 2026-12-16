@@ -134,7 +134,7 @@ export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({
       )}
 
       {/* Standings List */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden transition-colors">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800 transition-colors">
         {loading && entries.length === 0 ? (
           <div className="px-5 py-10 text-center space-y-2">
             <div className="inline-flex w-10 h-10 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 items-center justify-center mx-auto">
@@ -174,7 +174,7 @@ export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({
               <div
                 key={entry.id}
                 data-testid={entry.isCurrentUser ? 'leaderboard-current-user' : undefined}
-                className={`flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 transition-colors ${
+                className={`flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 first:rounded-t-2xl last:rounded-b-2xl transition-colors ${
                   entry.isCurrentUser
                     ? 'bg-[#F0FBE6] dark:bg-emerald-950/45'
                     : 'bg-white dark:bg-slate-900'

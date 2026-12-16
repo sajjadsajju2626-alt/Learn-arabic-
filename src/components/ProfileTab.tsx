@@ -205,10 +205,12 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         </div>
       </div>
 
-      {/* Golden 98-Unit Sovereign-Sapphire Mastery Trophy Milestone Card */}
+      {/* Golden 100-Unit Grand Finale Championship Trophy Milestone Card */}
       {(() => {
-        const hasGrandTrophy = user.completedLessons.includes('u98_n7');
+        const hasGrandTrophy = user.completedLessons.includes('u100_n7');
         const hasUnit50Trophy =
+          user.completedLessons.includes('u99_n7') ||
+          user.completedLessons.includes('u98_n7') ||
           user.completedLessons.includes('u95_n7') ||
           user.completedLessons.includes('u92_n7') ||
           user.completedLessons.includes('u89_n7') ||
@@ -237,7 +239,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             }`}
             style={
               hasGrandTrophy
-                ? { background: 'linear-gradient(135deg, #92400E 0%, #B45309 100%)' }
+                ? { background: 'linear-gradient(135deg, #92400E 0%, #047857 100%)' }
                 : undefined
             }
           >
@@ -311,7 +313,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
       </div>
 
       {/* Settings & Actions */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden transition-colors">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800 transition-colors">
         <div className="p-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             {user.soundEnabled ? (

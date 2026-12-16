@@ -1245,6 +1245,38 @@ export function evaluateSessionOutcome(params: {
     };
   }
 
+  if (lessonId === 'u99_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '99-യൂണിറ്റ് വാഗ്‌ധോരണി & സാഹിത്യ പൈതൃക ട്രോഫി! 👑📜',
+      subtitle: 'ക്ലാസിക്കൽ-ആധുനിക അറബി പ്രഭാഷണകല, സാഹിത്യ സദസ്സുകൾ, പൈതൃക കയ്യെഴുത്തുപ്രതികൾ എന്നിവയിലൂടെ ഇൽതിഫാത്ത്, തള്‌മീൻ, ഈജാസ്-ഇത്വ്നാബ്, ബറാഅത്തുൽ ഇസ്തിഹ്‌ലാൽ, ഹുസ്നുൽ ഖിതാം എന്നിവയിൽ നിങ്ങൾ തികഞ്ഞ പ്രാവീണ്യം നേടിയിരിക്കുന്നു!',
+      emoji: '👑',
+    };
+  }
+
+  if (lessonId === 'u100_n7') {
+    return {
+      mode: 'lesson',
+      variant: 'standard',
+      lessonId,
+      targetUnitIndex: null,
+      score,
+      totalQuestions,
+      earnedXp: xpReward ?? LESSON_XP_REWARD,
+      unlockedUpToUnitIndex: null,
+      title: '100-യൂണിറ്റ് സമ്പൂർണ്ണ ഗ്രാൻഡ് ഫിനാലെ ചാമ്പ്യൻ! 🏆✨',
+      subtitle: 'അഭിനന്ദനങ്ങൾ! അലിഫ്-ബാ മുതൽ ആഗോള വിജ്ഞാനം, ഭാവി നവീകരണം, നാഗരിക സംവാദം വരെയുള്ള 100 യൂണിറ്റുകളും നഹ്‌വ്, സ്വറഫ്, ബലാഗ എന്നീ ത്രിസ്തംഭ പ്രാവീണ്യത്തോടെ നിങ്ങൾ വിജയകരമായി കീഴടക്കിയിരിക്കുന്നു!',
+      emoji: '🏆',
+    };
+  }
+
   return {
     mode: 'lesson',
     variant: 'standard',
@@ -3725,6 +3757,10 @@ export function resolveUnitTheme(
   const border = unit?.theme?.border || unit?.borderColor || fallback.border;
   const hex = extractHexFromTwClass(bg) || fallback.hex;
   const borderHex = extractHexFromTwClass(border) || fallback.borderHex;
+  const finaleGradient =
+    unit?.number === 100
+      ? 'linear-gradient(135deg, #92400E 0%, #047857 100%)'
+      : fallback.gradient;
   return {
     bg,
     border,
@@ -3734,7 +3770,7 @@ export function resolveUnitTheme(
     softBorder: unit?.theme?.softBorder || fallback.softBorder,
     hex,
     borderHex,
-    gradient: fallback.gradient,
+    gradient: finaleGradient,
   };
 }
 
